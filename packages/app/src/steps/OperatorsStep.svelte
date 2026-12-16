@@ -1,4 +1,5 @@
 <script lang="ts">
+  import NumberInput from '../lib/NumberInput.svelte';
   import type { ResolvedOperator } from '@beautique/core';
   import { app } from '../lib/state.svelte';
   import Info from '../lib/Info.svelte';
@@ -6,9 +7,6 @@
   const operators = $derived(app.preview.operators);
   const issues = $derived(app.preview.issues.filter((i) => i.path?.startsWith('operators.')));
 
-  function number(raw: string): number | undefined {
-    return raw.trim() === '' ? undefined : Number(raw);
-  }
 </script>
 
 <section class="card wide fill">
@@ -38,27 +36,22 @@
           </td>
           <td>{o.ownerLabel}</td>
           <td>
-            <input
+            <NumberInput
               class="short"
-              type="number"
-              step="any"
-              min="0"
               aria-label={`Weight of ${o.label}`}
-              value={Number.isNaN(o.weight) ? '' : o.weight}
-              oninput={(e) => app.overrideOperator(o.key, { weight: number(e.currentTarget.value) })}
+              value={o.weight}
+              onchange={(weight) => app.overrideOperator(o.key, { weight })}
             />
           </td>
           <td>
             {#if o.decl.tuning}
               <label class="inline">
                 {o.decl.tuning.name}
-                <input
+                <NumberInput
                   class="short"
-                  type="number"
-                  step="any"
                   aria-label={`${o.decl.tuning.name} of ${o.label}`}
-                  value={o.tuning === undefined || Number.isNaN(o.tuning) ? '' : o.tuning}
-                  oninput={(e) => app.overrideOperator(o.key, { tuning: number(e.currentTarget.value) })}
+                  value={o.tuning}
+                  onchange={(tuning) => app.overrideOperator(o.key, { tuning })}
                 />
               </label>
             {/if}

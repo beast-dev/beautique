@@ -1,4 +1,5 @@
 <script lang="ts">
+  import NumberInput from './NumberInput.svelte';
   import { validateField, type FieldSchema } from '@beautique/core';
   import { app } from './state.svelte';
   import Info from './Info.svelte';
@@ -21,10 +22,9 @@
   );
   const id = $derived(`field-${name}`);
 
-  function numberInput(event: Event): void {
-    const raw = (event.currentTarget as HTMLInputElement).value;
-    onchange(raw.trim() === '' ? undefined : Number(raw));
-  }
+  // A spinner steps by whole numbers, so it is used only for integers that are expected to be small:
+  // those whose default (or, with no default, whose maximum) is at most 100.
+  const spinner = $derived(field.type === 'integer' && (field.default ?? field.max ?? Infinity) <= 100);
 
   /** Tick or untick one taxon set of a field that takes several. */
   function toggleSet(setId: string, on: boolean): void {
@@ -100,16 +100,14 @@
           aria-invalid={message !== null}
         />
       {:else if field.type === 'integer' || field.type === 'real'}
-        <input
+        <NumberInput
           {id}
-          type="number"
-          inputmode={field.type === 'integer' ? 'numeric' : 'decimal'}
-          value={value ?? ''}
+          {spinner}
+          value={typeof value === 'number' ? value : undefined}
           placeholder={field.default === undefined ? '' : String(field.default)}
-          min={field.min}
-          max={field.max}
-          step={field.step ?? (field.type === 'integer' ? 1 : 'any')}
-          oninput={numberInput}
+          min={spinner ? field.min : undefined}
+          max={spinner ? field.max : undefined}
+          {onchange}
           aria-invalid={message !== null}
         />
         {#if field.units}<span class="units">{field.units}</span>{/if}

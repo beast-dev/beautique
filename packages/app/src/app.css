@@ -82,14 +82,24 @@ header {
 }
 
 .wordmark {
-  font-weight: 700;
-  font-size: 1.15rem;
-  letter-spacing: 0.01em;
+  font-family: 'HelveticaNeue-Thin', 'Helvetica Neue Thin', 'Helvetica Neue', Helvetica, sans-serif;
+  font-weight: 100;
+  font-size: 1.5rem;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: var(--spring-rain);
+}
+
+.tagline {
+  color: var(--header-muted);
 }
 
 .doc-name {
-  color: var(--header-muted);
+  padding-left: 0.75rem;
+  border-left: 1px solid var(--header-muted);
+  color: var(--header-text);
 }
+
 
 .spacer {
   flex: 1;
@@ -97,10 +107,44 @@ header {
 
 nav {
   grid-area: nav;
-  padding: 0.5rem 0.4rem;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   border-right: 1px solid var(--border);
   background: var(--surface);
+}
+
+/* the steps scroll when there is not room for them; the BEAST panel below stays in view */
+nav .steps {
+  flex: 1;
+  min-height: 0;
+  padding: 0.5rem 0.4rem;
   overflow-y: auto;
+}
+
+nav a.beast {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.7rem;
+  border-top: 1px solid var(--border);
+  color: inherit;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+nav a.beast:hover {
+  background: var(--code-bg);
+}
+
+nav a.beast small {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.app-icon {
+  display: block;
 }
 
 nav ol {

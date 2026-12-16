@@ -399,7 +399,7 @@ test('design taxon sets and a timeline, and use them in a local clock and a birt
   await page.getByLabel('Times are given as').selectOption('age');
   await go(page, 'Timelines');
   await expect(page.getByLabel('Epochs are given as')).toHaveValue('heights');
-  await expect(page.getByRole('spinbutton', { name: 'Transition time 1' })).toHaveValue('13.54795');
+  await expect(page.getByRole('textbox', { name: 'Transition time 1' })).toHaveValue('13.54795');
   await expect(main.getByRole('img', { name: 'Timeline with 3 epochs' })).toBeVisible();
   await go(page, 'Taxa and dates');
   await page.getByLabel('Times are given as').selectOption('decimal');
@@ -458,6 +458,44 @@ test('design taxon sets and a timeline, and use them in a local clock and a birt
   execFileSync('node', ['packages/cli/dist/beautique.js', 'generate', '-t', project, '-o', fromCli]);
   expect(readFileSync(fromApp, 'utf8')).toBe(readFileSync(fromCli, 'utf8'));
   if (process.env.SHOTS) execFileSync('cp', [fromApp, join(process.env.SHOTS, 'YFV_m3.xml')]);
+
+  expect(problems).toEqual([]);
+});
+
+test('only small whole numbers have a spinner, and any number can be typed in the other boxes', async ({ page }) => {
+  const problems = watchConsole(page);
+  const preview = page.getByLabel('XML preview').locator('pre');
+
+  await page.goto('/');
+  await go(page, 'Data');
+  await page.locator('.dropzone input[type=file]').setInputFiles(FASTA);
+  await expect(page.getByText('71 taxa in total')).toBeVisible();
+
+  await go(page, 'Tree prior');
+  await expect(page.getByLabel('Population size for the simulation')).toHaveAttribute('type', 'text');
+  await page
+    .getByRole('main')
+    .locator('section.card')
+    .filter({ has: page.getByRole('heading', { name: 'Tree prior', exact: true }) })
+    .getByLabel('Model', { exact: true })
+    .selectOption('treePrior.skygrid');
+  await expect(page.getByLabel('Number of population sizes')).toHaveAttribute('type', 'number');
+  await go(page, 'MCMC');
+  await expect(page.getByLabel('Chain length')).toHaveAttribute('type', 'text');
+
+  // a real number is typed as text: a trailing point or an exponent is not lost while typing
+  await go(page, 'Clock');
+  await page.getByLabel('Clock rate', { exact: true }).selectOption('fixed');
+  const rate = page.getByLabel('Fixed rate');
+  await expect(rate).toHaveAttribute('type', 'text');
+  await rate.fill('');
+  await rate.pressSequentially('2.');
+  await expect(rate).toHaveValue('2.');
+  await rate.pressSequentially('5e-4');
+  await expect(rate).toHaveValue('2.5e-4');
+  await expect(preview).toContainText('<parameter id="clock.rate" value="0.00025"');
+  await rate.fill('fast');
+  await expect(page.getByRole('main').getByText(/must be a number/)).toBeVisible();
 
   expect(problems).toEqual([]);
 });

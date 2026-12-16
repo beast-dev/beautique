@@ -1,4 +1,5 @@
 <script lang="ts">
+  import NumberInput from '../lib/NumberInput.svelte';
   import {
     defaultPrior,
     PRIOR_TYPES,
@@ -17,14 +18,11 @@
     app.overrideParameter(p.key, { prior: type === p.decl.prior?.type ? undefined : defaultPrior(type) });
   }
 
-  function setParam(p: ResolvedParameter, name: string, raw: string): void {
-    const prior = { ...(p.prior as PriorSpec), [name]: raw.trim() === '' ? Number.NaN : Number(raw) } as PriorSpec;
+  function setParam(p: ResolvedParameter, name: string, value: number | undefined): void {
+    const prior = { ...(p.prior as PriorSpec), [name]: value ?? Number.NaN } as PriorSpec;
     app.overrideParameter(p.key, { prior });
   }
 
-  function setInitial(p: ResolvedParameter, raw: string): void {
-    app.overrideParameter(p.key, { value: raw.trim() === '' ? undefined : Number(raw) });
-  }
 
   function reset(p: ResolvedParameter): void {
     app.overrideParameter(p.key, { prior: undefined, value: undefined });
@@ -59,13 +57,11 @@
               {#each PRIOR_TYPES[prior.type].params as param (param.name)}
                 <label class="inline">
                   {param.name}
-                  <input
+                  <NumberInput
                     class="short"
-                    type="number"
-                    step="any"
                     aria-label={`${param.name} of the prior for ${p.id}`}
-                    value={Number.isNaN(priorParam(prior, param.name)) ? '' : priorParam(prior, param.name)}
-                    oninput={(e) => setParam(p, param.name, e.currentTarget.value)}
+                    value={priorParam(prior, param.name)}
+                    onchange={(value) => setParam(p, param.name, value)}
                   />
                 </label>
               {/each}
@@ -73,13 +69,11 @@
           </td>
           <td>
             {#if typeof p.value === 'number'}
-              <input
+              <NumberInput
                 class="short"
-                type="number"
-                step="any"
                 aria-label={`Initial value of ${p.id}`}
-                value={Number.isNaN(p.value) ? '' : p.value}
-                oninput={(e) => setInitial(p, e.currentTarget.value)}
+                value={p.value}
+                onchange={(value) => app.overrideParameter(p.key, { value })}
               />
             {:else if Array.isArray(p.value)}
               <span class="mono">{p.value.join(' ')}</span>

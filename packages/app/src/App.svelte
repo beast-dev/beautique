@@ -1,4 +1,6 @@
 <script lang="ts">
+  import beastIcon from '../../../images/beast-icon.png';
+  import beautiIcon from '../../../images/beauti-icon.png';
   import { app, STEPS, type StepId } from './lib/state.svelte';
   import ErrorMessage from './lib/ErrorMessage.svelte';
   import DataStep from './steps/DataStep.svelte';
@@ -38,8 +40,10 @@
 
 <div class="shell" class:with-preview={showPreview}>
   <header>
+    <img class="app-icon" src={beautiIcon} alt="" width="32" height="32" />
     <span class="wordmark">BEAUtique</span>
-    <span class="doc-name">{app.doc.name}</span>
+    <span class="tagline">pathogen analysis</span>
+    {#if app.doc.name !== 'analysis'}<span class="doc-name">{app.doc.name}</span>{/if}
     <span class="spacer"></span>
     <button onclick={() => app.reset()}>New</button>
     <label class="button">
@@ -51,6 +55,7 @@
   </header>
 
   <nav aria-label="Steps">
+    <div class="steps">
     <ol>
       {#each app.steps as step (step.id)}
         <li>
@@ -71,6 +76,11 @@
         <button class="link" onclick={() => app.showAllSteps()}>Show all steps</button>
       </p>
     {/if}
+    </div>
+    <a class="beast" href="http://beast.community" target="_blank" rel="noopener" title="beast.community">
+      <img src={beastIcon} alt="BEAST" width="48" height="48" />
+      <span>BEAST X<br /><small>beast.community</small></span>
+    </a>
   </nav>
 
   <main>

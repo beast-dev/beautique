@@ -1,4 +1,5 @@
 <script lang="ts">
+  import NumberInput from '../lib/NumberInput.svelte';
   import {
     nameProblem,
     newTimeline,
@@ -138,7 +139,7 @@
         <label for="timeline-count">Number of epochs</label>
         <Info about="the number of epochs">Counting the oldest epoch, which has no end.</Info>
         <div class="control">
-          <input id="timeline-count" type="number" min="2" step="1" bind:value={selected.epochCount} />
+          <NumberInput id="timeline-count" spinner min="2" value={selected.epochCount} onchange={(v) => (selected.epochCount = (v ?? null) as number)} />
         </div>
       </div>
       <div class="field">
@@ -148,7 +149,7 @@
           from the most recent sample if not.
         </Info>
         <div class="control">
-          <input id="timeline-duration" type="number" min="0" step="any" bind:value={selected.duration} />
+          <NumberInput id="timeline-duration" value={selected.duration} onchange={(v) => (selected.duration = (v ?? null) as number)} />
           <select aria-label="Units of the duration" bind:value={selected.units}>
             {#each Object.entries(TIME_UNITS) as [unit, info] (unit)}<option value={unit}>{info.label}</option>{/each}
           </select>
@@ -181,12 +182,10 @@
         <legend>Transition times, in years before the most recent sample</legend>
         {#each selected.heights ?? [] as _, i (i)}
           <div class="control">
-            <input
-              type="number"
-              min="0"
-              step="any"
+            <NumberInput
               aria-label={`Transition time ${i + 1}`}
-              bind:value={(selected.heights as number[])[i]}
+              value={(selected.heights as number[])[i]}
+              onchange={(v) => ((selected.heights as number[])[i] = (v ?? null) as number)}
             />
             <button onclick={() => selected.heights?.splice(i, 1)} aria-label={`Remove transition time ${i + 1}`}>Remove</button>
           </div>
