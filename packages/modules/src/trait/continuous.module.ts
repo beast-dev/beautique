@@ -52,7 +52,7 @@ export default defineModule({
       ? [
           {
             severity: 'error',
-            message: `Trait "${trait.name}" needs two values, latitude then longitude, to be treated as coordinates`,
+            message: ctx.msg('needsCoordinates', 'Trait "{name}" needs two values, latitude then longitude, to be treated as coordinates', { name: trait.name }),
             path: 'traits',
           },
         ]

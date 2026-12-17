@@ -1,6 +1,7 @@
 /** Adding and removing traits of a document, with the model instance each one has. All change the document in place. */
 
 import type { DataSection, ValueSource } from './data';
+import { LocalisedError, msg, type Msg } from './i18n';
 import type { AnalysisDocument } from './document';
 import type { Trait, TraitType } from './traits';
 
@@ -54,21 +55,26 @@ export function parseValueSource(textValue: string, data: DataSection): ValueSou
   const m = /^field:(-?\d+)(?::(.+))?$/.exec(text);
   if (m) {
     const n = Number(m[1]);
-    if (n === 0) throw new Error(`"${text}": fields are counted from 1, or from the end with -1`);
+    if (n === 0) throw new LocalisedError(msg('source.fieldsFromOne', { text }));
     return { kind: 'labelField', delimiter: m[2] ?? '|', field: n > 0 ? n - 1 : n };
   }
   const tables = (data.tables ?? []).filter((t) => t.columns.includes(text));
-  if (tables.length === 0) throw new Error(`No metadata table has a column called "${text}"`);
-  if (tables.length > 1) throw new Error(`More than one metadata table has a column called "${text}"`);
+  if (tables.length === 0) throw new LocalisedError(msg('source.noColumn', { column: text }));
+  if (tables.length > 1) throw new LocalisedError(msg('source.manyColumns', { column: text }));
   return { kind: 'column', table: tables[0].id, column: text };
 }
 
 /** A short description of a source, for lists and messages. */
-export function describeValueSource(source: ValueSource, data: DataSection): string {
+export function describeValueSource(source: ValueSource, data: DataSection): Msg {
   if (source.kind === 'column') {
     const table = (data.tables ?? []).find((t) => t.id === source.table);
-    return `${source.column} (${table?.name ?? 'missing table'})`;
+    return msg('source.column', { column: source.column, table: table?.name ?? msg('source.missingTable') });
   }
-  const position = source.field < 0 ? (source.field === -1 ? 'last' : `${-source.field} from the end`) : `${source.field + 1}`;
-  return `label field ${position}, split on "${source.delimiter}"`;
+  const position =
+    source.field < 0
+      ? source.field === -1
+        ? msg('source.position.last')
+        : msg('source.position.fromEnd', { n: -source.field })
+      : source.field + 1;
+  return msg('source.labelField', { position, delimiter: source.delimiter });
 }

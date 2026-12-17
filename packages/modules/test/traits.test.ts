@@ -169,8 +169,8 @@ describe('traits', () => {
     expect(parseValueSource('field:-1:_', doc.data)).toEqual({ kind: 'labelField', delimiter: '_', field: -1 });
     expect(() => parseValueSource('nowhere', doc.data)).toThrow('No metadata table has a column called "nowhere"');
     expect(() => parseValueSource('field:0', doc.data)).toThrow(/counted from 1/);
-    expect(describeValueSource(parseValueSource('lat', doc.data), doc.data)).toBe('lat (meta)');
-    expect(describeValueSource(parseValueSource('field:-1', doc.data), doc.data)).toBe('label field last, split on "|"');
+    expect(String(describeValueSource(parseValueSource('lat', doc.data), doc.data))).toBe('lat (meta)');
+    expect(String(describeValueSource(parseValueSource('field:-1', doc.data), doc.data))).toBe('label field last, split on "|"');
     expect(guessTraitType(parseValueSource('lat', doc.data), doc.data, taxa)).toBe('continuous');
     expect(guessTraitType(parseValueSource('host', doc.data), doc.data, taxa)).toBe('discrete');
   });
@@ -179,13 +179,13 @@ describe('traits', () => {
     const doc = project();
     const taxa = deriveTaxa(doc.data).taxa;
     const trait: Trait = { id: 'x', name: 'x', type: 'continuous', sources: [], model: null };
-    expect(resolveTrait(trait, doc.data, taxa).problems).toEqual(['needs to be told where its values come from']);
+    expect(resolveTrait(trait, doc.data, taxa).problems.map(String)).toEqual(['Trait \"x\" needs to be told where its values come from']);
     trait.sources = [parseValueSource('host', doc.data)];
-    expect(resolveTrait(trait, doc.data, taxa).problems).toEqual(['has 3 values that are not numbers (human, human, bat)']);
+    expect(resolveTrait(trait, doc.data, taxa).problems.map(String)).toEqual(['Trait \"x\" has 3 values that are not numbers (human, human, bat)']);
     trait.sources = [{ kind: 'column', table: 't1', column: 'gone' }];
-    expect(resolveTrait(trait, doc.data, taxa).problems).toEqual(['needs a metadata table with a column called "gone"']);
+    expect(resolveTrait(trait, doc.data, taxa).problems.map(String)).toEqual(['Trait \"x\" needs a metadata table with a column called "gone"']);
     trait.sources = [{ kind: 'labelField', delimiter: '|', field: 7 }];
-    expect(resolveTrait(trait, doc.data, taxa).problems).toEqual(['has no value for any taxon']);
+    expect(resolveTrait(trait, doc.data, taxa).problems.map(String)).toEqual(['Trait \"x\" has no value for any taxon']);
   });
 
   it('adds, retypes and removes a trait with its model', () => {

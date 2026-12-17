@@ -166,7 +166,7 @@ export default defineModule({
     if (spread) {
       parameters.push({
         name: spread,
-        description: `Relaxed clock ${spreadLabel}: how much rates vary among branches`,
+        description: ctx.msg(`spread.${spread}`, `Relaxed clock ${spreadLabel}: how much rates vary among branches`),
         value: 1 / 3,
         lower: 0,
         prior: { type: 'exponential', mean: 1 / 3 },

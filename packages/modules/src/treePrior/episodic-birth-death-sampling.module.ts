@@ -53,7 +53,11 @@ export default defineModule({
     const epochs = heights(ctx).length + 1;
     const rates: ParameterDecl[] = RATES.map((rate) => ({
       name: rate.name,
-      description: `${rate.what}, per lineage per year${epochs > 1 ? ` (one for each of ${epochs} epochs, most recent first)` : ''}`,
+      description: ctx.msg(
+        `rate.${rate.name}`,
+        `${rate.what}, per lineage per year{epochs, plural, =1 {} other { (one for each of # epochs, most recent first)}}`,
+        { epochs },
+      ),
       value: Number((rate.value * rateScale(ctx)).toPrecision(3)),
       dimension: epochs > 1 ? epochs : undefined,
       lower: 0,

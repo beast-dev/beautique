@@ -13,7 +13,14 @@ import {
   listSettings,
   looksLikeTable,
   makeTemplate,
-  modulesFromExports,
+  coreCatalogs,
+  createTranslator,
+  errorText,
+  inEnglish,
+  issueText,
+  localiseModule,
+  readModuleFile,
+  slotLabel,
   parseTable,
   parseValueSource,
   partitionRows,
@@ -22,19 +29,21 @@ import {
   setSetting,
   settingField,
   templateRequirements,
-  SLOT_LABELS,
   BEAUTIQUE_VERSION,
   TIME_UNITS,
   type AnalysisDocument,
   type ModuleDefinition,
   type ModuleRegistry,
+  type Msg,
+  type TranslationPack,
+  type Translator,
   type TraitType,
   type TimeUnit,
   TIME_SCALES,
   type Timeline,
   type TimeScale,
 } from '@beautique/core';
-import { builtinTemplates, createRegistry, defaultTemplate, findTemplate } from '@beautique/modules';
+import { builtinTemplates, createRegistry, type BuiltinTemplate, defaultTemplate, findTemplate, templateDescription, templateSource, templateTitle } from '@beautique/modules';
 
 const USAGE = `BEAUtique v${BEAUTIQUE_VERSION}: generate BEAST X analysis files
 
@@ -82,7 +91,11 @@ Options for generate:
       --date-field <n>      Field of the taxon label holding the date (1 = first, -1 = last)
       --date-delimiter <c>  Delimiter that separates label fields for dates
       --no-dates            Do not read dates from taxon labels
-  -m, --module <file>       Load an extra module (JavaScript ES module); repeatable
+  -m, --module <file>       Load an extra module, or translations of modules (JavaScript ES
+                            module); repeatable
+      --lang <code>         The language of messages about the data and the design, and of the
+                            names of settings and models (fr, for instance). Default: en.
+                            Options, setting paths and this text are always English.
 
 Options for template:
   -o, --output <file>       Output file. Default: <name>.template.json
@@ -92,17 +105,40 @@ Options for template:
 
 class UsageError extends Error {}
 
+/** Something wrong with a file given on the command line: what is wrong is said in the language asked for. */
+class FileError extends UsageError {
+  constructor(
+    readonly path: string,
+    readonly problem: Msg | string,
+  ) {
+    super(`${path}: ${String(problem)}`);
+  }
+}
+
+/**
+ * The language of the messages (`--lang`): problems with the data and the
+ * design, and the names of settings and models. The usage text, the options
+ * and what the tool says of its own work are always English.
+ */
+let t: Translator = inEnglish;
+
+/** Load the module files: each holds modules, translations of modules, or both. */
 async function loadRegistry(paths: string[]): Promise<ModuleRegistry> {
   const extra: ModuleDefinition[] = [];
+  const packs: TranslationPack[] = [];
   for (const path of paths) {
     const loaded = await import(pathToFileURL(resolve(path)).href);
     try {
-      extra.push(...modulesFromExports(loaded));
+      const file = readModuleFile(loaded);
+      extra.push(...file.modules);
+      packs.push(...file.translations);
     } catch (e) {
-      throw new UsageError(`${path}: ${e instanceof Error ? e.message : String(e)}`);
+      throw new FileError(path, errorText(e));
     }
   }
-  return createRegistry(extra);
+  const registry = createRegistry(extra);
+  for (const pack of packs) registry.addTranslations(pack);
+  return registry;
 }
 
 async function loadDocument(path: string | undefined): Promise<AnalysisDocument> {
@@ -117,13 +153,15 @@ async function loadDocument(path: string | undefined): Promise<AnalysisDocument>
   return parsed;
 }
 
-function describe(doc: AnalysisDocument, registry: ModuleRegistry): string {
+function describe(doc: AnalysisDocument, registry: ModuleRegistry, builtin?: BuiltinTemplate): string {
   const lines: string[] = [];
-  if (doc.template?.description) lines.push(doc.template.description, '');
+  // a built-in template is described in the language asked for; another, as whoever made it wrote
+  const description = builtin ? t(templateDescription(builtin)) : doc.template?.description;
+  if (description) lines.push(description, '');
   const needs = doc.kind === 'template' ? templateRequirements(doc) : [];
-  if (needs.length > 0) lines.push('Expects of the data', ...needs.map((n) => `  ${n}`), '');
+  if (needs.length > 0) lines.push('Expects of the data', ...needs.map((n) => `  ${t(n)}`), '');
   let group = '';
-  for (const setting of listSettings(doc, registry)) {
+  for (const setting of listSettings(doc, registry, t)) {
     if (setting.group !== group) {
       group = setting.group;
       lines.push(`${group}`);
@@ -256,6 +294,7 @@ async function main(argv: string[]): Promise<number> {
       module: { type: 'string', short: 'm', multiple: true },
       ask: { type: 'string', multiple: true },
       description: { type: 'string' },
+      lang: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
       version: { type: 'boolean', short: 'v' },
     },
@@ -271,19 +310,23 @@ async function main(argv: string[]): Promise<number> {
     return command || values.help ? 0 : 1;
   }
 
+  // the language is set at once, for problems with the module files, and again when their translations are known
+  const locale = values.lang ?? 'en';
+  t = createTranslator(locale, coreCatalogs);
   const registry = await loadRegistry(values.module ?? []);
+  t = createTranslator(locale, coreCatalogs, registry.source, templateSource);
 
   if (command === 'modules') {
     for (const module of registry.all()) {
-      console.log(`${module.id.padEnd(28)} ${SLOT_LABELS[module.slot]}: ${module.label}`);
+      console.log(`${module.id.padEnd(28)} ${t(slotLabel(module.slot))}: ${localiseModule(module, t).label}`);
     }
     return 0;
   }
 
   if (command === 'templates') {
     for (const template of builtinTemplates) {
-      console.log(`${template.id.padEnd(28)} ${template.title}`);
-      console.log(`${' '.repeat(28)} ${template.make().template?.description ?? ''}`);
+      console.log(`${template.id.padEnd(28)} ${t(templateTitle(template))}`);
+      console.log(`${' '.repeat(28)} ${t(templateDescription(template))}`);
     }
     return 0;
   }
@@ -303,9 +346,10 @@ async function main(argv: string[]): Promise<number> {
   }
 
   if (command === 'describe') {
-    const doc = await loadDocument(positionals[1] ?? values.template);
+    const source = positionals[1] ?? values.template;
+    const doc = await loadDocument(source);
     applySettings(doc, registry, values.set ?? []);
-    console.log(describe(doc, registry));
+    console.log(describe(doc, registry, existsSync(source ?? '') ? undefined : findTemplate(source ?? 'default')));
     return 0;
   }
 
@@ -392,7 +436,7 @@ async function main(argv: string[]): Promise<number> {
 
   const result = generate(doc, registry);
   for (const issue of result.issues) {
-    console.error(`${issue.severity === 'error' ? 'Error' : 'Warning'}: ${issue.message}`);
+    console.error(`${issue.severity === 'error' ? 'Error' : 'Warning'}: ${t.text(issueText(issue))}`);
   }
   if (result.xml === undefined) return 1;
 
@@ -414,7 +458,7 @@ main(process.argv.slice(2)).then(
     process.exitCode = code;
   },
   (e: unknown) => {
-    console.error(`Error: ${e instanceof Error ? e.message : String(e)}`);
+    console.error(`Error: ${e instanceof FileError ? `${e.path}: ${t.text(e.problem)}` : t.text(errorText(e))}`);
     if (e instanceof UsageError || (e as { code?: string })?.code?.startsWith('ERR_PARSE_ARGS')) {
       console.error('Run "beautique --help" for usage.');
     }

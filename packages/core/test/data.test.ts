@@ -179,9 +179,9 @@ describe('priors', () => {
     expect(describePrior({ type: 'logNormal', mu: 1, sigma: 1.25 })).toBe('Lognormal(mu=1, sigma=1.25)');
     expect(describePrior({ type: 'exponential', mean: 0.5, offset: 2 })).toBe('Exponential(mean=0.5, offset=2)');
     expect(describePrior({ type: 'ctmcScale' })).toBe('CTMC rate reference');
-    expect(validatePrior({ type: 'gamma', shape: 0, scale: 1 })).toBe('Gamma prior: shape must be greater than 0');
-    expect(validatePrior({ type: 'uniform', lower: 2, upper: 1 })).toBe('Uniform prior: lower must be less than upper');
-    expect(validatePrior({ type: 'normal', mean: Number.NaN, stdev: 1 })).toBe('Normal prior: mean must be a number');
+    expect(String(validatePrior({ type: 'gamma', shape: 0, scale: 1 }))).toBe('Gamma prior: shape must be greater than 0');
+    expect(String(validatePrior({ type: 'uniform', lower: 2, upper: 1 }))).toBe('Uniform prior: lower must be less than upper');
+    expect(String(validatePrior({ type: 'normal', mean: Number.NaN, stdev: 1 }))).toBe('Normal prior: mean must be a number');
     expect(validatePrior({ type: 'laplace', mean: 0, scale: 100 })).toBeNull();
   });
 });

@@ -4,6 +4,7 @@
  * should be asked for when it is applied.
  */
 
+import { LocalisedError, msg } from './i18n';
 import { detectDateSpec, type AlignmentData, type DataSection, type SiteRange } from './data';
 import { attachAlignment } from './partitions';
 import type { PriorSpec, Slot } from './module-api';
@@ -194,15 +195,13 @@ export function schemaRefs(doc: AnalysisDocument): SchemaRefs {
 export function assertDocument(value: unknown): asserts value is AnalysisDocument {
   const doc = value as Partial<AnalysisDocument> | null;
   if (!doc || typeof doc !== 'object' || doc.format !== DOCUMENT_FORMAT) {
-    throw new Error('Not a BEAUtique document');
+    throw new LocalisedError(msg('document.notOne'));
   }
   if (typeof doc.formatVersion !== 'number' || doc.formatVersion > DOCUMENT_FORMAT_VERSION) {
-    throw new Error(
-      `Document format version ${doc.formatVersion} is newer than this version of BEAUtique supports (${DOCUMENT_FORMAT_VERSION})`,
-    );
+    throw new LocalisedError(msg('document.newer', { version: doc.formatVersion, supported: DOCUMENT_FORMAT_VERSION }));
   }
   if (!Array.isArray(doc.partitions) || !Array.isArray(doc.components) || !doc.tree || !doc.data) {
-    throw new Error('BEAUtique document is missing required sections');
+    throw new LocalisedError(msg('document.incomplete'));
   }
 }
 

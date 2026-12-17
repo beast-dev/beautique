@@ -6,7 +6,8 @@
  * list of an analysis is the union of the keys found in all sources.
  */
 
-import type { Issue } from './module-api';
+import { msg } from './i18n';
+import { issue, type Issue } from './module-api';
 
 export interface LabelRule {
   /** Field delimiter. An empty string means labels are not split. */
@@ -313,10 +314,7 @@ export function deriveTaxa(data: DataSection): DerivedTaxa {
     for (const record of alignment.sequences) {
       const key = taxonKey(record.label, alignment.labelRule);
       if (seen.has(key)) {
-        issues.push({
-          severity: 'error',
-          message: `"${alignment.name}" has more than one sequence for taxon "${key}"`,
-        });
+        issues.push(issue('error', msg('data.duplicateSequence', { alignment: alignment.name, taxon: key })));
         continue;
       }
       seen.add(key);
@@ -345,7 +343,7 @@ export function deriveTaxa(data: DataSection): DerivedTaxa {
       if (value === '') continue;
       const key = byKey.has(value) ? value : (keyOfLabel.get(value) ?? value);
       if (seen.has(key)) {
-        issues.push({ severity: 'error', message: `"${table.name}" has more than one row for taxon "${key}"` });
+        issues.push(issue('error', msg('data.duplicateRow', { table: table.name, taxon: key })));
         continue;
       }
       seen.add(key);
@@ -359,13 +357,7 @@ export function deriveTaxa(data: DataSection): DerivedTaxa {
       taxon.sources.push(table.id);
     }
     if (unmatched > 0 && data.alignments.length > 0) {
-      issues.push({
-        severity: 'warning',
-        message:
-          table.addsTaxa === false
-            ? `${unmatched} rows of "${table.name}" are for taxa with no sequence and are ignored`
-            : `${unmatched} rows of "${table.name}" are for taxa with no sequence; they are added to the analysis`,
-      });
+      issues.push(issue('warning', msg(table.addsTaxa === false ? 'data.rowsIgnored' : 'data.rowsAdded', { n: unmatched, table: table.name })));
     }
   }
 
@@ -378,7 +370,7 @@ export function deriveTaxa(data: DataSection): DerivedTaxa {
   const ids = new Set<string>();
   for (const taxon of taxa) {
     if (ids.has(taxon.id)) {
-      issues.push({ severity: 'error', message: `Taxon id "${taxon.id}" is not unique` });
+      issues.push(issue('error', msg('data.taxonId', { id: taxon.id })));
     }
     ids.add(taxon.id);
   }
@@ -391,7 +383,7 @@ export function deriveTaxa(data: DataSection): DerivedTaxa {
         : { kind: 'labelField', delimiter: data.dates.delimiter, field: data.dates.field };
     const read = valueReader(data);
     if (!sourceExists(data, source)) {
-      issues.push({ severity: 'error', message: 'Choose the metadata column that holds the sampling dates' });
+      issues.push(issue('error', msg('data.dateColumn'), 'dates'));
     }
     for (const taxon of all) {
       const parsed = parseDate(read(taxon, source) ?? '');
@@ -404,23 +396,15 @@ export function deriveTaxa(data: DataSection): DerivedTaxa {
     }
     if (undated.length > 0) {
       const sample = undated.slice(0, 3).join(', ') + (undated.length > 3 ? ', ...' : '');
-      issues.push({
-        severity: 'error',
-        message:
-          data.dates.mode === 'column'
-            ? `No date could be read for ${undated.length} of ${taxa.length} taxa (${sample})`
-            : `No date could be read from ${undated.length} of ${taxa.length} taxon labels (${sample})`,
-      });
+      const key = data.dates.mode === 'column' ? 'data.undated' : 'data.undatedLabels';
+      issues.push(issue('error', msg(key, { n: undated.length, total: taxa.length, examples: sample }), 'dates'));
     }
   }
 
   for (const alignment of data.alignments) {
     const missing = taxa.filter((t) => !t.sources.includes(alignment.id)).length;
     if (missing > 0) {
-      issues.push({
-        severity: 'warning',
-        message: `${missing} taxa have no sequence in "${alignment.name}" and will be written as missing data`,
-      });
+      issues.push(issue('warning', msg('data.noSequence', { n: missing, alignment: alignment.name })));
     }
   }
 

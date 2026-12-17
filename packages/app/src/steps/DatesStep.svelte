@@ -1,14 +1,24 @@
 <script lang="ts">
-  import { dateColumns, formatCalendarDate, parseOrigin, TIME_SCALES, type DatePrecision, type TimeScale } from '@beautique/core';
+  import {
+    dateColumns,
+    formatCalendarDate,
+    parseOrigin,
+    scaleHelp,
+    scaleLabel,
+    TIME_SCALES,
+    type DatePrecision,
+    type TimeScale,
+  } from '@beautique/core';
   import { SvelteSet } from 'svelte/reactivity';
   import { app } from '../lib/state.svelte';
+  import { t } from '../lib/i18n.svelte';
   import Info from '../lib/Info.svelte';
 
   const dates = $derived(app.doc.data.dates);
   const sample = $derived(app.labels[0] ?? '');
   const fields = $derived(dates.delimiter === '' ? [sample] : sample.split(dates.delimiter));
   const taxa = $derived(app.preview.taxa);
-  const dated = $derived(taxa.filter((t) => t.date !== undefined));
+  const dated = $derived(taxa.filter((taxon) => taxon.date !== undefined));
   const scale = $derived(app.timeScale);
   /** The columns that give a taxon's date: as a calendar date, a decimal year, and years before the most recent sample. */
   type DateColumn = 'date' | 'year' | 'age';
@@ -28,16 +38,18 @@
     });
     return options.map((option) => ({
       value: option.value,
-      label: options.some((other) => other !== option && other.column === option.column) ? `${option.column} (${option.table.name})` : option.column,
+      label: options.some((other) => other !== option && other.column === option.column)
+        ? t('dates.dateColumn.inTable', { column: option.column, table: option.table.name })
+        : option.column,
     }));
   });
   /** The precision of the date of the most recent sample. */
-  const mostRecentPrecision = $derived(dated.find((t) => t.date === range?.max)?.datePrecision);
+  const mostRecentPrecision = $derived(dated.find((taxon) => taxon.date === range?.max)?.datePrecision);
   /** Why the origin as typed cannot be used, if it cannot. */
   const originProblem = $derived.by(() => {
     const { origin, problem } = parseOrigin(app.doc.timeOrigin);
-    if (problem) return `The origin ${problem}`;
-    if (origin && range && origin.value < range.max) return 'The origin cannot be before the most recent sample';
+    if (problem) return t(problem);
+    if (origin && range && origin.value < range.max) return t('dates.origin.early');
     return null;
   });
   /** A date as a calendar date, to the precision it was given: a day, a month or a year. */
@@ -47,18 +59,19 @@
   }
   const range = $derived(
     dated.length > 0
-      ? { min: Math.min(...dated.map((t) => t.date as number)), max: Math.max(...dated.map((t) => t.date as number)) }
+      ? { min: Math.min(...dated.map((taxon) => taxon.date as number)), max: Math.max(...dated.map((taxon) => taxon.date as number)) }
       : null,
   );
   // ---- the table of taxa: every taxon in the data, whether in the analysis or excluded from it ----
   type SortColumn = 'taxon' | DateColumn | 'precision' | 'use';
-  const COLUMNS: { id: SortColumn; label: string; numeric?: boolean }[] = [
-    { id: 'taxon', label: 'Taxon' },
-    { id: 'date', label: 'Date', numeric: true },
-    { id: 'year', label: 'Year', numeric: true },
-    { id: 'age', label: 'Age', numeric: true },
-    { id: 'precision', label: 'Precision' },
-    { id: 'use', label: 'Status' },
+  /** Their headings are the messages `dates.column.<id>`, and their tooltips `dates.sort.<id>`. */
+  const COLUMNS: { id: SortColumn; numeric?: boolean }[] = [
+    { id: 'taxon' },
+    { id: 'date', numeric: true },
+    { id: 'year', numeric: true },
+    { id: 'age', numeric: true },
+    { id: 'precision' },
+    { id: 'use' },
   ];
   const PRECISION_ORDER = ['day', 'month', 'year', 'decimal'];
   let sort = $state<{ column: SortColumn; descending: boolean } | null>(null);
@@ -71,7 +84,7 @@
   let drag: { from: number; base: string[] } | null = null;
   let pressed = false;
 
-  const excludedKeys = $derived(new Set(app.preview.excluded.map((t) => t.key)));
+  const excludedKeys = $derived(new Set(app.preview.excluded.map((taxon) => taxon.key)));
   /** All the taxa, in the order of the data or as sorted. */
   const rows = $derived.by(() => {
     const all = [...app.preview.taxa, ...app.preview.excluded];
@@ -93,9 +106,9 @@
     // a stable sort, so that sorting by one column and then another orders ties by the first
     return all.sort((a, b) => (descending ? -compare(a, b) : compare(a, b)));
   });
-  const pickedRows = $derived(rows.filter((t) => picked.has(t.key)));
-  const toExclude = $derived(pickedRows.filter((t) => !excludedKeys.has(t.key)));
-  const toInclude = $derived(pickedRows.filter((t) => excludedKeys.has(t.key)));
+  const pickedRows = $derived(rows.filter((taxon) => picked.has(taxon.key)));
+  const toExclude = $derived(pickedRows.filter((taxon) => !excludedKeys.has(taxon.key)));
+  const toInclude = $derived(pickedRows.filter((taxon) => excludedKeys.has(taxon.key)));
 
   /** Sort by a column; again for the other direction; a third time for the order of the data. */
   function sortBy(column: SortColumn): void {
@@ -123,8 +136,8 @@
    * the row last clicked.
    */
   function pick(event: MouseEvent | KeyboardEvent, key: string): void {
-    const index = rows.findIndex((t) => t.key === key);
-    const from = anchor === null ? -1 : rows.findIndex((t) => t.key === anchor);
+    const index = rows.findIndex((taxon) => taxon.key === key);
+    const from = anchor === null ? -1 : rows.findIndex((taxon) => taxon.key === anchor);
     if (event.shiftKey && from >= 0) {
       pickRange(from, index, event.metaKey || event.ctrlKey ? [...picked] : []);
       return;
@@ -144,11 +157,11 @@
     pressed = event.pointerType !== 'touch' && event.button === 0;
     if (!pressed) return;
     pick(event, key);
-    if (!event.shiftKey) drag = { from: rows.findIndex((t) => t.key === key), base: [...picked].filter((k) => k !== key) };
+    if (!event.shiftKey) drag = { from: rows.findIndex((taxon) => taxon.key === key), base: [...picked].filter((k) => k !== key) };
   }
 
   function dragOver(key: string): void {
-    if (drag) pickRange(drag.from, rows.findIndex((t) => t.key === key), drag.base);
+    if (drag) pickRange(drag.from, rows.findIndex((taxon) => taxon.key === key), drag.base);
   }
 
   /** A click that was not already dealt with as a press: a tap on a touch screen. */
@@ -157,40 +170,33 @@
   }
 
   function setExcluded(taxa: { key: string }[], exclude: boolean): void {
-    app.setExcluded(taxa.map((t) => t.key), exclude);
+    app.setExcluded(taxa.map((taxon) => taxon.key), exclude);
   }
 </script>
 
 <svelte:window onpointerup={() => (drag = null)} onpointercancel={() => (drag = null)} />
 
 <section class="card">
-  <h2>Time scale</h2>
+  <h2>{t('dates.scale.title')}</h2>
   <div class="field">
-    <label for="time-scale">Times are given as</label>
-    <Info about="the time scale">
-      {TIME_SCALES[scale].help} This is how the transitions of the timelines are given, and how the sampling dates
-      of the taxa are written in the BEAST file.
-    </Info>
+    <label for="time-scale">{t('dates.scale.label')}</label>
+    <Info about={t('dates.scale.about')}>{t('dates.scale.info', { help: scaleHelp(scale) })}</Info>
     <div class="control">
       <select id="time-scale" value={scale} onchange={(e) => app.setTimeScale(e.currentTarget.value as TimeScale)}>
-        {#each Object.entries(TIME_SCALES) as [value, info] (value)}<option {value}>{info.label}</option>{/each}
+        {#each Object.keys(TIME_SCALES) as TimeScale[] as value (value)}<option {value}>{t(scaleLabel(value))}</option>{/each}
       </select>
     </div>
   </div>
   <div class="field" class:invalid={originProblem !== null}>
-    <label for="time-origin">Origin</label>
-    <Info about="the origin">
-      An optional date that stands as the present, in place of the date of the most recent sample. Ages are
-      counted back from it, and so are the epochs of timelines. It is written to the BEAST file as a date at the
-      top. It is a calendar date (yyyy-MM-dd) or a decimal year, and cannot be before the most recent sample.
-    </Info>
+    <label for="time-origin">{t('dates.origin.label')}</label>
+    <Info about={t('dates.origin.about')}>{t('dates.origin.info')}</Info>
     <div class="control">
       <input
         id="time-origin"
         type="text"
         value={app.doc.timeOrigin ?? ''}
         oninput={(e) => (app.doc.timeOrigin = e.currentTarget.value.trim() === '' ? undefined : e.currentTarget.value)}
-        placeholder={range ? `most recent sample: ${calendar(range.max, mostRecentPrecision)}` : 'yyyy-MM-dd'}
+        placeholder={range ? t('dates.origin.placeholder', { date: calendar(range.max, mostRecentPrecision) }) : 'yyyy-MM-dd'}
         aria-invalid={originProblem !== null}
       />
     </div>
@@ -199,35 +205,35 @@
 </section>
 
 {#if app.alignments.length === 0}
-  <section class="card"><p>Load sequence data first.</p></section>
+  <section class="card"><p>{t('dates.noData')}</p></section>
 {:else}
   <section class="card">
     <div class="field">
-      <label for="date-mode">Tip dates</label>
+      <label for="date-mode">{t('dates.mode.label')}</label>
       <div class="control">
         <select id="date-mode" bind:value={dates.mode}>
-          <option value="none">Not dated</option>
-          <option value="labelField">Read from the taxon label</option>
-          {#if app.tables.length > 0}<option value="column">Read from a metadata column</option>{/if}
+          <option value="none">{t('dates.mode.none')}</option>
+          <option value="labelField">{t('dates.mode.labelField')}</option>
+          {#if app.tables.length > 0}<option value="column">{t('dates.mode.column')}</option>{/if}
         </select>
-        <button onclick={() => app.detectDates()}>Detect</button>
+        <button onclick={() => app.detectDates()}>{t('dates.detect')}</button>
       </div>
     </div>
     {#if dates.mode === 'labelField'}
       <div class="field">
-        <label for="date-delimiter">Label delimiter</label>
+        <label for="date-delimiter">{t('dates.delimiter.label')}</label>
         <div class="control">
           <input id="date-delimiter" class="short" type="text" maxlength="1" bind:value={dates.delimiter} />
         </div>
       </div>
       <div class="field">
-        <label for="date-field">Date field</label>
-        <Info about="the date field">Dates may be yyyy-MM-dd, yyyy-MM, yyyy or a decimal year.</Info>
+        <label for="date-field">{t('dates.field.label')}</label>
+        <Info about={t('dates.field.about')}>{t('dates.field.info')}</Info>
         <div class="control">
           <select id="date-field" value={dates.field} onchange={(e) => (dates.field = Number(e.currentTarget.value))}>
-            <option value={-1}>Last field</option>
+            <option value={-1}>{t('dates.field.last')}</option>
             {#each fields as text, i (i)}
-              <option value={i}>Field {i + 1} (e.g. {text})</option>
+              <option value={i}>{t('dates.field.option', { n: i + 1, example: text })}</option>
             {/each}
           </select>
         </div>
@@ -235,11 +241,8 @@
     {/if}
     {#if dates.mode === 'column'}
       <div class="field">
-        <label for="date-column">Date column</label>
-        <Info about="the date column">
-          Only the metadata columns whose values look like dates are offered: yyyy-MM-dd, yyyy-MM, yyyy or a
-          decimal year.
-        </Info>
+        <label for="date-column">{t('dates.dateColumn.label')}</label>
+        <Info about={t('dates.dateColumn.about')}>{t('dates.dateColumn.info')}</Info>
         <div class="control">
           <select
             id="date-column"
@@ -250,7 +253,7 @@
               dates.column = column;
             }}
           >
-            <option value="">{dateOptions.length === 0 ? 'No column of dates' : 'Choose…'}</option>
+            <option value="">{dateOptions.length === 0 ? t('dates.dateColumn.none') : t('common.choose')}</option>
             {#each dateOptions as option (option.value)}
               <option value={option.value}>{option.label}</option>
             {/each}
@@ -261,8 +264,13 @@
     {#if dates.mode !== 'none'}
       {#if range}
         <p>
-          {dated.length} of {taxa.length} taxa dated, from {range.min.toFixed(3)} to {range.max.toFixed(3)}
-          (a span of {(range.max - range.min).toFixed(2)} years).
+          {t('dates.summary', {
+            dated: dated.length,
+            taxa: taxa.length,
+            min: range.min.toFixed(3),
+            max: range.max.toFixed(3),
+            span: (range.max - range.min).toFixed(2),
+          })}
         </p>
       {/if}
     {/if}
@@ -270,29 +278,24 @@
 
   <section class="card fill long taxa">
     <div class="control toolbar">
-      <label for="taxa-filter">Select:</label>
+      <label for="taxa-filter">{t('dates.select.label')}</label>
       <input
         id="taxa-filter"
         type="search"
-        aria-label="Select taxa containing"
+        aria-label={t('dates.select.containing')}
         bind:value={filter}
         oninput={pickMatching}
-        placeholder="part of a label"
+        placeholder={t('dates.select.placeholder')}
       />
-      <span class="help" aria-live="polite">{picked.size === 0 ? 'none selected' : `${picked.size} selected`}</span>
+      <span class="help" aria-live="polite">{t('dates.select.count', { n: picked.size })}</span>
       <span class="spacer"></span>
-      <button onclick={() => setExcluded(toExclude, true)} disabled={toExclude.length === 0} title="Leave the selected taxa out of the analysis">
-        Exclude{toExclude.length > 0 ? ` ${toExclude.length}` : ''}
+      <button onclick={() => setExcluded(toExclude, true)} disabled={toExclude.length === 0} title={t('dates.exclude.title')}>
+        {t('dates.exclude', { n: toExclude.length })}
       </button>
-      <button onclick={() => setExcluded(toInclude, false)} disabled={toInclude.length === 0} title="Bring the selected taxa back into the analysis">
-        Include{toInclude.length > 0 ? ` ${toInclude.length}` : ''}
+      <button onclick={() => setExcluded(toInclude, false)} disabled={toInclude.length === 0} title={t('dates.include.title')}>
+        {t('dates.include', { n: toInclude.length })}
       </button>
-      <Info about="excluding taxa">
-        Excluded taxa are left out of the analysis: they are not in the lists of taxa in the other steps, and
-        neither they nor their sequences and other data are written to the BEAST file. Click to select a taxon,
-        drag or shift-click for a run and ctrl- or cmd-click for several. Click a column heading to sort by it. The
-        highlighted heading is the form in which dates are written to the BEAST file, as set by the time scale above.
-      </Info>
+      <Info about={t('dates.excluding.about')}>{t('dates.excluding.info')}</Info>
     </div>
     <div class="scroller">
       <table class="selectable rows">
@@ -302,11 +305,11 @@
               <th
                 class:num={column.numeric}
                 class:written={column.id === scaleColumn}
-                title={column.id === scaleColumn ? 'This is how dates are written in the BEAST file' : undefined}
+                title={column.id === scaleColumn ? t('dates.column.written') : undefined}
                 aria-sort={sort?.column === column.id ? (sort.descending ? 'descending' : 'ascending') : 'none'}
               >
-                <button class="sort" onclick={() => sortBy(column.id)} title={`Sort by ${column.label.toLowerCase()}`}>
-                  {column.label}<span class="arrow" aria-hidden="true"
+                <button class="sort" onclick={() => sortBy(column.id)} title={t(`dates.sort.${column.id}`)}>
+                  {t(`dates.column.${column.id}`)}<span class="arrow" aria-hidden="true"
                     >{sort?.column === column.id ? (sort.descending ? '▼' : '▲') : ''}</span
                   >
                 </button>
@@ -334,15 +337,15 @@
               <td class="num">
                 {taxon.date === undefined || !range ? '' : Number(((app.present ?? range.max) - taxon.date).toFixed(4))}
               </td>
-              <td>{taxon.datePrecision ?? ''}</td>
-              <td>{out ? 'excluded' : ''}</td>
+              <td>{taxon.datePrecision ? t(`dates.precision.${taxon.datePrecision}`) : ''}</td>
+              <td>{out ? t('dates.excluded') : ''}</td>
             </tr>
           {/each}
         </tbody>
       </table>
     </div>
     <p class="help">
-      {taxa.length} taxa in the analysis{#if excludedKeys.size > 0}, {excludedKeys.size} excluded{/if}.
+      {t('dates.total', { n: taxa.length, excluded: excludedKeys.size })}
     </p>
   </section>
 {/if}

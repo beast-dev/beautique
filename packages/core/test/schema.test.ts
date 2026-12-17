@@ -39,7 +39,7 @@ describe('schema', () => {
 
   it('validates a field only while it is visible', () => {
     const values = { mode: 'fixed', rate: 0, count: 4, name: 'abc', on: true };
-    expect(validateOptions(schema, values)).toEqual([{ field: 'rate', message: 'Rate must be greater than 0' }]);
+    expect(validateOptions(schema, values).map(({ field, message }) => ({ field, message }))).toEqual([{ field: 'rate', message: 'Rate must be greater than 0' }]);
     expect(validateOptions(schema, { ...values, mode: 'auto' })).toEqual([]);
   });
 

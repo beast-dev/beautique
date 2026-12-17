@@ -50,7 +50,7 @@ export default defineModule({
       ? [
           {
             severity: 'error',
-            message: `Trait "${traitOf(ctx).name}" needs at least two different states`,
+            message: ctx.msg('needsStates', 'Trait "{name}" needs at least two different states', { name: traitOf(ctx).name }),
             path: 'traits',
           },
         ]
@@ -60,7 +60,7 @@ export default defineModule({
     return [
       {
         name: 'clock.rate',
-        description: `Overall rate of change of ${traitOf(ctx).name}, in changes per year`,
+        description: ctx.msg('rate', 'Overall rate of change of {name}, in changes per year', { name: traitOf(ctx).name }),
         value: ctx.data.hasDates ? 0.001 : 1,
         lower: 0,
         prior: { type: 'ctmcScale' },
@@ -69,7 +69,7 @@ export default defineModule({
       { name: 'frequencies', dimension: traitOf(ctx).states.length, log: false },
       {
         name: 'rates',
-        description: `Relative rates of change between the states of ${traitOf(ctx).name}`,
+        description: ctx.msg('relativeRates', 'Relative rates of change between the states of {name}', { name: traitOf(ctx).name }),
         value: 1,
         dimension: n,
         lower: 0,

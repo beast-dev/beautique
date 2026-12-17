@@ -6,6 +6,7 @@ import {
   parseDate,
   taxonDateAttributes,
   nameProblem,
+  subject,
   nestTaxonSets,
   newTaxonSet,
   newTimeline,
@@ -25,13 +26,13 @@ describe('resolveTimeline', () => {
     const { timeline: resolved, problems } = resolveTimeline(timeline, 2020.5);
     expect(problems).toEqual([]);
     expect(resolved?.heights).toEqual([0.5, 1, 1.5]);
-    expect(resolved?.epochs).toEqual(['after 2020', '2019.5 to 2020', '2019 to 2019.5', 'before 2019']);
+    expect(resolved?.epochs.map(String)).toEqual(['after 2020', '2019.5 to 2020', '2019 to 2019.5', 'before 2019']);
   });
 
   it('converts days and weeks to years', () => {
     const weekly = resolveTimeline({ ...base, kind: 'regular', epochCount: 3, duration: 2, units: 'weeks' }, undefined);
     expect(weekly.timeline?.heights).toEqual([14 / 365.25, 28 / 365.25].map((h) => Number(h.toFixed(5))));
-    expect(weekly.timeline?.epochs[0]).toMatch(/^after 0\.038\d+ years ago$/);
+    expect(String(weekly.timeline?.epochs[0])).toMatch(/^after 0\.038\d+ years ago$/);
   });
 
   it('places dates before the most recent sample, in any order', () => {
@@ -40,7 +41,7 @@ describe('resolveTimeline', () => {
     expect(resolved?.heights[0]).toBe(0.5);
     expect(resolved?.heights[2]).toBe(2.25);
     expect(resolved?.transitions).toEqual(['2020-01-01', '2019-07-02', '2018.25']);
-    expect(resolved?.epochs).toEqual([
+    expect(resolved?.epochs.map(String)).toEqual([
       'after 2020-01-01',
       '2019-07-02 to 2020-01-01',
       '2018.25 to 2019-07-02',
@@ -55,7 +56,7 @@ describe('resolveTimeline', () => {
   });
 
   it('explains what is wrong', () => {
-    const problems = (timeline: Timeline, mostRecent?: number): string[] => resolveTimeline(timeline, mostRecent).problems;
+    const problems = (timeline: Timeline, mostRecent?: number): string[] => resolveTimeline(timeline, mostRecent).problems.map(String);
     expect(problems({ ...base, kind: 'regular', epochCount: 1, duration: 0 })).toEqual([
       'the number of epochs must be a whole number, 2 or more',
       'the duration of an epoch must be greater than 0',
@@ -83,11 +84,12 @@ describe('resolveTimeline', () => {
 
 describe('taxon sets', () => {
   it('checks names', () => {
-    expect(nameProblem('clade A', [])).toMatch(/spaces/);
-    expect(nameProblem('', [])).toBe('needs a name');
-    expect(nameProblem('taxa', [])).toMatch(/cannot be called/);
-    expect(nameProblem('B.1.1.7', ['B.1.1.7'])).toMatch(/same name/);
-    expect(nameProblem('B.1.1.7', ['B.1'])).toBeNull();
+    expect(String(nameProblem('clade A', [], subject('timeline')))).toMatch(/spaces/);
+    expect(String(nameProblem('', [], subject('timeline')))).toBe('The timeline needs a name');
+    expect(String(nameProblem('', [], subject('taxonSet', 'x')))).toBe('Taxon set "x" needs a name');
+    expect(String(nameProblem('taxa', [], subject('timeline')))).toMatch(/cannot be called/);
+    expect(String(nameProblem('B.1.1.7', ['B.1.1.7'], subject('timeline')))).toMatch(/same name/);
+    expect(nameProblem('B.1.1.7', ['B.1'], subject('timeline'))).toBeNull();
     expect(newTaxonSet([newTaxonSet([])]).name).toBe('set2');
   });
 
@@ -131,14 +133,14 @@ describe('reference fields', () => {
   });
 
   it('are validated against the sets and timelines that exist', () => {
-    expect(validateField(many, [], refs)).toBe('needs at least one taxon set');
+    expect(String(validateField(many, [], refs))).toBe('Clades needs at least one taxon set');
     expect(validateField(many, ['s1', 's2'], refs)).toBeNull();
-    expect(validateField(many, ['s1', 'gone'], refs)).toBe('refers to a taxon set that no longer exists');
-    expect(validateField(many, 's1', refs)).toBe('must refer to taxon sets');
+    expect(String(validateField(many, ['s1', 'gone'], refs))).toBe('Clades refers to a taxon set that no longer exists');
+    expect(String(validateField(many, 's1', refs))).toBe('Clades must refer to taxon sets');
     expect(validateField(one, null, refs)).toBeNull();
     expect(validateField(one, 's2', refs)).toBeNull();
-    expect(validateField(timeline, null, refs)).toBe('needs a timeline');
-    expect(validateField(timeline, 't9', refs)).toBe('refers to a timeline that no longer exists');
+    expect(String(validateField(timeline, null, refs))).toBe('Timeline needs a timeline');
+    expect(String(validateField(timeline, 't9', refs))).toBe('Timeline refers to a timeline that no longer exists');
     expect(validateField(timeline, 't9')).toBeNull();
   });
 
@@ -203,7 +205,7 @@ describe('transitions after the most recent sample', () => {
     expect(resolved?.after).toEqual([-0.2]);
     expect(resolved?.heights).toEqual([0.3, 0.8, 1.3]);
     expect(resolved?.epochs).toHaveLength(4);
-    expect(resolved?.epochs[0]).toBe('after 2020.2');
+    expect(String(resolved?.epochs[0])).toBe('after 2020.2');
   });
 
   it('are none without an origin', () => {
@@ -213,7 +215,7 @@ describe('transitions after the most recent sample', () => {
 
   it('cannot be all of them', () => {
     const timeline: Timeline = { ...base, kind: 'heights', heights: [0.1, 0.2] };
-    expect(resolveTimeline(timeline, 2020.5, 2021).problems).toEqual([
+    expect(resolveTimeline(timeline, 2020.5, 2021).problems.map(String)).toEqual([
       'every transition is at or after the most recent sample, so the whole tree is in one epoch',
     ]);
   });

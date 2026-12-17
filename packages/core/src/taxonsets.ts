@@ -3,6 +3,8 @@
  * that refer to clades (local clocks, monophyly constraints, tMRCAs).
  */
 
+import { msg, type Msg } from './i18n';
+
 export interface TaxonSet {
   id: string;
   /** Used as the XML id of the set, so it has no spaces and is unique. */
@@ -25,12 +27,20 @@ export interface TaxonSetInfo {
   parent: string | null;
 }
 
-/** Returns a message when the name cannot be used for a taxon set or timeline, otherwise null. */
-export function nameProblem(name: string, others: string[]): string | null {
-  if (name.trim() === '') return 'needs a name';
-  if (/[\s"'<>&]/.test(name)) return 'has a name with spaces or the characters " \' < > &';
-  if (name === 'taxa') return 'cannot be called "taxa"';
-  if (others.includes(name)) return 'has the same name as another';
+/** The thing a problem is about, for a message: "The taxon set", or with a name, 'Taxon set "x"'. */
+export function subject(kind: 'taxonSet' | 'trait' | 'timeline' | 'partition', name?: string): Msg {
+  return name === undefined ? msg(`subject.${kind}`) : msg(`subject.${kind}.named`, { name });
+}
+
+/**
+ * Returns a message when the name cannot be used for a taxon set, trait,
+ * timeline or partition, otherwise null. `about` is what the name is of (see `subject`).
+ */
+export function nameProblem(name: string, others: string[], about: Msg): Msg | null {
+  if (name.trim() === '') return msg('name.missing', { subject: about });
+  if (/[\s"'<>&]/.test(name)) return msg('name.characters', { subject: about });
+  if (name === 'taxa') return msg('name.reserved', { subject: about });
+  if (others.includes(name)) return msg('name.duplicate', { subject: about });
   return null;
 }
 

@@ -8,7 +8,8 @@ import {
   looksLikeTable,
   makeTemplate,
   ModuleRegistry,
-  modulesFromExports,
+  errorText,
+  readModuleFile,
   parseTable,
   schemaRefs,
   settingField,
@@ -28,9 +29,11 @@ import {
   type TimeScale,
   type Trait,
   type ModuleDefinition,
+  type Msg,
+  type TranslationPack,
   type Slot,
 } from '@beautique/core';
-import { builtinModules, defaultTemplate } from '@beautique/modules';
+import { addBuiltinTranslations, builtinModules, defaultTemplate, findTemplate, templateTitle } from '@beautique/modules';
 
 /** A registry that the interface follows: what is drawn from it is redrawn when a module is added. */
 class ReactiveRegistry extends ModuleRegistry {
@@ -50,10 +53,21 @@ class ReactiveRegistry extends ModuleRegistry {
     void this.version;
     return super.all();
   }
+
+  override addTranslations(pack: TranslationPack): void {
+    super.addTranslations(pack);
+    this.version++;
+  }
+
+  /** Changes whenever a module or a translation is added: what is made from the registry is then made again. */
+  get revision(): number {
+    return this.version;
+  }
 }
 
-export const registry: ModuleRegistry = new ReactiveRegistry();
+export const registry = new ReactiveRegistry();
 for (const module of builtinModules) registry.register(module);
+addBuiltinTranslations(registry);
 
 export type StepId =
   | 'start'
@@ -76,28 +90,36 @@ export type StepId =
  * The steps, in order. With a template in use only the `guided` ones are
  * shown, and `settings` (what the template asks for) stands in for the rest.
  */
-export const STEPS: { id: StepId; label: string; guided?: 'also' | 'only' }[] = [
-  { id: 'start', label: 'Template', guided: 'also' },
-  { id: 'data', label: 'Data', guided: 'also' },
-  { id: 'settings', label: 'Settings', guided: 'only' },
-  { id: 'dates', label: 'Taxa and dates' },
-  { id: 'taxonSets', label: 'Taxon sets' },
-  { id: 'timelines', label: 'Timelines' },
-  { id: 'traits', label: 'Traits' },
-  { id: 'partitions', label: 'Partitions' },
-  { id: 'clock', label: 'Clock' },
-  { id: 'tree', label: 'Tree prior' },
-  { id: 'priors', label: 'Priors' },
-  { id: 'operators', label: 'Operators' },
-  { id: 'mcmc', label: 'MCMC' },
-  { id: 'generate', label: 'Generate', guided: 'also' },
-  { id: 'saveTemplate', label: 'Save as template' },
+export const STEPS: { id: StepId; guided?: 'also' | 'only' }[] = [
+  { id: 'start', guided: 'also' },
+  { id: 'data', guided: 'also' },
+  { id: 'settings', guided: 'only' },
+  { id: 'dates' },
+  { id: 'taxonSets' },
+  { id: 'timelines' },
+  { id: 'traits' },
+  { id: 'partitions' },
+  { id: 'clock' },
+  { id: 'tree' },
+  { id: 'priors' },
+  { id: 'operators' },
+  { id: 'mcmc' },
+  { id: 'generate', guided: 'also' },
+  { id: 'saveTemplate' },
 ];
 
-/** A module file the user has loaded. */
+/** A module file the user has loaded: the modules in it, and the languages it has translations of modules in. */
 export interface LoadedModuleFile {
   file: string;
-  modules: { id: string; label: string; slot: Slot }[];
+  modules: { id: string; slot: Slot }[];
+  languages: string[];
+}
+
+/** Something that went wrong with a file, for an `ErrorMessage` to show in the language in use. */
+export interface FileError {
+  /** The file, when the message does not name it itself. */
+  file?: string;
+  text: Msg | string;
 }
 
 function emptyLists(doc: AnalysisDocument): AnalysisDocument {
@@ -131,6 +153,13 @@ function download(content: string, fileName: string, type: string): void {
   URL.revokeObjectURL(url);
 }
 
+/** A module file was given where data files are taken. */
+class DroppedModule extends Error {
+  constructor(readonly file: string) {
+    super(`${file} looks like a module`);
+  }
+}
+
 class AppState {
   /** The analysis document. Sequence data is kept out of it (see `alignments`). */
   doc = $state<AnalysisDocument>(defaultTemplate());
@@ -142,10 +171,17 @@ class AppState {
   /** True while a template is in use and only the settings it asks for are shown. */
   guided = $state(false);
   /** The title of the built-in template in use, if the analysis started from one. */
-  templateTitle = $state<string | null>(null);
-  importError = $state<string | null>(null);
+  /** The id of the built-in template in use, if the analysis started from one. */
+  templateId = $state<string | null>(null);
+  importError = $state<FileError | null>(null);
   moduleFiles = $state<LoadedModuleFile[]>([]);
-  moduleError = $state<string | null>(null);
+  moduleError = $state<FileError | null>(null);
+
+  /** The title of the built-in template in use, as a message. */
+  get templateTitle(): Msg | null {
+    const template = this.templateId === null ? undefined : findTemplate(this.templateId);
+    return template ? templateTitle(template) : null;
+  }
 
   get step(): StepId {
     return this.current;
@@ -275,7 +311,7 @@ class AppState {
     const list = [...files];
     try {
       for (const file of list) {
-        if (/\.m?js$/i.test(file.name)) throw new Error(`${file.name} looks like a module: load modules in the Template step`);
+        if (/\.m?js$/i.test(file.name)) throw new DroppedModule(file.name);
         const content = await file.text();
         if (/^\s*\{/.test(content)) {
           this.open(content);
@@ -296,7 +332,7 @@ class AppState {
         if (this.doc.data.dates.mode === 'auto') this.detectDates();
       }
     } catch (e) {
-      this.importError = e instanceof Error ? e.message : String(e);
+      this.importError = e instanceof DroppedModule ? { file: e.file, text: '' } : { text: errorText(e) };
     }
   }
 
@@ -337,7 +373,7 @@ class AppState {
     this.alignments = parsed.data.alignments;
     this.tables = parsed.data.tables ?? [];
     this.doc = emptyLists(parsed);
-    this.templateTitle = null;
+    this.templateId = null;
     this.guided = false;
     this.step = 'data';
   }
@@ -346,7 +382,7 @@ class AppState {
    * Start again from a template, keeping the data that is loaded. With
    * `guided`, only the settings the template asks for are shown.
    */
-  useTemplate(template: AnalysisDocument, title: string | null, guided = true): void {
+  useTemplate(template: AnalysisDocument, id: string | null, guided = true): void {
     const doc = emptyLists(structuredClone(template));
     for (const alignment of this.alignments) attachAlignment(doc, alignment);
     if (this.alignments.length > 0) {
@@ -357,7 +393,7 @@ class AppState {
     }
     this.doc = doc;
     if (this.alignments.length > 0 && doc.data.dates.mode === 'auto') this.detectDates();
-    this.templateTitle = title;
+    this.templateId = id;
     this.guided = guided;
     this.current = 'data';
   }
@@ -381,11 +417,13 @@ class AppState {
     for (const file of [...files]) {
       const url = URL.createObjectURL(new Blob([await file.text()], { type: 'text/javascript' }));
       try {
-        const modules = modulesFromExports(await import(/* @vite-ignore */ url));
+        const { modules, translations } = readModuleFile(await import(/* @vite-ignore */ url));
         for (const module of modules) registry.register(module);
-        this.moduleFiles.push({ file: file.name, modules: modules.map(({ id, label, slot }) => ({ id, label, slot })) });
+        for (const pack of translations) registry.addTranslations(pack);
+        const languages = [...new Set([...modules.flatMap((m) => Object.keys(m.translations ?? {})), ...translations.flatMap((p) => Object.keys(p))])];
+        this.moduleFiles.push({ file: file.name, modules: modules.map(({ id, slot }) => ({ id, slot })), languages });
       } catch (e) {
-        this.moduleError = `${file.name}: ${e instanceof Error ? e.message : String(e)}`;
+        this.moduleError = { file: file.name, text: errorText(e) };
       } finally {
         URL.revokeObjectURL(url);
       }
@@ -428,12 +466,10 @@ class AppState {
     if (path.startsWith('mcmc.') || path === 'name') return 'mcmc';
     if (path.startsWith('parameters.')) return 'priors';
     if (path.startsWith('operators.')) return 'operators';
-    if (path === 'taxonSets' || path === 'timelines' || path === 'traits') return path;
+    if (path === 'taxonSets' || path === 'timelines' || path === 'traits' || path === 'dates' || path === 'partitions') return path;
     const m = /^models\.([^.]+)\./.exec(path);
     const instance = m && this.doc.components.find((c) => c.id === m[1]);
     if (instance) return SLOT_STEP[instance.slot];
-    if (/date/i.test(issue.message)) return 'dates';
-    if (/partition/i.test(issue.message)) return 'partitions';
     return 'data';
   }
 
@@ -441,7 +477,7 @@ class AppState {
     this.doc = defaultTemplate();
     this.alignments = [];
     this.tables = [];
-    this.templateTitle = null;
+    this.templateId = null;
     this.guided = false;
     this.current = 'start';
     this.importError = null;

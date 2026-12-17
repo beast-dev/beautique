@@ -1,4 +1,5 @@
 import type { MetadataTable } from './data';
+import { LocalisedError, msg } from './i18n';
 
 /** Split one line of delimited text, honouring double-quoted fields. */
 function splitLine(line: string, delimiter: string): string[] {
@@ -33,16 +34,16 @@ export function parseTable(textValue: string, id: string, name: string): Metadat
     .replace(/^﻿/, '')
     .split(/\r\n|\n|\r/)
     .filter((l) => l.trim() !== '');
-  if (lines.length < 2) throw new Error(`"${name}" needs a header row and at least one row of data`);
+  if (lines.length < 2) throw new LocalisedError(msg('file.table.short', { name }));
   const delimiter = lines[0].includes('\t') ? '\t' : ',';
   const columns = splitLine(lines[0], delimiter);
-  if (columns.length < 2) throw new Error(`"${name}" is not a table: its first row has only one column`);
-  if (columns.some((c) => c === '')) throw new Error(`"${name}" has a column with no name`);
-  if (new Set(columns).size !== columns.length) throw new Error(`"${name}" has two columns with the same name`);
+  if (columns.length < 2) throw new LocalisedError(msg('file.table.oneColumn', { name }));
+  if (columns.some((c) => c === '')) throw new LocalisedError(msg('file.table.unnamedColumn', { name }));
+  if (new Set(columns).size !== columns.length) throw new LocalisedError(msg('file.table.duplicateColumn', { name }));
   const rows = lines.slice(1).map((line, i) => {
     const row = splitLine(line, delimiter);
     if (row.length > columns.length) {
-      throw new Error(`"${name}", row ${i + 2}: ${row.length} values but only ${columns.length} columns`);
+      throw new LocalisedError(msg('file.table.row', { name, row: i + 2, values: row.length, columns: columns.length }));
     }
     while (row.length < columns.length) row.push('');
     return row;

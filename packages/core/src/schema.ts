@@ -8,6 +8,9 @@
  * types are added with the features that need them.
  */
 
+import { msg, type Msg, type Params } from './i18n';
+import type { CoreKey } from './locales/en';
+
 /** A serialisable condition on another field of the same schema. */
 export interface Condition {
   field: string;
@@ -109,7 +112,10 @@ export type OptionValues = Record<string, unknown>;
 
 export interface FieldIssue {
   field: string;
+  /** What is wrong, in English. */
   message: string;
+  /** The same as a message that can be translated. */
+  text: Msg;
 }
 
 function fallback(field: FieldSchema): unknown {
@@ -155,71 +161,72 @@ export function isVisible(field: FieldSchema, values: OptionValues): boolean {
 
 /**
  * Validate one value against its field. Returns a message, or null when valid.
- * References are checked against `refs` when it is given.
+ * References are checked against `refs` when it is given. The message names
+ * the field by its label, or by `label` when that is given (a label that can
+ * be translated, for instance).
  */
-export function validateField(field: FieldSchema, value: unknown, refs?: SchemaRefs): string | null {
+export function validateField(field: FieldSchema, value: unknown, refs?: SchemaRefs, label: Msg | string = field.label): Msg | null {
+  const no = (key: CoreKey, params: Params = {}): Msg => msg(key, { label, ...params });
   switch (field.type) {
     case 'text': {
-      if (typeof value !== 'string') return 'must be text';
-      if (field.required && value.trim() === '') return 'is required';
-      if (field.minLength !== undefined && value.length < field.minLength) {
-        return `must be at least ${field.minLength} characters`;
-      }
-      if (field.maxLength !== undefined && value.length > field.maxLength) {
-        return `must be at most ${field.maxLength} characters`;
-      }
-      if (field.pattern && value !== '' && !new RegExp(`^(?:${field.pattern})$`).test(value)) {
-        return 'is not in the expected format';
-      }
+      if (typeof value !== 'string') return no('validation.text');
+      if (field.required && value.trim() === '') return no('validation.required');
+      if (field.minLength !== undefined && value.length < field.minLength) return no('validation.minLength', { min: field.minLength });
+      if (field.maxLength !== undefined && value.length > field.maxLength) return no('validation.maxLength', { max: field.maxLength });
+      if (field.pattern && value !== '' && !new RegExp(`^(?:${field.pattern})$`).test(value)) return no('validation.pattern');
       return null;
     }
     case 'integer':
     case 'real': {
       if (field.optional && (value === undefined || value === null)) return null;
-      if (typeof value !== 'number' || !Number.isFinite(value)) return 'must be a number';
-      if (field.type === 'integer' && !Number.isInteger(value)) return 'must be a whole number';
+      if (typeof value !== 'number' || !Number.isFinite(value)) return no('validation.number');
+      if (field.type === 'integer' && !Number.isInteger(value)) return no('validation.integer');
       const exclusiveMin = field.type === 'real' && field.exclusiveMin;
       const exclusiveMax = field.type === 'real' && field.exclusiveMax;
       if (field.min !== undefined && (exclusiveMin ? value <= field.min : value < field.min)) {
-        return exclusiveMin ? `must be greater than ${field.min}` : `must be at least ${field.min}`;
+        return no(exclusiveMin ? 'validation.greaterThan' : 'validation.atLeast', { min: field.min });
       }
       if (field.max !== undefined && (exclusiveMax ? value >= field.max : value > field.max)) {
-        return exclusiveMax ? `must be less than ${field.max}` : `must be at most ${field.max}`;
+        return no(exclusiveMax ? 'validation.lessThan' : 'validation.atMost', { max: field.max });
       }
       return null;
     }
     case 'boolean':
-      return typeof value === 'boolean' ? null : 'must be true or false';
+      return typeof value === 'boolean' ? null : no('validation.boolean');
     case 'choice':
       return field.choices.some((c) => c.value === value)
         ? null
-        : `must be one of: ${field.choices.map((c) => c.value).join(', ')}`;
+        : no('validation.choice', { values: field.choices.map((c) => c.value).join(', ') });
     case 'taxonSetRef': {
       const ids = field.multiple ? value : value === null || value === undefined ? [] : [value];
-      if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string')) return 'must refer to taxon sets';
-      if (field.required && ids.length === 0) {
-        return field.multiple ? 'needs at least one taxon set' : 'needs a taxon set';
-      }
-      if (refs && ids.some((id) => !refs.taxonSets.some((s) => s.id === id))) {
-        return 'refers to a taxon set that no longer exists';
-      }
+      if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string')) return no('validation.taxonSets');
+      if (field.required && ids.length === 0) return no(field.multiple ? 'validation.needsTaxonSets' : 'validation.needsTaxonSet');
+      if (refs && ids.some((id) => !refs.taxonSets.some((s) => s.id === id))) return no('validation.taxonSetGone');
       return null;
     }
     case 'timelineRef':
-      if (value === null || value === undefined) return field.required ? 'needs a timeline' : null;
-      if (typeof value !== 'string') return 'must refer to a timeline';
-      if (refs && !refs.timelines.some((t) => t.id === value)) return 'refers to a timeline that no longer exists';
+      if (value === null || value === undefined) return field.required ? no('validation.needsTimeline') : null;
+      if (typeof value !== 'string') return no('validation.timeline');
+      if (refs && !refs.timelines.some((t) => t.id === value)) return no('validation.timelineGone');
       return null;
   }
 }
 
-/** Validate resolved values against a schema. Hidden fields are not validated. */
-export function validateOptions(schema: OptionsSchema, values: OptionValues, refs?: SchemaRefs): FieldIssue[] {
+/**
+ * Validate resolved values against a schema. Hidden fields are not validated.
+ * `labelOf` gives the label to name a field by, when it is not the field's own.
+ */
+export function validateOptions(
+  schema: OptionsSchema,
+  values: OptionValues,
+  refs?: SchemaRefs,
+  labelOf?: (key: string, field: FieldSchema) => Msg | string,
+): FieldIssue[] {
   const issues: FieldIssue[] = [];
   for (const [key, field] of Object.entries(schema)) {
     if (!isVisible(field, values)) continue;
-    const message = validateField(field, values[key], refs);
-    if (message) issues.push({ field: key, message: `${field.label} ${message}` });
+    const text = validateField(field, values[key], refs, labelOf?.(key, field));
+    if (text) issues.push({ field: key, message: text.toString(), text });
   }
   return issues;
 }

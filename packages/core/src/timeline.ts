@@ -8,9 +8,12 @@
  */
 
 import { formatCalendarDate, parseDate, type DatePrecision } from './data';
+import { Msg, msg } from './i18n';
+import type { CoreKey } from './locales/en';
 
 export type TimeUnit = 'days' | 'weeks' | 'months' | 'years';
 
+/** The units of time. `label` is the English name; `unitLabel` gives a name that can be translated. */
 export const TIME_UNITS: Record<TimeUnit, { label: string; years: number }> = {
   days: { label: 'days', years: 1 / 365.25 },
   weeks: { label: 'weeks', years: 7 / 365.25 },
@@ -35,6 +38,12 @@ export const TIME_SCALES: Record<TimeScale, { label: string; help: string }> = {
   },
 };
 
+/** The name of a unit of time. */
+export const unitLabel = (unit: TimeUnit): Msg => msg(`unit.${unit}`);
+/** The name of a time scale, and what it means. */
+export const scaleLabel = (scale: TimeScale): Msg => msg(`scale.${scale}`);
+export const scaleHelp = (scale: TimeScale): Msg => msg(`scale.${scale}.help`);
+
 export const DEFAULT_TIME_SCALE: TimeScale = 'calendar';
 
 /**
@@ -48,12 +57,15 @@ export interface TimeOrigin {
   calendar?: string;
 }
 
-/** Read an origin as typed: a calendar date or a decimal year. Blank text is no origin. */
-export function parseOrigin(text: string | undefined): { origin?: TimeOrigin; problem?: string } {
+/**
+ * Read an origin as typed: a calendar date or a decimal year. Blank text is no
+ * origin. `about` is how a problem names the origin ("The origin" unless given).
+ */
+export function parseOrigin(text: string | undefined, about: Msg = msg('subject.origin')): { origin?: TimeOrigin; problem?: Msg } {
   const value = (text ?? '').trim();
   if (value === '') return {};
   const parsed = /^\d{4}-\d{1,2}$/.test(value) ? null : parseDate(value);
-  if (!parsed) return { problem: `"${value}" is not a date (use yyyy-MM-dd or a decimal year)` };
+  if (!parsed) return { problem: msg('origin.notDate', { subject: about, value }) };
   return { origin: { value: parsed.value, ...(parsed.precision === 'day' ? { calendar: formatCalendarDate(parsed.value) } : {}) } };
 }
 
@@ -101,16 +113,28 @@ export interface ResolvedTimeline {
   after: number[];
   /** Transition times in years before the most recent sample, in increasing order. */
   heights: number[];
-  /** A label for each transition, in the same order. */
-  transitions: string[];
+  /**
+   * A label for each transition, in the same order: the date as it was given,
+   * or a message. As a string (`String(label)`, or in a template literal) a
+   * message is English, which is what belongs in a comment of the BEAST file.
+   */
+  transitions: (Msg | string)[];
   /** A label for each epoch, most recent first; one more than the transitions. */
-  epochs: string[];
+  epochs: Msg[];
 }
 
 export interface TimelineResolution {
   timeline?: ResolvedTimeline;
-  /** Reasons the timeline cannot be used; empty when `timeline` is present. */
-  problems: string[];
+  /**
+   * Reasons the timeline cannot be used; empty when `timeline` is present. Each
+   * is a phrase that follows the name of the timeline; `problemSentence` gives it as a sentence.
+   */
+  problems: Msg[];
+}
+
+/** A problem of a timeline (see `TimelineResolution.problems`) as a sentence that stands on its own. */
+export function problemSentence(problem: Msg): Msg {
+  return new Msg(problem.key.replace(/^timeline\./, 'timeline.sentence.') as CoreKey, problem.params, problem.english);
 }
 
 /** Decimal places kept for times in years: 0.00001 of a year is about five minutes, so the hour is kept. */
@@ -135,7 +159,7 @@ const tidy = roundTime;
  * the height of the tree is zero.
  */
 export function resolveTimeline(timeline: Timeline, mostRecent: number | undefined, origin?: number): TimelineResolution {
-  const problems: string[] = [];
+  const problems: Msg[] = [];
   let points: { height: number; label?: string }[] = [];
   // how long after the most recent sample the origin is
   const shift = origin !== undefined && mostRecent !== undefined ? origin - mostRecent : 0;
@@ -145,68 +169,70 @@ export function resolveTimeline(timeline: Timeline, mostRecent: number | undefin
     const duration = timeline.duration;
     const unit = TIME_UNITS[timeline.units ?? 'years'];
     if (typeof count !== 'number' || !Number.isInteger(count) || count < 2) {
-      problems.push('the number of epochs must be a whole number, 2 or more');
+      problems.push(msg('timeline.epochCount'));
     } else if (count > 1000) {
-      problems.push('the number of epochs must be at most 1000');
+      problems.push(msg('timeline.epochCountMax'));
     }
     if (typeof duration !== 'number' || !Number.isFinite(duration) || duration <= 0) {
-      problems.push('the duration of an epoch must be greater than 0');
+      problems.push(msg('timeline.duration'));
     }
-    if (!unit) problems.push(`unknown unit of time "${String(timeline.units)}"`);
+    if (!unit) problems.push(msg('timeline.unit', { unit: String(timeline.units) }));
     if (problems.length === 0) {
       for (let i = 1; i < (count as number); i++) points.push({ height: tidy(i * (duration as number) * unit.years - shift) });
     }
   } else if (timeline.kind === 'dates') {
     const dates = timeline.dates ?? [];
     if (mostRecent === undefined) {
-      problems.push('transitions given as dates need the tips to be dated');
+      problems.push(msg('timeline.needsDates'));
     } else if (dates.length === 0) {
-      problems.push('add at least one transition date');
+      problems.push(msg('timeline.noDates'));
     } else {
       for (const text of dates) {
         const parsed = /^\d{4}-\d{1,2}$/.test(text.trim()) ? null : parseDate(text);
         if (!parsed) {
-          problems.push(`"${text}" is not a date (use yyyy-MM-dd or a decimal year)`);
+          problems.push(msg('timeline.notDate', { text }));
           continue;
         }
         const height = tidy(mostRecent - parsed.value);
         // with an origin, a date may be after the most recent sample, up to the origin
-        if (origin === undefined && height <= 0) problems.push(`${text.trim()} is not before the most recent sample`);
-        else if (origin !== undefined && tidy(origin - parsed.value) <= 0) problems.push(`${text.trim()} is not before the origin`);
+        if (origin === undefined && height <= 0) problems.push(msg('timeline.notBeforeSample', { text: text.trim() }));
+        else if (origin !== undefined && tidy(origin - parsed.value) <= 0) problems.push(msg('timeline.notBeforeOrigin', { text: text.trim() }));
         else points.push({ height, label: text.trim() });
       }
     }
   } else if (timeline.kind === 'heights') {
     const heights = timeline.heights ?? [];
-    if (heights.length === 0) problems.push('add at least one transition time');
+    if (heights.length === 0) problems.push(msg('timeline.noTimes'));
     for (const height of heights) {
       if (typeof height !== 'number' || !Number.isFinite(height) || height <= 0) {
-        problems.push('transition times must be greater than 0');
+        problems.push(msg('timeline.timesPositive'));
         break;
       }
       points.push({ height: shift === 0 ? height : tidy(height - shift) });
     }
   } else {
-    problems.push(`unknown kind of timeline "${String((timeline as Timeline).kind)}"`);
+    problems.push(msg('timeline.kind', { kind: String((timeline as Timeline).kind) }));
   }
 
   points = points.sort((a, b) => a.height - b.height);
   if (points.some((p, i) => i > 0 && p.height === points[i - 1].height)) {
-    problems.push('two transitions are at the same time');
+    problems.push(msg('timeline.sameTime'));
   }
   // transitions at or after the most recent sample are set aside: the tree has no part after them
   const after = points.filter((p) => p.height <= 0).map((p) => p.height);
   points = points.filter((p) => p.height > 0);
   if (problems.length === 0 && points.length === 0) {
-    problems.push('every transition is at or after the most recent sample, so the whole tree is in one epoch');
+    problems.push(msg('timeline.allAfter'));
   }
   if (problems.length > 0) return { problems };
 
   const transitions = points.map(
-    (p) => p.label ?? (mostRecent === undefined ? `${p.height} years ago` : String(tidy(Number((mostRecent - p.height).toFixed(4))))),
+    (p) => p.label ?? (mostRecent === undefined ? msg('epoch.yearsAgo', { height: p.height }) : String(tidy(Number((mostRecent - p.height).toFixed(4))))),
   );
-  const epochs = transitions.map((label, i) => (i === 0 ? `after ${label}` : `${label} to ${transitions[i - 1]}`));
-  epochs.push(`before ${transitions[transitions.length - 1]}`);
+  const epochs = transitions.map((label, i) =>
+    i === 0 ? msg('epoch.after', { transition: label }) : msg('epoch.between', { older: label, younger: transitions[i - 1] }),
+  );
+  epochs.push(msg('epoch.before', { transition: transitions[transitions.length - 1] }));
   return {
     timeline: { id: timeline.id, name: timeline.name, epochsId: `${timeline.name}.epochs`, timesId: `${timeline.name}.epochs.times`, after, heights: points.map((p) => p.height), transitions, epochs },
     problems: [],

@@ -4,6 +4,8 @@
  * assembles the BEAST XML in canonical block order.
  */
 
+import { errorText, LocalisedError, Msg, msg, type Translator } from './i18n';
+import { optionLabel } from './localise';
 import { countSites, deriveTaxa, taxonKey, type SiteRange, type Taxon } from './data';
 import {
   findInstance,
@@ -18,6 +20,9 @@ import {
   LATE_SECTIONS,
   MODULE_API_VERSION,
   TOP_LEVEL_SECTIONS,
+  issue,
+  moduleKey,
+  moduleText,
   type DataSummary,
   type FactValue,
   type Issue,
@@ -32,8 +37,8 @@ import {
 import { codonFollowers } from './partitions';
 import { priorElement, priorElementName, validatePrior } from './priors';
 import type { ModuleRegistry } from './registry';
-import { resolveOptions, validateOptions, type OptionValues } from './schema';
-import { nameProblem, nestTaxonSets, type TaxonSetInfo } from './taxonsets';
+import { resolveOptions, validateOptions, type FieldSchema, type OptionValues } from './schema';
+import { nameProblem, nestTaxonSets, subject, type TaxonSetInfo } from './taxonsets';
 import {
   epochsForm,
   originDateAttributes,
@@ -60,8 +65,15 @@ export interface ResolvedParameter {
   key: string;
   /** Id of the model instance that declared it. */
   owner: string;
-  /** Label of the model that declared it. */
+  /** Label of the model that declared it, in English. */
   ownerLabel: string;
+  /** The same as text that can be translated. */
+  ownerText: Msg | string;
+  /**
+   * What the parameter is, as text that can be translated. A description that a
+   * module gives as plain text has the key `parameters.<name>` in its translations.
+   */
+  description?: Msg | string;
   decl: ParameterDecl;
   value?: number | number[];
   prior?: PriorSpec;
@@ -74,6 +86,7 @@ export interface ResolvedOperator {
   key: string;
   owner: string;
   ownerLabel: string;
+  ownerText: Msg | string;
   /** What the operator is and what it acts on. */
   label: string;
   decl: OperatorDecl;
@@ -104,7 +117,9 @@ interface Entry {
   shared?: Map<string, ResolvedParameter>;
   /** Instance id, or a synthetic id for blocks the pipeline itself adds. */
   owner: string;
+  /** The model's name in English, and as text that can be translated. */
   label: string;
+  text: Msg | string;
   slot: Slot | 'relativeRates' | 'taxonSets';
   prefix: string;
   module?: ModuleDefinition;
@@ -172,8 +187,11 @@ export function generate(doc: AnalysisDocument, registry: ModuleRegistry, option
 
 function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: GenerateOptions): GenerateResult {
   const issues: Issue[] = [];
-  const error = (message: string, path?: string): void => {
-    issues.push({ severity: 'error', message, path });
+  const error = (text: Msg | string, path?: string): void => {
+    issues.push(issue('error', text, path));
+  };
+  const warning = (text: Msg, path?: string): void => {
+    issues.push(issue('warning', text, path));
   };
 
   // ---- data -------------------------------------------------------------
@@ -183,9 +201,9 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
   const result: GenerateResult = { issues, taxa, excluded: derived.excluded, parameters: [], operators: [] };
 
   const hasData = doc.data.alignments.length > 0;
-  if (!hasData) error('No sequence data has been loaded');
+  if (!hasData) error(msg('data.none'));
   else if (taxa.length < 2 && derived.excluded.length > 0) {
-    error(`Only ${taxa.length} of ${taxa.length + derived.excluded.length} taxa are left in the analysis; the others are excluded`);
+    error(msg('data.fewTaxa', { left: taxa.length, total: taxa.length + derived.excluded.length }));
   }
 
   const dated = taxa.length > 0 && taxa.every((t) => t.date !== undefined);
@@ -200,8 +218,8 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
   const taxonSets = doc.taxonSets ?? [];
   const setMembers = new Map<string, Taxon[]>();
   for (const set of taxonSets) {
-    const problem = nameProblem(set.name, taxonSets.filter((s) => s !== set).map((s) => s.name));
-    if (problem) error(`Taxon set "${set.name}" ${problem}`, 'taxonSets');
+    const problem = nameProblem(set.name, taxonSets.filter((s) => s !== set).map((s) => s.name), subject('taxonSet', set.name));
+    if (problem) error(problem, 'taxonSets');
     if (!hasData) continue;
     const members = [...new Set(set.taxa)].flatMap((key) => taxaByKey.get(key) ?? []);
     setMembers.set(set.id, members);
@@ -209,25 +227,18 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
     const excludedKeys = new Set(derived.excluded.map((t) => t.key));
     const unknown = [...new Set(set.taxa)].filter((key) => !excludedKeys.has(key)).length - members.length;
     if (unknown > 0) {
-      issues.push({
-        severity: 'warning',
-        message: `Taxon set "${set.name}" lists ${unknown} taxa that are not in the data; they are left out`,
-        path: 'taxonSets',
-      });
+      warning(msg('taxonSet.unknownTaxa', { name: set.name, n: unknown }), 'taxonSets');
     }
-    if (members.length === 0) error(`Taxon set "${set.name}" is empty`, 'taxonSets');
+    if (members.length === 0) error(msg('taxonSet.empty', { name: set.name }), 'taxonSets');
     else if (set.monophyletic && members.length < 2) {
-      error(`Taxon set "${set.name}" needs at least two taxa to be constrained as a clade`, 'taxonSets');
+      error(msg('taxonSet.cladeSize', { name: set.name }), 'taxonSets');
     }
   }
   const clades = taxonSets.filter((s) => s.monophyletic && (setMembers.get(s.id)?.length ?? 0) >= 2);
   const nesting = nestTaxonSets(clades.map((s) => ({ id: s.id, taxa: (setMembers.get(s.id) ?? []).map((t) => t.key) })));
   for (const [a, b] of nesting.conflicts) {
     const name = (id: string): string => taxonSets.find((s) => s.id === id)?.name ?? id;
-    error(
-      `Taxon sets "${name(a)}" and "${name(b)}" cannot both be clades: they overlap without one containing the other`,
-      'taxonSets',
-    );
+    error(msg('taxonSet.conflict', { a: name(a), b: name(b) }), 'taxonSets');
   }
   const taxonSetInfo: TaxonSetInfo[] = taxonSets.map((set) => ({
     id: set.id,
@@ -242,33 +253,27 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
   const resolvedTraits = new Map<string, ResolvedTrait>();
   for (const trait of traits) {
     const others = [...traits.filter((t) => t !== trait).map((t) => t.name), ...taxonSets.map((s) => s.name)];
-    const problem = nameProblem(trait.name, others);
-    if (problem) error(`Trait "${trait.name}" ${problem}`, 'traits');
+    const problem = nameProblem(trait.name, others, subject('trait', trait.name));
+    if (problem) error(problem, 'traits');
     if (!hasData) continue;
     const resolved = resolveTrait(trait, doc.data, taxa);
     resolvedTraits.set(trait.id, resolved);
-    for (const text of resolved.problems) error(`Trait "${trait.name}" ${text}`, 'traits');
+    for (const text of resolved.problems) error(text, 'traits');
     if (resolved.problems.length === 0 && resolved.missing > 0) {
-      issues.push({
-        severity: 'warning',
-        message: `Trait "${trait.name}" has no value for ${resolved.missing} of ${taxa.length} taxa; they are treated as unknown`,
-        path: 'traits',
-      });
+      warning(msg('trait.missing', { name: trait.name, missing: resolved.missing, total: taxa.length }), 'traits');
     }
   }
 
   // ---- the origin of the time scale --------------------------------------------
   // A date that stands as the present. It is used only when the tips are dated and it is not before the most recent of them.
   let origin: TimeOrigin | undefined;
-  const readOrigin = parseOrigin(doc.timeOrigin);
-  if (readOrigin.problem) error(`The origin date ${readOrigin.problem}`);
+  const readOrigin = parseOrigin(doc.timeOrigin, msg('subject.originDate'));
+  if (readOrigin.problem) error(readOrigin.problem, 'dates');
   else if (readOrigin.origin && hasData) {
     if (data.dateRange === undefined) {
-      issues.push({ severity: 'warning', message: 'The origin date is not used, because the tips are not dated' });
+      warning(msg('origin.unused'), 'dates');
     } else if (roundTime(readOrigin.origin.value) < roundTime(data.dateRange.max)) {
-      error(
-        `The origin date (${(doc.timeOrigin as string).trim()}) is before the date of the most recent sample (${roundTime(data.dateRange.max)}); it must be the same or later`,
-      );
+      error(msg('origin.early', { origin: (doc.timeOrigin as string).trim(), mostRecent: roundTime(data.dateRange.max) }), 'dates');
     } else {
       origin = readOrigin.origin;
     }
@@ -277,7 +282,7 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
   const timelineCache = new Map<string, TimelineResolution>();
   const timelineOf = (id: unknown): TimelineResolution => {
     const timeline = (doc.timelines ?? []).find((t) => t.id === id);
-    if (!timeline) return { problems: ['choose a timeline'] };
+    if (!timeline) return { problems: [msg('timeline.choose')] };
     let resolution = timelineCache.get(timeline.id);
     if (!resolution) {
       resolution = resolveTimeline(timeline, data.dateRange?.max, origin?.value);
@@ -287,11 +292,11 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
   };
   for (const timeline of doc.timelines ?? []) {
     const others = (doc.timelines ?? []).filter((t) => t !== timeline).map((t) => t.name);
-    const problem = nameProblem(timeline.name, others);
-    if (problem) error(`Timeline "${timeline.name}" ${problem}`, 'timelines');
+    const problem = nameProblem(timeline.name, others, subject('timeline', timeline.name));
+    if (problem) error(problem, 'timelines');
   }
   const timeScale = timeScaleOf(doc);
-  if (!(timeScale in TIME_SCALES)) error(`Unknown time scale "${String(timeScale)}"`, 'timelines');
+  if (!(timeScale in TIME_SCALES)) error(msg('timeline.scale', { scale: String(timeScale) }), 'timelines');
   const refs = schemaRefs(doc);
 
   const alignmentIds = new Map<string, string>();
@@ -303,16 +308,16 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
     );
     nchar.set(alignment.id, alignment.sequences[0]?.sequence.length ?? 0);
   }
-  if (new Set(alignmentIds.values()).size !== alignmentIds.size) error('Alignment names must be unique');
+  if (new Set(alignmentIds.values()).size !== alignmentIds.size) error(msg('data.alignmentNames'));
 
-  if (doc.partitions.length === 0) error('The analysis has no data partitions');
+  if (doc.partitions.length === 0) error(msg('partition.none'), 'partitions');
   const siteCount = (partition: Partition): number =>
     countSites(partition.sites, nchar.get(partition.alignment ?? '') ?? 0);
   for (const partition of doc.partitions) {
     if (!hasData) break;
     const length = nchar.get(partition.alignment ?? '');
     if (length === undefined) {
-      error(`Partition "${partition.name}" is not linked to any sequence data`);
+      error(msg('partition.unlinked', { name: partition.name }), 'partitions');
       continue;
     }
     for (const range of partition.sites ?? []) {
@@ -320,10 +325,10 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
       const to = range.to ?? length;
       const every = range.every ?? 1;
       if (![from, to, every].every(Number.isInteger) || from < 1 || every < 1 || to < from || to > length) {
-        error(`Partition "${partition.name}" has a site range outside its alignment (1 to ${length})`);
+        error(msg('partition.range', { name: partition.name, length }), 'partitions');
       }
     }
-    if (siteCount(partition) === 0) error(`Partition "${partition.name}" contains no sites`);
+    if (siteCount(partition) === 0) error(msg('partition.empty', { name: partition.name }), 'partitions');
   }
   const multiPartition = doc.partitions.length > 1;
   const patternsId = (partition: Partition): string =>
@@ -353,16 +358,16 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
   want(doc.tree.startingTree, 'startingTree');
   want(doc.tree.treePrior, 'treePrior');
   for (const trait of traits) {
-    if (trait.model === null) error(`Trait "${trait.name}" has no model`, 'traits');
-    else if (wanted.some((w) => w.id === trait.model)) error(`Trait "${trait.name}" shares its model with something else`, 'traits');
+    if (trait.model === null) error(msg('trait.noModel', { name: trait.name }), 'traits');
+    else if (wanted.some((w) => w.id === trait.model)) error(msg('trait.sharedModel', { name: trait.name }), 'traits');
     else want(trait.model, 'trait');
   }
 
   const published = new Map<string, { owner: string; element: XmlElement }[]>();
   const lookup = (name: string, owner?: string): XmlElement => {
     const providers = (published.get(name) ?? []).filter((p) => owner === undefined || p.owner === owner);
-    if (providers.length === 0) throw new Error(`no model in the analysis provides "${name}"`);
-    if (providers.length > 1) throw new Error(`more than one model provides "${name}"`);
+    if (providers.length === 0) throw new LocalisedError(msg('model.noProvider', { name }));
+    if (providers.length > 1) throw new LocalisedError(msg('model.manyProviders', { name }));
     return providers[0].element;
   };
 
@@ -401,20 +406,22 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
         key,
         owner: entry.owner,
         ownerLabel: entry.label,
+        ownerText: entry.text,
+        description:
+          typeof decl.description === 'string' && entry.module
+            ? moduleText(entry.module, `parameters.${decl.name}`, decl.description)
+            : decl.description,
         decl,
         value: override.value ?? decl.value,
         prior: decl.prior ? (override.prior ?? decl.prior) : undefined,
       };
       const path = `parameters.${key}`;
       const message = parameter.prior ? validatePrior(parameter.prior) : null;
-      if (message) error(`${parameter.id}: ${message}`, path);
+      if (message) error(msg('parameter.prior', { parameter: parameter.id, problem: message }), path);
       for (const v of [parameter.value ?? []].flat()) {
-        if (!Number.isFinite(v)) error(`${parameter.id}: the initial value must be a number`, path);
+        if (!Number.isFinite(v)) error(msg('parameter.initialNumber', { parameter: parameter.id }), path);
         else if ((decl.lower !== undefined && v < decl.lower) || (decl.upper !== undefined && v > decl.upper)) {
-          error(
-            `${parameter.id}: the initial value ${v} is outside its bounds (${decl.lower ?? '-∞'} to ${decl.upper ?? '∞'})`,
-            path,
-          );
+          error(msg('parameter.initialBounds', { parameter: parameter.id, value: v, lower: decl.lower ?? '-∞', upper: decl.upper ?? '∞' }), path);
         }
       }
       return parameter;
@@ -436,6 +443,7 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
         key,
         owner: entry.owner,
         ownerLabel: entry.label,
+        ownerText: entry.text,
         label: describeOperator(decl, entry),
         decl,
         weight: override.weight ?? decl.weight,
@@ -444,10 +452,10 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
       };
       const path = `operators.${key}`;
       if (!Number.isFinite(operator.weight) || operator.weight <= 0) {
-        error(`${operator.label}: the weight must be greater than 0`, path);
+        error(msg('operator.weight', { operator: operator.label }), path);
       }
       if (operator.tuning !== undefined && !Number.isFinite(operator.tuning)) {
-        error(`${operator.label}: the ${decl.tuning?.name} must be a number`, path);
+        error(msg('operator.tuning', { operator: operator.label, tuning: decl.tuning?.name }), path);
       }
       return operator;
     });
@@ -462,37 +470,41 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
     }
     const instance = findInstance(doc, id);
     if (!instance) {
-      error(`The analysis refers to a model "${id}" that is not defined`);
+      error(msg('model.undefined', { id }));
       continue;
     }
     // the model of a later class of codon positions is that of the first class: its module and options
     const source = findInstance(doc, followers.get(id)?.leader ?? null) ?? instance;
     const module = registry.get(source.module);
     if (!module) {
-      error(`The ${slot} module "${source.module}" is not available`);
+      error(msg('model.unavailable', { slot, module: source.module }));
       continue;
     }
     if (module.slot !== slot) {
-      error(`"${module.label}" cannot be used as a ${slot} model`);
+      error(msg('model.wrongSlot', { model: moduleText(module, 'label', module.label), slot }));
       continue;
     }
     // A trait model's ids always start with the name of its trait.
     const trait = slot === 'trait' ? traits.find((t) => t.model === id) : undefined;
     const traitInfo = trait && resolvedTraits.get(trait.id);
     if (trait && module.traitType !== undefined && module.traitType !== trait.type) {
-      error(`"${module.label}" cannot be used for the ${trait.type} trait "${trait.name}"`, 'traits');
+      error(msg('model.wrongTrait', { model: moduleText(module, 'label', module.label), type: msg(`trait.type.${trait.type}`), name: trait.name }), 'traits');
       continue;
     }
     const inSlot = wanted.filter((w) => w.slot === slot).length;
     const prefix = trait ? `${trait.name}.` : inSlot > 1 ? `${safeId(instance.name)}.` : '';
-    const label = trait ? `${module.label} (${trait.name})` : inSlot > 1 ? `${module.label} (${instance.name})` : module.label;
+    const moduleLabel = moduleText(module, 'label', module.label);
+    const qualifier = trait ? trait.name : inSlot > 1 ? instance.name : undefined;
+    const text = qualifier === undefined ? moduleLabel : msg('owner.named', { model: moduleLabel, name: qualifier });
+    const label = text.toString();
     const resolved = resolveOptions(module.options ?? {}, source.options);
-    for (const issue of validateOptions(module.options ?? {}, resolved, refs)) {
+    const labelOf = (key: string, field: FieldSchema): Msg => optionLabel(moduleKey(module.id, ''), key, field);
+    for (const found of validateOptions(module.options ?? {}, resolved, refs, labelOf)) {
       // reported once, for the model the options belong to
-      if (source === instance) error(`${label}: ${issue.message}`, `models.${instance.id}.${issue.field}`);
+      if (source === instance) error(msg('validation.inModel', { model: text, problem: found.text }), `models.${instance.id}.${found.field}`);
     }
 
-    const entry: Entry = { owner: instance.id, label, slot, prefix, module, params: [], operators: [], contributions: {} };
+    const entry: Entry = { owner: instance.id, label, text, slot, prefix, module, params: [], operators: [], contributions: {} };
     const findParam = (name: string): ResolvedParameter => {
       const parameter = entry.shared?.get(name) ?? entry.params.find((p) => p.decl.name === name);
       if (!parameter) throw new Error(`parameter "${name}" is not declared by this module`);
@@ -508,18 +520,21 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
       taxonSets: taxonSetInfo,
       taxonSet: (setId) => {
         const set = taxonSetInfo.find((s) => s.id === setId);
-        if (!set) throw new Error('choose a taxon set');
+        if (!set) throw new LocalisedError(msg('taxonSet.choose'));
         return set;
       },
       timeline: (timelineId) => {
         const resolution = timelineOf(timelineId);
         if (!resolution.timeline) {
           const name = (doc.timelines ?? []).find((t) => t.id === timelineId)?.name;
-          throw new Error(name === undefined ? resolution.problems[0] : `timeline "${name}": ${resolution.problems.join('; ')}`);
+          // usually there is one problem; several are joined as they are in English
+          const problems = resolution.problems.length === 1 ? resolution.problems[0] : resolution.problems.join('; ');
+          throw new LocalisedError(name === undefined ? resolution.problems[0] : msg('timeline.of', { name, problems }));
         }
         return resolution.timeline;
       },
       operatorStrategy: mcmc.operatorStrategy,
+      msg: (name, english, params) => moduleText(module, `messages.${name}`, english, params),
       optionPath: (name) => `models.${instance.id}.${name}`,
       id: (local) => prefix + local,
       param: (name) => {
@@ -549,14 +564,15 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
   }
 
   const prefixes = entries.filter((e) => e.prefix !== '').map((e) => `${e.slot}:${e.prefix}`);
-  if (new Set(prefixes).size !== prefixes.length) error('Models of the same kind must have different names');
+  if (new Set(prefixes).size !== prefixes.length) error(msg('model.sameNames'));
 
   /** Run one module hook, turning a thrown error into an issue. */
-  const run = <T>(entry: Entry, what: string, fn: (module: ModuleDefinition, ctx: ModuleContext) => T, fallback: T): T => {
+  type Hook = 'facts' | 'parameters' | 'references' | 'validation' | 'xml' | 'operators' | 'siteModel';
+  const run = <T>(entry: Entry, what: Hook, fn: (module: ModuleDefinition, ctx: ModuleContext) => T, fallback: T): T => {
     try {
       return fn(entry.module as ModuleDefinition, entry.ctx as ModuleContext);
     } catch (e) {
-      error(`${entry.label} (${what}): ${e instanceof Error ? e.message : String(e)}`);
+      error(msg('model.hook', { model: entry.text, what: msg(`model.hook.${what}`), error: errorText(e) }));
       return fallback;
     }
   };
@@ -577,8 +593,10 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
     }
   }
   for (const entry of entries) {
-    issues.push(...run(entry, 'validation', (m, ctx) => m.validate?.(ctx) ?? [], []));
-    const generated = run(entry, 'XML', (m, ctx) => m.generate(ctx), {});
+    for (const found of run(entry, 'validation', (m, ctx) => m.validate?.(ctx) ?? [], [])) {
+      issues.push(issue(found.severity, found.message, found.path));
+    }
+    const generated = run(entry, 'xml', (m, ctx) => m.generate(ctx), {});
     for (const [name, children] of Object.entries(generated)) entry.contributions[name as Section] = nodes(children);
     resolveOperators(entry, run(entry, 'operators', (m, ctx) => m.operators?.(ctx) ?? [], []));
   }
@@ -612,7 +630,8 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
       }
       entries.push({
         owner: 'taxonSets',
-        label: 'Taxon sets',
+        label: msg('owner.taxonSets').toString(),
+        text: msg('owner.taxonSets'),
         slot: 'taxonSets',
         prefix: '',
         params: [],
@@ -631,19 +650,19 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
   /** The element a site model is written as: `<siteModel>`, unless its model of rate heterogeneity has one of its own. */
   const siteModelElement = (siteModel: SiteModel): { element: string; attrs?: Record<string, AttrValue> } => {
     const heterogeneity = entryOf(siteModel.heterogeneity);
-    const own = heterogeneity && run(heterogeneity, 'site model', (m, ctx) => m.siteModel?.(ctx), undefined);
+    const own = heterogeneity && run(heterogeneity, 'siteModel', (m, ctx) => m.siteModel?.(ctx), undefined);
     return own ?? { element: 'siteModel' };
   };
   const siteModelRef = (siteModel: SiteModel): XmlElement => ref(siteModelElement(siteModel).element, siteModel.id);
   for (const partition of doc.partitions) {
     let siteModel = siteModels.find((s) => s.substitution === partition.substitution);
     if (siteModel && siteModel.heterogeneity !== partition.siteHeterogeneity) {
-      error('Partitions that share a substitution model must share the same among-site rate heterogeneity model');
+      error(msg('model.shareHeterogeneity'), 'partitions');
       continue;
     }
     if (!siteModel) {
       if (siteModels.some((s) => s.heterogeneity !== null && s.heterogeneity === partition.siteHeterogeneity)) {
-        error('An among-site rate heterogeneity model cannot be shared between different substitution models');
+        error(msg('model.heterogeneityShared'), 'partitions');
       }
       const prefix = entryOf(partition.substitution)?.prefix ?? '';
       siteModel = {
@@ -667,7 +686,7 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
     const group = siteModels.filter((s) => s.clocks.has(clock.owner));
     if (group.length < 2) continue;
     if (group.some((s) => s.clocks.size > 1)) {
-      error('Partitions that share a substitution model must also share a clock model');
+      error(msg('model.shareClock'), 'partitions');
       continue;
     }
     const total = group.reduce((sum, s) => sum + s.sites, 0);
@@ -688,7 +707,8 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
     );
     const entry: Entry = {
       owner: `relativeRates:${clock.owner}`,
-      label: 'Relative rates of partitions',
+      label: msg('owner.relativeRates').toString(),
+      text: msg('owner.relativeRates'),
       slot: 'relativeRates',
       prefix: clock.prefix,
       params: [],
@@ -698,7 +718,7 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
     resolveParams(entry, [
       {
         name: 'allNus',
-        description: 'Relative rates of the partitions (as shares of the total)',
+        description: msg('parameter.allNus'),
         prior: { type: 'dirichlet', alpha: 1, sumsTo: 1 },
       },
     ]);
@@ -720,7 +740,7 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
 
   const parameterIds = result.parameters.map((p) => p.id);
   for (const id of new Set(parameterIds.filter((p, i) => parameterIds.indexOf(p) !== i))) {
-    error(`Parameter id "${id}" is declared by more than one model`);
+    error(msg('parameter.duplicateId', { id }));
   }
 
   if (issues.some((i) => i.severity === 'error')) return result;
@@ -963,7 +983,7 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
       el('report', {}, [el('property', { name: 'timer' }, [ref('mcmc', 'mcmc')])]),
     );
   } catch (e) {
-    error(e instanceof Error ? e.message : String(e));
+    error(errorText(e));
     return result;
   }
 
@@ -980,7 +1000,7 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
     node.children.forEach(checkIds);
   };
   top.forEach(checkIds);
-  for (const id of duplicates) error(`The id "${id}" is used by more than one element of the analysis; rename one of them`);
+  for (const id of duplicates) error(msg('xml.duplicateId', { id }));
   if (duplicates.size > 0) return result;
 
   result.xml =

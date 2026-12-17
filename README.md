@@ -18,6 +18,7 @@ Status: early development. What it covers so far:
 - **Settings:** priors, initial values and operators can be edited; analyses can be saved and reopened as project files.
 - **Templates:** ready-made designs for common questions (outbreak growth rate, population history, codon-partitioned coding sequence, discrete and continuous phylogeography, reproductive number through time). A template asks for a few settings and decides the rest. Any analysis can be saved as a template and applied to other data, in the app or on the command line.
 - **Extra modules:** models that are not built in can be loaded from JavaScript files, in the app and on the command line.
+- **Languages:** the app, the messages of the command line (`--lang`) and the text of modules can be shown in other languages. The BEAST file, and the names of parameters and operators, are always English. A module's author decides whether to provide translations; what is not translated is shown in English.
 
 ## Getting started
 
@@ -73,7 +74,7 @@ node packages/cli/dist/beautique.js --help
 | `packages/app` | The Svelte single-page app. |
 | `packages/cli` | The node command-line tool. |
 | `examples` | Example data (sequences and a metadata table), a template and two drop-in modules. |
-| `docs` | The guide to writing a module, and a tutorial that adds one. |
+| `docs` | The guide to writing a module, a tutorial that adds one, and how languages work and are added. |
 
 ## Concepts
 
@@ -96,6 +97,10 @@ node packages/cli/dist/beautique.js --help
 **Time scale.** The document's `timeScale` is `calendar`, `decimal` or `age`. It decides how the transitions of timelines are entered in the app and how the date of each taxon is written: `<date value="2020-03-23"/>`, a decimal year running forwards, or a time before the most recent sample running backwards. Decimal years, ages and transition times are written to five decimal places, which is about five minutes and so keeps the hour. With calendar dates, a tip date that was not given to the day (a month, a year or a decimal year) is written as a decimal year. See `packages/core/src/timeline.ts`. The document's `timeOrigin` is an optional date that stands as the present. It is written as `<date id="origin">` at the top of the BEAST file, in the time scale in use, and each `<epochs>` element that counts back from the present is given it as its `origin`. With time before present, the ages of the taxa are counted from it. The transition times that models are given are always heights from the most recent sample, where the height of the tree is zero, so an origin later than the most recent sample makes them smaller; a transition that falls at or after the most recent sample, where there is no tree, is left out of the BEAST file and of what models are given, so epoch 1 is the most recent epoch that the tree reaches. (It is an error if every transition does.)
 
 **Module.** One model or feature: a substitution model, a clock, a tree prior. A module declares its options, the parameters it introduces with their default priors, the operators on them, and the XML it contributes. The pipeline assembles the contributions in BEAST's block order and writes the priors, operator schedule and logs from what the modules declared.
+
+## Languages
+
+[docs/translating.md](docs/translating.md) explains how text is translated, what is always English, and how to add a language. In short: all text is in catalogs keyed by name, English being the source; core and modules pass the interface messages (a key and values) and never finished sentences; and `?lang=en-XA` shows a pseudo-language in which any text that has not been through a catalog stands out.
 
 ## Writing a module
 

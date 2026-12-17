@@ -4,8 +4,8 @@
  * they stay valid as the document format and the modules change.
  */
 
-import { addTrait, setCodonScheme, setInstanceModule, type AnalysisDocument } from '@beautique/core';
-import { defaultTemplate } from './index';
+import { addTrait, Msg, setCodonScheme, setInstanceModule, type AnalysisDocument, type Source } from '@beautique/core';
+import { builtinTranslations, defaultTemplate } from './index';
 
 export interface BuiltinTemplate {
   id: string;
@@ -127,3 +127,19 @@ export const builtinTemplates: BuiltinTemplate[] = [
 export function findTemplate(id: string): BuiltinTemplate | undefined {
   return builtinTemplates.find((t) => t.id === id);
 }
+
+/** The title of a built-in template, as a message that can be translated. */
+export function templateTitle(template: BuiltinTemplate): Msg {
+  return new Msg(`template:${template.id}:title`, {}, template.title);
+}
+
+/** The description of a built-in template, as a message that can be translated. */
+export function templateDescription(template: BuiltinTemplate): Msg {
+  return new Msg(`template:${template.id}:description`, {}, template.make().template?.description ?? '');
+}
+
+/** The built-in templates' translations, as a place for a translator to look (see `createTranslator`). */
+export const templateSource: Source = (locale, key) => {
+  const m = /^template:(.+):(title|description)$/.exec(key);
+  return m ? builtinTranslations[locale]?.templates?.[m[1]]?.[m[2] as 'title' | 'description'] : undefined;
+};

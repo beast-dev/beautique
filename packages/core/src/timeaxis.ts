@@ -28,6 +28,17 @@ export interface CalendarAxis {
 
 export const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+/** The short names of the months in a language, January first. English when the language is not known. */
+export function monthNames(locale: string): string[] {
+  if (locale === 'en') return MONTH_NAMES;
+  try {
+    const format = new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' });
+    return MONTH_NAMES.map((_, month) => format.format(new Date(Date.UTC(2001, month, 15))));
+  } catch {
+    return MONTH_NAMES;
+  }
+}
+
 // the steps between ticks, finest first, with their lengths in years
 const STEPS: { unit: CalendarUnit; step: number; years: number }[] = [
   ...[1, 2, 7, 14].map((step) => ({ unit: 'day' as const, step, years: step / 365.25 })),
@@ -41,11 +52,12 @@ const decimalYear = (year: number, month: number, day: number): number =>
 const daysInMonth = (year: number, month: number): number => new Date(Date.UTC(year, month, 0)).getUTCDate();
 
 /**
+ * (`months` are the names to give the months, see `monthNames`; English when not given.)
  * Ticks for an axis of calendar dates from `min` to `max` (decimal years): the
  * finest of days, weeks, months and years that gives no more than about
  * `target` ticks. Ticks fall on the first of a month or of a year where they can.
  */
-export function calendarTicks(min: number, max: number, target = 8): CalendarAxis {
+export function calendarTicks(min: number, max: number, target = 8, months: string[] = MONTH_NAMES): CalendarAxis {
   const span = Math.max(max - min, 1e-9);
   const { unit, step } = STEPS.find((s) => span / s.years <= target) ?? STEPS[STEPS.length - 1];
   const ticks: AxisTick[] = [];
@@ -62,7 +74,7 @@ export function calendarTicks(min: number, max: number, target = 8): CalendarAxi
     for (let year = firstYear; year <= lastYear; year++) {
       for (let month = 1; month <= 12; month += step) {
         // the year is named at its first month, and at the first tick of the axis
-        add(decimalYear(year, month, 1), MONTH_NAMES[month - 1], month === 1 || ticks.length === 0 ? String(year) : '');
+        add(decimalYear(year, month, 1), months[month - 1], month === 1 || ticks.length === 0 ? String(year) : '');
       }
     }
   } else {
@@ -74,7 +86,7 @@ export function calendarTicks(min: number, max: number, target = 8): CalendarAxi
           add(
             decimalYear(year, month, day),
             String(day),
-            day === 1 || ticks.length === 0 ? `${MONTH_NAMES[month - 1]} ${year}` : '',
+            day === 1 || ticks.length === 0 ? `${months[month - 1]} ${year}` : '',
           );
         }
       }

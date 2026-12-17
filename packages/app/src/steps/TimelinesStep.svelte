@@ -3,20 +3,19 @@
   import {
     nameProblem,
     newTimeline,
+    problemSentence,
     resolveTimeline,
-    TIME_SCALES,
+    subject,
     TIME_UNITS,
+    unitLabel,
     type TimelineKind,
+    type TimeUnit,
   } from '@beautique/core';
   import { app } from '../lib/state.svelte';
+  import { t } from '../lib/i18n.svelte';
   import Info from '../lib/Info.svelte';
+  import T from '../lib/T.svelte';
   import TimelineChart from '../lib/TimelineChart.svelte';
-
-  const KIND_LABELS: Record<TimelineKind, string> = {
-    regular: 'Epochs of equal duration',
-    dates: 'Transitions at dates',
-    heights: 'Transitions at times before the most recent sample',
-  };
 
   let selectedId = $state<string | null>(null);
 
@@ -35,14 +34,14 @@
         label:
           kind === 'dates' && kind === transitionKind
             ? scale === 'calendar'
-              ? 'Transitions at calendar dates'
-              : 'Transitions at decimal years'
-            : KIND_LABELS[kind],
+              ? t('timelines.kind.dates.calendar')
+              : t('timelines.kind.dates.decimal')
+            : t(`timelines.kind.${kind}`),
       })),
   );
   const resolution = $derived(selected ? resolveTimeline($state.snapshot(selected), mostRecent, app.origin) : null);
   const problem = $derived(
-    selected ? nameProblem(selected.name, timelines.filter((t) => t !== selected).map((t) => t.name)) : null,
+    selected ? nameProblem(selected.name, timelines.filter((t) => t !== selected).map((t) => t.name), subject('timeline')) : null,
   );
 
   /**
@@ -80,37 +79,34 @@
   function describe(id: string): string {
     const timeline = timelines.find((t) => t.id === id);
     const resolved = timeline && resolveTimeline($state.snapshot(timeline), mostRecent, app.origin).timeline;
-    if (!resolved) return 'not complete';
-    const unused = resolved.after.length;
-    return `${resolved.epochs.length} epochs${unused > 0 ? ` (${unused} ${unused === 1 ? 'transition' : 'transitions'} after the most recent tip not used)` : ''}`;
+    if (!resolved) return t('timelines.notComplete');
+    return t('timelines.describe', { n: resolved.epochs.length, unused: resolved.after.length });
   }
 </script>
 
 <section class="card">
-  <Info corner about="timelines">
-    A timeline divides time into epochs. Models that change through time, such as local clocks in epochs and
-    birth-death-sampling in epochs, each use one. Several models can share a timeline.
-  </Info>
+  <Info corner about={t('timelines.about')}>{t('timelines.info')}</Info>
   {#if timelines.length > 0}
     <table class="selectable">
-      <thead><tr><th>Name</th><th>Epochs</th><th class="action"></th></tr></thead>
+      <thead><tr><th>{t('timelines.name')}</th><th>{t('timelines.epochs')}</th><th class="action"></th></tr></thead>
       <tbody>
         {#each timelines as timeline (timeline.id)}
           <!-- the whole row selects; the name is a button, for the keyboard -->
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
           <tr class:selected={timeline === selected} onclick={() => (selectedId = timeline.id)}>
-            <td><button class="link" onclick={() => (selectedId = timeline.id)}>{timeline.name || '(no name)'}</button></td>
+            <td><button class="link" onclick={() => (selectedId = timeline.id)}>{timeline.name || t('timelines.noName')}</button></td>
             <td>{describe(timeline.id)}</td>
-            <td class="action" onclick={(e) => e.stopPropagation()}><button onclick={() => remove(timeline.id)} aria-label={`Remove ${timeline.name}`}>Remove</button></td>
+            <td class="action" onclick={(e) => e.stopPropagation()}><button onclick={() => remove(timeline.id)} aria-label={t('timelines.remove.of', { name: timeline.name })}>{t('common.remove')}</button></td>
           </tr>
         {/each}
       </tbody>
     </table>
   {/if}
-  <p><button class="primary" onclick={add}>Add timeline</button></p>
+  <p><button class="primary" onclick={add}>{t('timelines.add')}</button></p>
   <p class="help">
-    Times are given as {TIME_SCALES[scale].label.toLowerCase()}; this is chosen in the
-    <button class="link" onclick={() => (app.step = 'dates')}>Taxa and dates</button> step.
+    <T key="timelines.timesGiven" params={{ scale: t(`timelines.scale.${scale}`) }}>
+      {#snippet step(text)}<button class="link" onclick={() => (app.step = 'dates')}>{text}</button>{/snippet}
+    </T>
   </p>
 </section>
 
@@ -119,14 +115,14 @@
   <section class="card wide">
     <!--><h2>Edit “{selected.name}”</h2><-->
     <div class="field" class:invalid={problem !== null}>
-      <label for="timeline-name">Name</label>
+      <label for="timeline-name">{t('timelines.name')}</label>
       <div class="control">
         <input id="timeline-name" type="text" bind:value={selected.name} aria-invalid={problem !== null} />
       </div>
-      {#if problem}<p class="message">The timeline {problem}</p>{/if}
+      {#if problem}<p class="message">{t(problem)}</p>{/if}
     </div>
     <div class="field">
-      <label for="timeline-kind">Epochs are given as</label>
+      <label for="timeline-kind">{t('timelines.kind')}</label>
       <div class="control">
         <select id="timeline-kind" bind:value={selected.kind}>
           {#each kinds as kind (kind.value)}<option value={kind.value}>{kind.label}</option>{/each}
@@ -136,67 +132,61 @@
 
     {#if selected.kind === 'regular'}
       <div class="field">
-        <label for="timeline-count">Number of epochs</label>
-        <Info about="the number of epochs">Counting the oldest epoch, which has no end.</Info>
+        <label for="timeline-count">{t('timelines.count')}</label>
+        <Info about={t('timelines.count.about')}>{t('timelines.count.info')}</Info>
         <div class="control">
           <NumberInput id="timeline-count" spinner min="2" value={selected.epochCount} onchange={(v) => (selected.epochCount = (v ?? null) as number)} />
         </div>
       </div>
       <div class="field">
-        <label for="timeline-duration">Duration of each epoch</label>
-        <Info about="the duration">
-          Epochs are counted back from the origin of the time scale if one is set in the Taxa and dates step, and
-          from the most recent sample if not.
-        </Info>
+        <label for="timeline-duration">{t('timelines.duration')}</label>
+        <Info about={t('timelines.duration.about')}>{t('timelines.duration.info')}</Info>
         <div class="control">
           <NumberInput id="timeline-duration" value={selected.duration} onchange={(v) => (selected.duration = (v ?? null) as number)} />
-          <select aria-label="Units of the duration" bind:value={selected.units}>
-            {#each Object.entries(TIME_UNITS) as [unit, info] (unit)}<option value={unit}>{info.label}</option>{/each}
+          <select aria-label={t('timelines.duration.units')} bind:value={selected.units}>
+            {#each Object.keys(TIME_UNITS) as TimeUnit[] as unit (unit)}<option value={unit}>{t(unitLabel(unit))}</option>{/each}
           </select>
         </div>
       </div>
     {:else if selected.kind === 'dates'}
       <fieldset class="checks">
         <legend>
-          Transition dates
-          <Info about="transition dates">
-            {#if scale === 'calendar'}A date is yyyy-MM-dd{:else if scale === 'decimal'}A date is a decimal year, such as
-              2020.5{:else}A date is yyyy-MM-dd or a decimal year{/if}, and must be before the most recent sample.
-          </Info>
+          {t('timelines.dates')}
+          <Info about={t('timelines.dates.about')}>{t('timelines.dates.info', { scale })}</Info>
         </legend>
         {#each selected.dates ?? [] as _, i (i)}
           <div class="control">
             <input
               type="text"
-              aria-label={`Transition date ${i + 1}`}
+              aria-label={t('timelines.date.of', { n: i + 1 })}
               placeholder={scale === 'decimal' ? '2020.5' : 'yyyy-MM-dd'}
               bind:value={(selected.dates as string[])[i]}
             />
-            <button onclick={() => selected.dates?.splice(i, 1)} aria-label={`Remove transition date ${i + 1}`}>Remove</button>
+            <button onclick={() => selected.dates?.splice(i, 1)} aria-label={t('timelines.date.remove', { n: i + 1 })}>{t('common.remove')}</button>
           </div>
         {/each}
-        <p><button onclick={() => (selected.dates = [...(selected.dates ?? []), ''])}>Add a date</button></p>
+        <p><button onclick={() => (selected.dates = [...(selected.dates ?? []), ''])}>{t('timelines.date.add')}</button></p>
       </fieldset>
     {:else}
       <fieldset class="checks">
-        <legend>Transition times, in years before the most recent sample</legend>
+        <legend>{t('timelines.heights')}</legend>
         {#each selected.heights ?? [] as _, i (i)}
           <div class="control">
             <NumberInput
-              aria-label={`Transition time ${i + 1}`}
+              aria-label={t('timelines.height.of', { n: i + 1 })}
               value={(selected.heights as number[])[i]}
               onchange={(v) => ((selected.heights as number[])[i] = (v ?? null) as number)}
             />
-            <button onclick={() => selected.heights?.splice(i, 1)} aria-label={`Remove transition time ${i + 1}`}>Remove</button>
+            <button onclick={() => selected.heights?.splice(i, 1)} aria-label={t('timelines.height.remove', { n: i + 1 })}>{t('common.remove')}</button>
           </div>
         {/each}
-        <p><button onclick={() => (selected.heights = [...(selected.heights ?? []), 1])}>Add a time</button></p>
+        <p><button onclick={() => (selected.heights = [...(selected.heights ?? []), 1])}>{t('timelines.height.add')}</button></p>
       </fieldset>
     {/if}
 
     {#if resolution && resolution.problems.length > 0}
       <ul class="issues">
-        {#each resolution.problems as text (text)}<li class="error">{text.charAt(0).toUpperCase() + text.slice(1)}</li>{/each}
+        {#each resolution.problems as problem, i (i)}<li class="error">{t(problemSentence(problem))}</li>{/each}
       </ul>
     {/if}
   </section>
@@ -215,12 +205,12 @@
       {@const resolved = resolution.timeline}
       <div class="scroller">
         <table>
-          <thead><tr><th class="num">Epoch</th><th>Covers</th><th class="num">From (years ago)</th><th class="num">To (years ago)</th><th class="num">Tips</th></tr></thead>
+          <thead><tr><th class="num">{t('timelines.table.epoch')}</th><th>{t('timelines.table.covers')}</th><th class="num">{t('timelines.table.from')}</th><th class="num">{t('timelines.table.to')}</th><th class="num">{t('timelines.table.tips')}</th></tr></thead>
           <tbody>
             {#each resolved.epochs.slice(0, 50) as label, i (i)}
               <tr>
                 <td class="num">{i + 1}</td>
-                <td>{label}</td>
+                <td>{t.text(label)}</td>
                 <td class="num">{i === 0 ? 0 : Number(resolved.heights[i - 1].toFixed(4))}</td>
                 <td class="num">{i < resolved.heights.length ? Number(resolved.heights[i].toFixed(4)) : '∞'}</td>
                 <td class="num">{tipCounts[i] ?? 0}</td>
@@ -230,13 +220,9 @@
         </table>
       </div>
       {#if resolved.after.length > 0}
-        <p class="help">
-          {resolved.after.length === 1 ? 'One transition is' : `${resolved.after.length} transitions are`} after the most
-          recent tip, where there is no tree. {resolved.after.length === 1 ? 'It is' : 'They are'} shown dashed and left
-          out of the analysis, so epoch 1 is the most recent epoch that the tree reaches.
-        </p>
+        <p class="help">{t('timelines.after', { n: resolved.after.length })}</p>
       {/if}
-      {#if resolved.epochs.length > 50}<p class="help">Showing the first 50 of {resolved.epochs.length} epochs.</p>{/if}
+      {#if resolved.epochs.length > 50}<p class="help">{t('timelines.showingFirst', { shown: 50, n: resolved.epochs.length })}</p>{/if}
     {/if}
   </section>
 {/if}

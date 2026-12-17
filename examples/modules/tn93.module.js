@@ -90,6 +90,22 @@ export default {
     },
   ].filter(Boolean),
 
+  // The same text in other languages. This is optional: what is not here is shown in English.
+  // The names of parameters and operators, and everything in the BEAST file, are always English.
+  translations: {
+    fr: {
+      description: 'Des taux distincts pour les deux types de transition (A-G et C-T), relatifs aux transversions.',
+      'options.frequencies.label': 'Fréquences des bases',
+      'options.frequencies.choices.estimated': 'Estimées',
+      'options.frequencies.choices.equal': 'Toutes égales (fixées)',
+      'options.linkKappas.label': 'Donner la même valeur initiale aux deux taux de transition',
+      'options.kappa2.label': 'Taux initial des transitions C-T',
+      'parameters.kappa1': 'Taux des transitions A-G de TN93, relatif aux transversions',
+      'parameters.kappa2': 'Taux des transitions C-T de TN93, relatif aux transversions',
+      'parameters.frequencies': 'Fréquences des bases',
+    },
+  },
+
   // What the site model and tree likelihood use to refer to this model.
   refs: (ctx) => ({ substitutionModel: ctx.xml.ref('TN93Model', ctx.id('tn93')) }),
 

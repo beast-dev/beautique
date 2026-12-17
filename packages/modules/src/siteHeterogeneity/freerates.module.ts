@@ -25,7 +25,7 @@ export default defineModule({
     return [
       {
         name: 'freeRates.rates',
-        description: `Relative rate of each of the ${k} rate categories (their average over the sites is 1)`,
+        description: ctx.msg('rates', 'Relative rate of each of the {k} rate categories (their average over the sites is 1)', { k }),
         // evenly spread about 1, so that with equal weights their mean is 1: 0.25, 0.75, 1.25, 1.75 for four
         value: Array.from({ length: k }, (_, i) => Number(((2 * i + 1) / k).toPrecision(10))),
         lower: 0,
@@ -33,7 +33,7 @@ export default defineModule({
       },
       {
         name: 'freeRates.weights',
-        description: `Proportion of sites in each of the ${k} rate categories`,
+        description: ctx.msg('weights', 'Proportion of sites in each of the {k} rate categories', { k }),
         value: Array.from({ length: k }, () => 1 / k),
         lower: 0,
         upper: 1,

@@ -4,6 +4,8 @@
  * phylogeography, for instance).
  */
 
+import { msg, type Msg } from './i18n';
+import { subject } from './taxonsets';
 import { sourceExists, valueReader, type DataSection, type Taxon, type ValueSource } from './data';
 
 export type TraitType = 'discrete' | 'continuous';
@@ -41,26 +43,29 @@ export interface ResolvedTrait extends TraitInfo {
   /** The lowest and highest value of each dimension (continuous traits). */
   ranges: { min: number; max: number }[];
   /** Reasons the trait cannot be used. */
-  problems: string[];
+  problems: Msg[];
 }
 
 const MISSING = new Set(['', '?', 'NA', 'N/A', 'na', 'NaN', 'unknown', 'Unknown']);
 
-/** Read a trait's values for the taxa and check them. */
-export function resolveTrait(trait: Trait, data: DataSection, taxa: Taxon[]): ResolvedTrait {
-  const problems: string[] = [];
+/**
+ * Read a trait's values for the taxa and check them. `about` is how the
+ * problems name the trait: by its name unless given (see `subject`).
+ */
+export function resolveTrait(trait: Trait, data: DataSection, taxa: Taxon[], about: Msg = subject('trait', trait.name)): ResolvedTrait {
+  const problems: Msg[] = [];
   const values = new Map<string, string>();
   const counts = new Map<string, number>();
   const ranges: { min: number; max: number }[] = [];
   const read = valueReader(data);
 
   const sources = trait.sources;
-  if (sources.length === 0) problems.push('needs to be told where its values come from');
+  if (sources.length === 0) problems.push(msg('trait.noSource', { subject: about }));
   else if (sources.some((s) => !sourceExists(data, s))) {
     const lost = sources.filter((s) => !sourceExists(data, s)).map((s) => (s.kind === 'column' ? `"${s.column}"` : ''));
-    problems.push(`needs a metadata table with ${lost.length === 1 ? 'a column' : 'columns'} called ${lost.join(' and ')}`);
+    problems.push(msg('trait.noColumn', { subject: about, n: lost.length, columns: lost }));
   }
-  else if (trait.type === 'discrete' && sources.length > 1) problems.push('is discrete, so takes its values from one place');
+  else if (trait.type === 'discrete' && sources.length > 1) problems.push(msg('trait.oneSource', { subject: about }));
 
   let missing = 0;
   if (problems.length === 0) {
@@ -88,11 +93,10 @@ export function resolveTrait(trait: Trait, data: DataSection, taxa: Taxon[]): Re
       }
     }
     if (bad.length > 0) {
-      problems.push(
-        `has ${bad.length} values that are not numbers (${bad.slice(0, 3).join(', ')}${bad.length > 3 ? ', ...' : ''})`,
-      );
+      const examples = `${bad.slice(0, 3).join(', ')}${bad.length > 3 ? ', ...' : ''}`;
+      problems.push(msg('trait.notNumbers', { subject: about, n: bad.length, examples }));
     }
-    if (taxa.length > 0 && values.size === 0 && bad.length === 0) problems.push('has no value for any taxon');
+    if (taxa.length > 0 && values.size === 0 && bad.length === 0) problems.push(msg('trait.noValues', { subject: about }));
   }
 
   return {

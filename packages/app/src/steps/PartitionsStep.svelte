@@ -3,6 +3,7 @@
     canSplitByCodon,
     countSites,
     linkPartition,
+    localiseModule,
     nameProblem,
     partitionRows,
     renamePartitionRow,
@@ -10,6 +11,7 @@
     setInstanceModule,
     setRowCodonScheme,
     setRowSiteHeterogeneity,
+    subject,
     unlinkPartition,
     type CodonLinks,
     type CodonScheme,
@@ -19,19 +21,13 @@
   import InstanceCard from '../lib/InstanceCard.svelte';
   import { app, registry } from '../lib/state.svelte';
   import Info from '../lib/Info.svelte';
+  import { t } from '../lib/i18n.svelte';
 
   const UNLINK = '__unlink__';
-  const SCHEMES: { value: CodonScheme; label: string; short: string }[] = [
-    { value: 'none', label: 'Off', short: 'Off' },
-    { value: '12+3', label: '2 partitions: positions (1 + 2), 3', short: '(1 + 2), 3' },
-    { value: '1+2+3', label: '3 partitions: positions 1, 2, 3', short: '1, 2, 3' },
-  ];
-  /** What can be unlinked across codon positions, as BEAUti puts it. */
-  const UNLINKS: { key: keyof CodonLinks; label: string }[] = [
-    { key: 'substitution', label: 'Unlink substitution rate parameters across codon positions' },
-    { key: 'heterogeneity', label: 'Unlink rate heterogeneity model across codon positions' },
-    { key: 'frequencies', label: 'Unlink base frequencies across codon positions' },
-  ];
+  /** The ways of splitting by codon position; their names are `partitions.scheme.<value>`, and `….short` in the table. */
+  const SCHEMES: CodonScheme[] = ['none', '12+3', '1+2+3'];
+  /** What can be unlinked across codon positions, as BEAUti puts it: the text is `partitions.unlink.<key>`. */
+  const UNLINKS: (keyof CodonLinks)[] = ['substitution', 'heterogeneity', 'frequencies'];
 
   let selectedId = $state<string | null>(null);
 
@@ -43,16 +39,21 @@
 
   /** Why the name of the selected partition will not do, if it will not. Names begin the ids in the BEAST file. */
   const problem = $derived(
-    selected && rows.length > 1 ? nameProblem(selected.name, rows.filter((r) => r !== selected).map((r) => r.name)) : null,
+    selected && rows.length > 1 ? nameProblem(selected.name, rows.filter((r) => r !== selected).map((r) => r.name), subject('partition')) : null,
   );
 
   function describeSites(sites: SiteRange[] | undefined): string {
-    if (!sites || sites.length === 0) return 'All sites';
+    if (!sites || sites.length === 0) return t('partitions.sites.all');
     return sites
       .map((r) => {
         const from = r.from ?? 1;
-        const span = r.to === from ? `${from}` : `${from}–${r.to ?? 'end'}`;
-        return r.every && r.every > 1 ? `${span} by ${r.every}` : span;
+        return t('partitions.sites.span', {
+          span: r.to === from ? 'one' : r.to === undefined || r.to === null ? 'toEnd' : 'range',
+          from,
+          to: r.to,
+          stride: r.every && r.every > 1 ? 'yes' : 'no',
+          every: r.every,
+        });
       })
       .join(', ');
   }
@@ -64,13 +65,16 @@
 
   const labelOf = (instanceId: string | null): string => {
     const instance = app.doc.components.find((c) => c.id === instanceId);
-    return instance ? (registry.get(instance.module)?.label ?? instance.module) : '';
+    if (!instance) return '';
+    const module = registry.get(instance.module);
+    return module ? localiseModule(module, t.translator).label : instance.module;
   };
 
   /** The substitution model of a row, with its model of rate heterogeneity: "HKY + Gamma". */
   function modelOf(row: PartitionRow): string {
+    const substitution = labelOf(row.partitions[0].substitution);
     const heterogeneity = labelOf(row.partitions[0].siteHeterogeneity);
-    return labelOf(row.partitions[0].substitution) + (heterogeneity ? ` + ${heterogeneity}` : '');
+    return heterogeneity ? t('partitions.model.withHeterogeneity', { substitution, heterogeneity }) : substitution;
   }
 
   /** The rows that have the same substitution model as this one, by sharing it. */
@@ -83,7 +87,11 @@
     const ids = [...new Set(candidates.map((r) => r.partitions[0].substitution))];
     return ids.map((id) => {
       const users = candidates.filter((r) => r.partitions[0].substitution === id);
-      return { id, label: `${modelOf(users[0])}${ids.length > 1 ? ` (${users.map((r) => r.name).join(', ')})` : ''}` };
+      const model = modelOf(users[0]);
+      return {
+        id,
+        label: ids.length > 1 ? t('partitions.model.usedBy', { model, partitions: users.map((r) => r.name).join(', ') }) : model,
+      };
     });
   }
 
@@ -95,19 +103,15 @@
 </script>
 
 {#if app.alignments.length === 0}
-  <section class="card"><p>Load sequence data first.</p></section>
+  <section class="card"><p>{t('partitions.noData')}</p></section>
 {:else}
   <section class="card wide">
-    <Info corner about="partitions">
-      There is a partition for each sequence file, and for each character set of a NEXUS file. Select one to
-      choose its substitution model below. Partitions that share a substitution model estimate one set of
-      parameters for it; choose "Separate copy" to give a partition its own. The clock is chosen in the Clock step.
-    </Info>
+    <Info corner about={t('partitions.about')}>{t('partitions.info')}</Info>
     <div class="table-scroll">
       <table class="selectable">
         <thead>
           <tr>
-            <th>Partition</th><th class="num">Sites</th><th>Codon positions</th><th>Substitution model</th>
+            <th>{t('partitions.column.partition')}</th><th class="num">{t('partitions.column.sites')}</th><th>{t('partitions.column.codonPositions')}</th><th>{t('partitions.column.substitution')}</th>
           </tr>
         </thead>
         <tbody>
@@ -116,19 +120,19 @@
             <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
             <tr class:selected={row === selected} onclick={() => (selectedId = row.id)}>
               <td class="truncate" title={row.name}>
-                <button class="link" onclick={() => (selectedId = row.id)}>{row.name || '(no name)'}</button>
+                <button class="link" onclick={() => (selectedId = row.id)}>{row.name || t('partitions.noName')}</button>
               </td>
               <td class="num" title={describeSites(row.sites)}>{siteCount(row)}</td>
-              <td class="nowrap">{SCHEMES.find((s) => s.value === row.scheme)?.short}</td>
+              <td class="nowrap">{t(`partitions.scheme.${row.scheme}.short`)}</td>
               <td>
                 {#if row.scheme === 'none' && (substitutionChoices(row).length > 1 || sharing(row).length > 0)}
                   <select
-                    aria-label={`Substitution model for ${row.name}`}
+                    aria-label={t('partitions.substitution.for', { name: row.name })}
                     value={row.partitions[0].substitution}
                     onchange={(e) => relinkSubstitution(row, e.currentTarget.value)}
                   >
                     {#each substitutionChoices(row) as choice (choice.id)}<option value={choice.id}>{choice.label}</option>{/each}
-                    {#if sharing(row).length > 0}<option value={UNLINK}>Separate copy</option>{/if}
+                    {#if sharing(row).length > 0}<option value={UNLINK}>{t('partitions.substitution.separate')}</option>{/if}
                   </select>
                 {:else}
                   {modelOf(row)}
@@ -143,14 +147,13 @@
 
   {#if selected && lead}
     <!-- the models of the selected partition -->
-    <section class="card wide partition-options" aria-label={`Models for ${selected.name}`}>
+    <section class="card wide partition-options" aria-label={t('partitions.models.for', { name: selected.name })}>
       {#if rows.length > 1}
         <!-- with more than one partition, each has a name to tell it by, which can be changed -->
         <div class="field" class:invalid={problem !== null}>
-          <label for="partition-name">Name</label>
-          <Info about="the name of the partition">
-            The name tells the partitions apart. It begins the names of the partition's parameters in the BEAST
-            file and in the log, such as {selected.name || 'name'}.kappa.
+          <label for="partition-name">{t('partitions.name')}</label>
+          <Info about={t('partitions.name.about')}>
+            {t('partitions.name.info', { named: selected.name ? 'yes' : 'no', name: selected.name })}
           </Info>
           <div class="control">
             <input
@@ -161,13 +164,12 @@
               aria-invalid={problem !== null}
             />
           </div>
-          {#if problem}<p class="message">The partition {problem}</p>{/if}
+          {#if problem}<p class="message">{t(problem)}</p>{/if}
         </div>
       {/if}
       {#if sharing(selected).length > 0}
         <p class="help">
-          This substitution model is shared with {sharing(selected).map((r) => r.name).join(', ')}: changes here are
-          changes for {sharing(selected).length === 1 ? 'both' : 'all of them'}.
+          {t('partitions.shared', { partitions: sharing(selected).map((r) => r.name).join(', '), n: sharing(selected).length })}
         </p>
       {/if}
       <InstanceCard
@@ -186,12 +188,8 @@
       />
       <div class="nested">
         <div class="field">
-          <label for="codon-scheme">Partition into codon positions</label>
-          <Info about="partitioning into codon positions">
-            For protein-coding sequences that start at the first codon position. Each group of codon positions has
-            a relative rate of its own. What else it has of its own is chosen below: the rates of the substitution
-            model, the model of rate heterogeneity among sites, and the base frequencies.
-          </Info>
+          <label for="codon-scheme">{t('partitions.codon')}</label>
+          <Info about={t('partitions.codon.about')}>{t('partitions.codon.info')}</Info>
           <div class="control">
             <select
               id="codon-scheme"
@@ -199,24 +197,24 @@
               disabled={!canSplitByCodon(selected) || sharing(selected).length > 0}
               onchange={(e) => setRowCodonScheme(app.doc, selected.id, e.currentTarget.value as CodonScheme)}
             >
-              {#each SCHEMES as scheme (scheme.value)}<option value={scheme.value}>{scheme.label}</option>{/each}
+              {#each SCHEMES as scheme (scheme)}<option value={scheme}>{t(`partitions.scheme.${scheme}`)}</option>{/each}
             </select>
           </div>
           {#if !canSplitByCodon(selected)}
-            <p class="help">These sites are not a run of consecutive sites, so they cannot be split by codon position.</p>
+            <p class="help">{t('partitions.codon.notConsecutive')}</p>
           {:else if sharing(selected).length > 0}
-            <p class="help">Give this partition a separate copy of its substitution model to split it by codon position.</p>
+            <p class="help">{t('partitions.codon.shared')}</p>
           {/if}
         </div>
         <fieldset class="checks" disabled={selected.scheme === 'none'}>
-          {#each UNLINKS as unlink (unlink.key)}
+          {#each UNLINKS as unlink (unlink)}
             <label class="check">
               <input
                 type="checkbox"
-                checked={selected.scheme !== 'none' && !selected.links[unlink.key]}
-                onchange={(e) => setCodonLinks(app.doc, selected.id, { [unlink.key]: !e.currentTarget.checked })}
+                checked={selected.scheme !== 'none' && !selected.links[unlink]}
+                onchange={(e) => setCodonLinks(app.doc, selected.id, { [unlink]: !e.currentTarget.checked })}
               />
-              {unlink.label}
+              {t(`partitions.unlink.${unlink}`)}
             </label>
           {/each}
         </fieldset>

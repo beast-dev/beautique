@@ -38,7 +38,7 @@ export default defineModule({
       .filter((set) => set.size < 2)
       .map((set) => ({
         severity: 'error' as const,
-        message: `Local clocks on clades: taxon set "${set.name}" needs at least two taxa`,
+        message: ctx.msg('cladeSize', 'Local clocks on clades: taxon set "{name}" needs at least two taxa', { name: set.name }),
         path: ctx.optionPath('clades'),
       })),
   parameters: (ctx) => {
@@ -49,8 +49,8 @@ export default defineModule({
       ...clades(ctx).map((set) => ({
         name: rateName(set),
         description: relative
-          ? `Rate in clade ${set.name}, as a multiple of the background rate`
-          : `Substitution rate in clade ${set.name}`,
+          ? ctx.msg('relativeCladeRate', 'Rate in clade {name}, as a multiple of the background rate', { name: set.name })
+          : ctx.msg('cladeRate', 'Substitution rate in clade {name}', { name: set.name }),
         value: relative || !estimate ? 1 : 0.001,
         lower: 0,
         prior:

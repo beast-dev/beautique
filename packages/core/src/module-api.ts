@@ -7,6 +7,7 @@
  * outside this repository needs no imports and can be loaded at runtime.
  */
 
+import { msg, Msg, type Catalog, type Params } from './i18n';
 import type { OptionsSchema, OptionValues } from './schema';
 import type { TaxonSetInfo } from './taxonsets';
 import type { ResolvedTimeline } from './timeline';
@@ -27,6 +28,7 @@ export const SLOTS = [
 ] as const;
 export type Slot = (typeof SLOTS)[number];
 
+/** The English names of the slots. `slotLabel` gives a name that can be translated. */
 export const SLOT_LABELS: Record<Slot, string> = {
   substitution: 'Substitution model',
   siteHeterogeneity: 'Among-site rate heterogeneity',
@@ -36,6 +38,9 @@ export const SLOT_LABELS: Record<Slot, string> = {
   treePrior: 'Tree prior',
   trait: 'Trait model',
 };
+
+/** The name of a slot, as a message. */
+export const slotLabel = (slot: Slot): Msg => msg(`slot.${slot}`);
 
 /**
  * Named places in the XML that modules contribute to. The first group are
@@ -96,7 +101,8 @@ export type PriorSpec =
 export interface ParameterDecl {
   /** Local name; the pipeline adds the instance prefix to form the XML id. */
   name: string;
-  description?: string;
+  /** What the parameter is, for the Priors step: text, or a message from `ctx.msg` so that it can be translated. */
+  description?: string | Msg;
   /** Initial value. Omit for parameters whose values come from elsewhere (e.g. node heights). */
   value?: number | number[];
   dimension?: number;
@@ -126,9 +132,43 @@ export interface OperatorDecl {
 
 export interface Issue {
   severity: 'error' | 'warning';
+  /** What is wrong, in English. */
   message: string;
+  /** The same as a message that can be translated; absent when the text was given only in English. */
+  text?: Msg;
   /** Setting path the issue relates to, when there is one. */
   path?: string;
+}
+
+/** An issue as a module reports it: its message is text, or a message from `ctx.msg` so that it can be translated. */
+export interface ModuleIssue {
+  severity: 'error' | 'warning';
+  message: string | Msg;
+  path?: string;
+}
+
+/** Make an issue from a message or from English text. */
+export function issue(severity: Issue['severity'], text: Msg | string, path?: string): Issue {
+  return text instanceof Msg ? { severity, message: text.toString(), text, path } : { severity, message: text, path };
+}
+
+/** The text of an issue for a translator: its message when it has one, otherwise its English. */
+export const issueText = (found: Issue): Msg | string => found.text ?? found.message;
+
+/**
+ * A module's translations: for each language, the text of its strings by key.
+ * The keys follow the definition: `label`, `description`, `options.<name>.label`,
+ * `options.<name>.help`, `options.<name>.units`, `options.<name>.choices.<value>`,
+ * and `messages.<name>` for the messages it makes with `ctx.msg`.
+ */
+export type ModuleTranslations = Record<string, Catalog>;
+
+/** The key of a string of a module, among all the keys a translator knows. */
+export const moduleKey = (moduleId: string, key: string): string => `module:${moduleId}:${key}`;
+
+/** A string of a module as a message: translated when the module, or a translation file, has it in the language. */
+export function moduleText(module: { id: string }, key: string, english: string, params?: Params): Msg {
+  return new Msg(moduleKey(module.id, key), params, english);
 }
 
 export interface DataSummary {
@@ -164,6 +204,14 @@ export interface ModuleContext {
    */
   timeline(id: unknown): ResolvedTimeline;
   operatorStrategy: 'standard' | 'hmc';
+  /**
+   * A message of this module that can be translated: `name` is its key under
+   * `messages.` in the module's `translations`, `english` its text in English
+   * (a pattern, see `i18n.ts`) and `params` the values that go in it. Use it
+   * for the messages of issues and the descriptions of parameters. In a
+   * template literal it reads as English, as it must in a comment of the BEAST file.
+   */
+  msg(name: string, english: string, params?: Params): Msg;
   /** The setting path of one of this module's options, for use in `Issue.path`. */
   optionPath(name: string): string;
   /** Prefix a local name to form an XML id. */
@@ -238,7 +286,9 @@ export interface ModuleDefinition {
   siteModel?(ctx: ModuleContext): { element: string; attrs?: Record<string, AttrValue> };
   generate(ctx: ModuleContext): Contributions;
   /** Checks beyond what the options schema expresses. */
-  validate?(ctx: ModuleContext): Issue[];
+  validate?(ctx: ModuleContext): ModuleIssue[];
+  /** The module's text in other languages. Optional: what is not translated is shown in English. */
+  translations?: ModuleTranslations;
 }
 
 /** Identity helper that gives module authors type checking and completion. */

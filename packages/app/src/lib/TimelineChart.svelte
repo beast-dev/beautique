@@ -2,11 +2,14 @@
   import {
     calendarTicks,
     formatCalendarDate,
+    monthNames,
     numericTicks,
+    PSEUDO_LOCALE,
     type AxisTick,
     type ResolvedTimeline,
     type TimeScale,
   } from '@beautique/core';
+  import { language, t } from './i18n.svelte';
 
   interface Props {
     /** The timeline, with its transition times worked out; undefined when it is not complete. */
@@ -62,9 +65,12 @@
   });
   const x = (date: number): number => LEFT + ((date - start) / (end - start)) * plot;
 
+  /** The names of the months in the language in use, for the axis. */
+  const months = $derived(monthNames(language.locale === PSEUDO_LOCALE ? 'en' : language.locale));
+
   /** Ticks at sensible times for the scale: years, months or days; or round numbers. */
   function ticksFor(count: number): (AxisTick & { date: number })[] {
-    if (scale === 'calendar' && hasDates) return calendarTicks(start, end, count).ticks.map((t) => ({ ...t, date: t.value }));
+    if (scale === 'calendar' && hasDates) return calendarTicks(start, end, count, months).ticks.map((t) => ({ ...t, date: t.value }));
     if (scale === 'decimal' && hasDates) return numericTicks(start, end, count).map((t) => ({ ...t, date: t.value }));
     // time before present, counted back from the right-hand end
     return numericTicks(0, end - start, count).map((t) => ({ ...t, date: end - t.value }));
@@ -126,33 +132,33 @@
 </script>
 
 <div class="timeline-chart" bind:clientWidth={measured}>
-  <svg {width} height={HEIGHT} role="img" aria-label={timeline ? `Timeline with ${timeline.epochs.length} epochs` : 'Timeline'}>
+  <svg {width} height={HEIGHT} role="img" aria-label={timeline ? t('chart.label', { n: timeline.epochs.length }) : t('chart.label.none')}>
     <!-- when the tips were sampled -->
     {#each histogram.counts as count, i (i)}
       {#if count > 0}
         {@const tall = (count / histogram.tallest) * (AXIS - TOP - 8)}
         <rect class="tips" x={LEFT + i * histogram.bar + 0.5} y={AXIS - tall} width={Math.max(1, histogram.bar - 1)} height={tall}>
-          <title>{count} {count === 1 ? 'tip' : 'tips'}</title>
+          <title>{t('chart.tips', { n: count })}</title>
         </rect>
       {/if}
     {/each}
 
     <!-- the most recent tip, where there is an origin after it -->
     {#if hasDates && origin !== undefined && origin > tip}
-      <line class="most-recent" x1={x(tip)} y1={TOP} x2={x(tip)} y2={AXIS}><title>The most recent tip</title></line>
+      <line class="most-recent" x1={x(tip)} y1={TOP} x2={x(tip)} y2={AXIS}><title>{t('chart.mostRecent')}</title></line>
     {/if}
 
     <!-- transitions after the most recent tip, where there is no tree: they are not used -->
     {#each after as date (date)}
       <line class="transition unused" x1={x(date)} y1={TOP} x2={x(date)} y2={AXIS}>
-        <title>Transition at {show(date)}: after the most recent tip, so not used</title>
+        <title>{t('chart.transition.unused', { date: show(date) })}</title>
       </line>
     {/each}
 
     <!-- the transitions: a line down the chart for each, with its date at the top -->
     {#each labels as label, i (i)}
       <line class="transition" x1={label.at} y1={lineTop(label)} x2={label.at} y2={AXIS}>
-        <title>Transition at {label.text}</title>
+        <title>{t('chart.transition', { date: label.text })}</title>
       </line>
     {/each}
     <!-- the dates go on after all the lines, so that no line is drawn over a date -->
@@ -176,7 +182,7 @@
     {/each}
     {#if scale === 'age' || !hasDates}
       <text class="tick group" x={LEFT + plot} y={AXIS + 34} text-anchor="end">
-        years before {origin !== undefined ? 'the origin' : 'the most recent tip'}
+        {t('chart.yearsBefore', { from: origin !== undefined ? 'origin' : 'tip' })}
       </text>
     {/if}
   </svg>

@@ -1,3 +1,6 @@
+export * from './i18n';
+export type { CoreKey } from './locales/en';
+export { coreCatalogs, type CoreCatalog } from './locales/index';
 export * from './xml';
 export * from './schema';
 export * from './data';
@@ -13,6 +16,7 @@ export * from './timeaxis';
 export * from './partitions';
 export * from './module-api';
 export * from './registry';
+export * from './localise';
 export * from './document';
 export * from './generate';
 export * from './template';

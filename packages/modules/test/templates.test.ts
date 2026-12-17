@@ -90,15 +90,15 @@ describe('the built-in templates', () => {
   });
 
   it('say what they expect of the data', () => {
-    expect(templateRequirements(findTemplate('default')!.make())).toEqual([]);
-    expect(templateRequirements(findTemplate('discrete-phylogeography')!.make())).toEqual([
+    expect(templateRequirements(findTemplate('default')!.make()).map(String)).toEqual([]);
+    expect(templateRequirements(findTemplate('discrete-phylogeography')!.make()).map(String)).toEqual([
       'Sampling dates in the last field of the taxon labels, split on "|"',
       'Trait "location" (discrete) from field 2 of the taxon labels, split on "|"',
     ]);
-    expect(templateRequirements(findTemplate('continuous-phylogeography')!.make())).toEqual([
+    expect(templateRequirements(findTemplate('continuous-phylogeography')!.make()).map(String)).toEqual([
       'Trait "location" (continuous) from the column "latitude" of the first metadata table and the column "longitude" of the first metadata table',
     ]);
-    expect(templateRequirements(findTemplate('coding-skygrid')!.make())).toEqual([
+    expect(templateRequirements(findTemplate('coding-skygrid')!.make()).map(String)).toEqual([
       'A protein-coding alignment in frame, split into CP1+2, CP3',
     ]);
   });
@@ -153,7 +153,7 @@ describe('making a template from a project', () => {
       ['name', 'analysis'],
       ['models.treePrior.gridPoints', 10],
     ]);
-    expect(templateRequirements(template)).toEqual([
+    expect(templateRequirements(template).map(String)).toEqual([
       'Sampling dates in the last field of the taxon labels, split on "|"',
       'Trait "place" (continuous) from the column "latitude" of the first metadata table and the column "longitude" of the first metadata table',
       'Taxa for the taxon set "Guinea"',

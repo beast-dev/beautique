@@ -1,9 +1,11 @@
 <script lang="ts">
-  import { nameProblem, newTaxonSet } from '@beautique/core';
+  import { nameProblem, newTaxonSet, subject } from '@beautique/core';
   import { tick } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { app } from '../lib/state.svelte';
   import Info from '../lib/Info.svelte';
+  import { t } from '../lib/i18n.svelte';
+  import T from '../lib/T.svelte';
 
   let selectedId = $state<string | null>(null);
   /** The text that selects taxa in each list: those not in the set, and those in it. */
@@ -24,7 +26,7 @@
   let anchor: string | null = null;
   let picker = $state<HTMLElement>();
   const problem = $derived(
-    selected ? nameProblem(selected.name, sets.filter((s) => s !== selected).map((s) => s.name)) : null,
+    selected ? nameProblem(selected.name, sets.filter((s) => s !== selected).map((s) => s.name), subject('taxonSet')) : null,
   );
 
   function add(): void {
@@ -186,42 +188,39 @@
 <svelte:window onpointermove={dragMove} onpointerup={dragEnd} onpointercancel={dragEnd} />
 
 {#if app.alignments.length === 0}
-  <section class="card"><p>Load sequence data first.</p></section>
+  <section class="card"><p>{t('taxonSets.noData')}</p></section>
 {:else}
   <section class="card">
-    <Info corner about="taxon sets">
-      A taxon set is a named group of taxa. Each set has the time of its most recent common ancestor logged, and
-      can be given its own clock rate in the Clock step.
-    </Info>
+    <Info corner about={t('taxonSets.about')}>{t('taxonSets.info')}</Info>
     {#if sets.length > 0}
       <table class="selectable">
-        <thead><tr><th>Name</th><th class="num">Taxa</th><th>Clade</th><th class="action"></th></tr></thead>
+        <thead><tr><th>{t('taxonSets.column.name')}</th><th class="num">{t('taxonSets.column.taxa')}</th><th>{t('taxonSets.column.clade')}</th><th class="action"></th></tr></thead>
         <tbody>
           {#each sets as set (set.id)}
             <!-- the whole row selects; the name is a button, for the keyboard -->
             <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
             <tr class:selected={set === selected} onclick={() => show(set.id)}>
-              <td><button class="link" onclick={() => show(set.id)}>{set.name || '(no name)'}</button></td>
+              <td><button class="link" onclick={() => show(set.id)}>{set.name || t('taxonSets.noName')}</button></td>
               <td class="num">{app.sizeOf(set)}</td>
-              <td>{set.monophyletic ? 'constrained' : ''}</td>
-              <td class="action" onclick={(e) => e.stopPropagation()}><button onclick={() => remove(set.id)} aria-label={`Remove ${set.name}`}>Remove</button></td>
+              <td>{set.monophyletic ? t('taxonSets.constrained') : ''}</td>
+              <td class="action" onclick={(e) => e.stopPropagation()}><button onclick={() => remove(set.id)} aria-label={t('taxonSets.remove', { name: set.name })}>{t('common.remove')}</button></td>
             </tr>
           {/each}
         </tbody>
       </table>
     {/if}
-    <p><button class="primary" onclick={add}>Add taxon set</button></p>
+    <p><button class="primary" onclick={add}>{t('taxonSets.add')}</button></p>
   </section>
 
   {#if selected}
     <section class="card wide fill long editor">
       <!--><h3>{selected.name}</h3><-->
       <div class="field" class:invalid={problem !== null}>
-        <label for="set-name">Name</label>
+        <label for="set-name">{t('taxonSets.name')}</label>
         <div class="control">
           <input id="set-name" type="text" bind:value={selected.name} aria-invalid={problem !== null} />
         </div>
-        {#if problem}<p class="message">The taxon set {problem}</p>{/if}
+        {#if problem}<p class="message">{t(problem)}</p>{/if}
       </div>
       <div class="field">
         <label class="check">
@@ -230,24 +229,24 @@
             checked={selected.monophyletic === true}
             onchange={(e) => (selected.monophyletic = e.currentTarget.checked || undefined)}
           />
-          Constrain to be a clade (monophyletic)
+          {t('taxonSets.monophyletic')}
         </label>
       </div>
       <div class="picker" bind:this={picker}>
         <div>
           <div class="control">
-            <label for="set-filter-outside">Select:</label>
+            <label for="set-filter-outside">{t('taxonSets.select')}</label>
             <input
               id="set-filter-outside"
               type="search"
-              aria-label="Select taxa not in the set containing"
+              aria-label={t('taxonSets.select.outside')}
               bind:value={filterOutside}
               onfocus={() => clearOtherFilter('outside')}
               oninput={() => pickMatching('outside')}
-              placeholder="part of a label"
+              placeholder={t('taxonSets.select.placeholder')}
             />
           </div>
-          <ul class="outside" aria-label="Taxa not in the set">
+          <ul class="outside" aria-label={t('taxonSets.outside')}>
             {#each outside as taxon (taxon.key)}
               <li>
                 <button
@@ -262,42 +261,42 @@
               </li>
             {/each}
           </ul>
-          <h3>Count: <span class="help">{outside.length}</span></h3>
+          <h3><T key="taxonSets.count" params={{ n: outside.length }}>{#snippet count(text)}<span class="help">{text}</span>{/snippet}</T></h3>
 
         </div>
         <div class="between">
-          <span class="help" aria-live="polite">{picked.size === 0 ? 'none selected' : `${picked.size} selected`}</span>
+          <span class="help" aria-live="polite">{t('taxonSets.picked', { n: picked.size })}</span>
           <div class="moves">
           <button
             onclick={() => include(pickedOutside.map((t) => t.key))}
             disabled={pickedOutside.length === 0}
-            title="Add the selected taxa to the set"
+            title={t('taxonSets.include.title')}
           >
-            Add{pickedOutside.length > 0 ? ` ${pickedOutside.length}` : ''} →
+            {t('taxonSets.include', { n: pickedOutside.length })}
           </button>
           <button
             onclick={() => exclude(pickedInside.map((t) => t.key))}
             disabled={pickedInside.length === 0}
-            title="Remove the selected taxa from the set"
+            title={t('taxonSets.exclude.title')}
           >
-            ← Remove{pickedInside.length > 0 ? ` ${pickedInside.length}` : ''}
+            {t('taxonSets.exclude', { n: pickedInside.length })}
           </button>
           </div>
         </div>
         <div>
           <div class="control">
-            <label for="set-filter-inside">Select:</label>
+            <label for="set-filter-inside">{t('taxonSets.select')}</label>
             <input
               id="set-filter-inside"
               type="search"
-              aria-label="Select taxa in the set containing"
+              aria-label={t('taxonSets.select.inside')}
               bind:value={filterInside}
               onfocus={() => clearOtherFilter('inside')}
               oninput={() => pickMatching('inside')}
-              placeholder="part of a label"
+              placeholder={t('taxonSets.select.placeholder')}
             />
           </div>
-          <ul class="inside" aria-label="Taxa in the set">
+          <ul class="inside" aria-label={t('taxonSets.inside')}>
             {#each inside as taxon (taxon.key)}
               <li>
                 <button
@@ -312,7 +311,7 @@
               </li>
             {/each}
           </ul>
-          <h3>Count: <span class="help">{inside.length}</span></h3>
+          <h3><T key="taxonSets.count" params={{ n: inside.length }}>{#snippet count(text)}<span class="help">{text}</span>{/snippet}</T></h3>
         </div>
       </div>
       <!--><p class="help">

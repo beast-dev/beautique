@@ -314,6 +314,7 @@ npm run e2e
 - [ ] Starting values satisfy the model's constraints for every value of the options.
 - [ ] The operators are the ones the model needs, and no others move its parameters.
 - [ ] `ctx.param` where a parameter is defined; `ctx.paramRef` where it is referred to.
+- [ ] Text with values in it (issues, descriptions that depend on options) is made with `ctx.msg`, so that it can be translated; see "Translations" in [writing-modules.md](writing-modules.md#translations).
 - [ ] The module id is in the discovery test; the XML is tested; `checkReferences` is called.
 - [ ] The model is in `scripts/check-beast.mjs`, alone and with codon positions, and `npm run check:beast` passes.
 

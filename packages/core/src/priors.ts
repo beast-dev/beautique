@@ -1,3 +1,4 @@
+import { msg, type Msg } from './i18n';
 import type { PriorSpec } from './module-api';
 import { el, type XmlElement } from './xml';
 
@@ -81,26 +82,36 @@ export function priorParam(prior: PriorSpec, name: string): number {
   return PRIOR_TYPES[prior.type].params.find((p) => p.name === name)?.default ?? Number.NaN;
 }
 
+/** The name of a kind of prior. */
+export function priorLabel(type: PriorType): Msg {
+  return msg(`prior.${type}`);
+}
+
 /** Returns a message when the prior's parameters are not valid, otherwise null. */
-export function validatePrior(prior: PriorSpec): string | null {
+export function validatePrior(prior: PriorSpec): Msg | null {
   const info = PRIOR_TYPES[prior.type];
-  if (!info) return `unknown prior type "${String(prior.type)}"`;
+  if (!info) return msg('prior.unknown', { type: String(prior.type) });
   for (const param of info.params) {
     const value = priorParam(prior, param.name);
-    if (!Number.isFinite(value)) return `${info.label} prior: ${param.name} must be a number`;
-    if (param.positive && value <= 0) return `${info.label} prior: ${param.name} must be greater than 0`;
+    if (!Number.isFinite(value)) return msg('prior.number', { prior: priorLabel(prior.type), param: param.name });
+    if (param.positive && value <= 0) return msg('prior.positive', { prior: priorLabel(prior.type), param: param.name });
   }
-  if (prior.type === 'uniform' && prior.lower >= prior.upper) return 'Uniform prior: lower must be less than upper';
+  if (prior.type === 'uniform' && prior.lower >= prior.upper) return msg('prior.uniformOrder');
   return null;
 }
 
-/** A short description such as "Lognormal(mu=1, sigma=1.25)". */
-export function describePrior(prior: PriorSpec): string {
+/**
+ * A short description such as "Lognormal(mu=1, sigma=1.25)". The names of the
+ * parameters are those of the BEAST file; `name` gives the name of the kind of
+ * prior, in another language when a translator is passed.
+ */
+export function describePrior(prior: PriorSpec, name: (label: Msg) => string = String): string {
   const info = PRIOR_TYPES[prior.type];
   const shown = info.params
     .filter((p) => !(p.name === 'offset' && priorParam(prior, 'offset') === 0))
     .map((p) => `${p.name}=${priorParam(prior, p.name)}`);
-  return shown.length > 0 ? `${info.label}(${shown.join(', ')})` : info.label;
+  const label = name(priorLabel(prior.type));
+  return shown.length > 0 ? `${label}(${shown.join(', ')})` : label;
 }
 
 const PRIOR_ELEMENTS: Record<PriorType, string> = {

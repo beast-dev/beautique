@@ -2,12 +2,15 @@
   import NumberInput from '../lib/NumberInput.svelte';
   import {
     defaultPrior,
+    issueText,
     PRIOR_TYPES,
+    priorLabel,
     priorParam,
     type PriorSpec,
     type PriorType,
     type ResolvedParameter,
   } from '@beautique/core';
+  import { t } from '../lib/i18n.svelte';
   import { app } from '../lib/state.svelte';
   import Info from '../lib/Info.svelte';
 
@@ -30,10 +33,10 @@
 </script>
 
 <section class="card wide fill">
-  <Info corner about="priors">Each model sets a default prior for its parameters. Changes made here are kept if the model is repartitioned.</Info>
+  <Info corner about={t('priors.about')}>{t('priors.info')}</Info>
   <table>
     <thead>
-      <tr><th>Parameter</th><th>Prior</th><th>Prior parameters</th><th>Initial value</th><th></th></tr>
+      <tr><th>{t('priors.parameter')}</th><th>{t('priors.prior')}</th><th>{t('priors.parameters')}</th><th>{t('priors.initial')}</th><th></th></tr>
     </thead>
     <tbody>
       {#each parameters as p (p.key)}
@@ -42,13 +45,13 @@
         <tr class:changed={app.doc.parameters[p.key] !== undefined}>
           <td class="nowrap">
             <span class="mono">{p.id}</span>
-            {#if p.decl.description}<Info about={p.id}>{p.decl.description}</Info>{/if}
-            {#each problems as issue (issue.message)}<span class="message block">{issue.message}</span>{/each}
+            {#if p.description}<Info about={p.id}>{t.text(p.description)}</Info>{/if}
+            {#each problems as issue (issue.message)}<span class="message block">{t.text(issueText(issue))}</span>{/each}
           </td>
           <td>
-            <select aria-label={`Prior for ${p.id}`} value={prior.type} onchange={(e) => setType(p, e.currentTarget.value as PriorType)}>
-              {#each Object.entries(PRIOR_TYPES) as [type, info] (type)}
-                <option value={type}>{info.label}</option>
+            <select aria-label={t('priors.prior.of', { parameter: p.id })} value={prior.type} onchange={(e) => setType(p, e.currentTarget.value as PriorType)}>
+              {#each Object.keys(PRIOR_TYPES) as type (type)}
+                <option value={type}>{t(priorLabel(type as PriorType))}</option>
               {/each}
             </select>
           </td>
@@ -59,7 +62,7 @@
                   {param.name}
                   <NumberInput
                     class="short"
-                    aria-label={`${param.name} of the prior for ${p.id}`}
+                    aria-label={t('priors.parameter.of', { name: param.name, parameter: p.id })}
                     value={priorParam(prior, param.name)}
                     onchange={(value) => setParam(p, param.name, value)}
                   />
@@ -71,7 +74,7 @@
             {#if typeof p.value === 'number'}
               <NumberInput
                 class="short"
-                aria-label={`Initial value of ${p.id}`}
+                aria-label={t('priors.initial.of', { parameter: p.id })}
                 value={p.value}
                 onchange={(value) => app.overrideParameter(p.key, { value })}
               />
@@ -81,7 +84,7 @@
           </td>
           <td>
             {#if app.doc.parameters[p.key] !== undefined}
-              <button class="link" onclick={() => reset(p)}>Reset</button>
+              <button class="link" onclick={() => reset(p)}>{t('common.reset')}</button>
             {/if}
           </td>
         </tr>

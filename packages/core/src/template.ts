@@ -8,7 +8,9 @@
  */
 
 import { mcmcSchema, schemaRefs, type AnalysisDocument } from './document';
-import { SLOT_LABELS, type Slot } from './module-api';
+import { inEnglish, LocalisedError, msg, type Msg, type Translator } from './i18n';
+import { localiseModule, localiseSchema } from './localise';
+import { slotLabel, type Slot } from './module-api';
 import { codonFollowers, setInstanceModule, usedInstanceIds } from './partitions';
 import type { ModuleRegistry } from './registry';
 import { coerceValue, isVisible, resolveOptions, validateField, type FieldSchema } from './schema';
@@ -34,19 +36,32 @@ const nameField: FieldSchema = {
   pattern: '[^\\s/\\\\]+',
 };
 
-function moduleField(registry: ModuleRegistry, slot: Slot): FieldSchema {
+function moduleField(registry: ModuleRegistry, slot: Slot, t: Translator = inEnglish): FieldSchema {
   return {
     type: 'choice',
-    label: SLOT_LABELS[slot],
-    choices: registry.bySlot(slot).map((m) => ({ value: m.id, label: m.label })),
+    label: t(slotLabel(slot)),
+    choices: registry.bySlot(slot).map((m) => ({ value: m.id, label: localiseModule(m, t).label })),
   };
 }
 
-/** All settings of a document that are currently applicable. */
-export function listSettings(doc: AnalysisDocument, registry: ModuleRegistry): SettingInfo[] {
+/** The schema of the MCMC settings in a translator's language. */
+export function localisedMcmcSchema(t: Translator): typeof mcmcSchema {
+  return localiseSchema(mcmcSchema, 'mcmc.', t);
+}
+
+/** The field for the name of the analysis, in a translator's language. */
+export function localisedNameField(t: Translator): FieldSchema {
+  return localiseSchema({ name: nameField }, 'setting.', t).name;
+}
+
+/**
+ * All settings of a document that are currently applicable. Their labels and
+ * headings are in English unless a translator is given.
+ */
+export function listSettings(doc: AnalysisDocument, registry: ModuleRegistry, t: Translator = inEnglish): SettingInfo[] {
   const ask = new Set(doc.template?.ask ?? []);
   const settings: SettingInfo[] = [
-    { path: 'name', group: 'Analysis', field: nameField, value: doc.name, explicit: true, ask: ask.has('name') },
+    { path: 'name', group: t(msg('setting.group.analysis')), field: localisedNameField(t), value: doc.name, explicit: true, ask: ask.has('name') },
   ];
 
   const used = new Set<string | null>([
@@ -61,23 +76,25 @@ export function listSettings(doc: AnalysisDocument, registry: ModuleRegistry): S
   for (const instance of doc.components) {
     if (!used.has(instance.id) || followers.has(instance.id)) continue;
     const module = registry.get(instance.module);
+    const local = module && localiseModule(module, t);
     const modulePath = `models.${instance.id}.module`;
+    const group = t(msg('setting.group.model', { slot: slotLabel(module?.slot ?? instance.slot), model: local?.label ?? instance.module }));
     settings.push({
       path: modulePath,
-      group: `${SLOT_LABELS[instance.slot]}: ${module?.label ?? instance.module}`,
-      field: moduleField(registry, instance.slot),
+      group,
+      field: moduleField(registry, instance.slot, t),
       value: instance.module,
       explicit: true,
       ask: ask.has(modulePath),
     });
-    if (!module?.options) continue;
+    if (!module?.options || !local?.options) continue;
     const resolved = resolveOptions(module.options, instance.options);
-    for (const [key, field] of Object.entries(module.options)) {
+    for (const [key, field] of Object.entries(local.options)) {
       if (!isVisible(field, resolved)) continue;
       const path = `models.${instance.id}.${key}`;
       settings.push({
         path,
-        group: `${SLOT_LABELS[module.slot]}: ${module.label}`,
+        group,
         field,
         value: resolved[key],
         explicit: instance.options[key] !== undefined,
@@ -87,11 +104,11 @@ export function listSettings(doc: AnalysisDocument, registry: ModuleRegistry): S
   }
 
   const mcmc = resolveOptions(mcmcSchema, doc.mcmc);
-  for (const [key, field] of Object.entries(mcmcSchema)) {
+  for (const [key, field] of Object.entries(localisedMcmcSchema(t))) {
     const path = `mcmc.${key}`;
     settings.push({
       path,
-      group: 'MCMC',
+      group: t(msg('setting.group.mcmc')),
       field,
       value: mcmc[key],
       explicit: (doc.mcmc as Record<string, unknown>)[key] !== undefined,
@@ -102,8 +119,8 @@ export function listSettings(doc: AnalysisDocument, registry: ModuleRegistry): S
 }
 
 /** The settings a template asks for. */
-export function openSettings(doc: AnalysisDocument, registry: ModuleRegistry): SettingInfo[] {
-  return listSettings(doc, registry).filter((s) => s.ask);
+export function openSettings(doc: AnalysisDocument, registry: ModuleRegistry, t: Translator = inEnglish): SettingInfo[] {
+  return listSettings(doc, registry, t).filter((s) => s.ask);
 }
 
 /** The field that describes a setting, or undefined when the path is not one of the document's settings. */
@@ -144,11 +161,11 @@ export function assignSetting(doc: AnalysisDocument, path: string, value: unknow
  */
 export function setSetting(doc: AnalysisDocument, registry: ModuleRegistry, path: string, value: unknown): void {
   const field = settingField(doc, registry, path);
-  if (!field) throw new Error(`Unknown setting "${path}"`);
+  if (!field) throw new LocalisedError(msg('setting.unknown', { path }));
   const refs = schemaRefs(doc);
   const typed = typeof value === 'string' ? coerceValue(field, value, refs) : value;
   const message = validateField(field, typed, refs);
-  if (message) throw new Error(`${path}: ${field.label} ${message}`);
+  if (message) throw new LocalisedError(msg('validation.atPath', { path, problem: message }));
   assignSetting(doc, path, typed);
 }
 
@@ -198,34 +215,44 @@ export function makeTemplate(doc: AnalysisDocument, options: TemplateOptions = {
  * What a template expects of the data it is applied to, in words: where the
  * dates and trait values are read from, and the taxon sets to fill in.
  */
-export function templateRequirements(doc: AnalysisDocument): string[] {
-  const needs: string[] = [];
+export function templateRequirements(doc: AnalysisDocument): Msg[] {
+  const needs: Msg[] = [];
   const dates = doc.data.dates;
-  const position = (field: number): string => (field < 0 ? (field === -1 ? 'the last field' : `field ${-field} from the end`) : `field ${field + 1}`);
-  const table = (id: string): string => {
+  const position = (field: number): Msg =>
+    field < 0
+      ? field === -1
+        ? msg('requirement.position.last')
+        : msg('requirement.position.fromEnd', { n: -field })
+      : msg('requirement.position.nth', { n: field + 1 });
+  const table = (id: string): Msg => {
     const n = /^table-(\d+)$/.exec(id);
-    return n ? (n[1] === '1' ? 'the first metadata table' : `metadata table ${n[1]}`) : 'a metadata table';
+    return n ? (n[1] === '1' ? msg('requirement.table.first') : msg('requirement.table.nth', { n: n[1] })) : msg('requirement.table.any');
   };
   if (dates.mode === 'labelField') {
-    needs.push(`Sampling dates in ${position(dates.field)} of the taxon labels, split on "${dates.delimiter}"`);
+    needs.push(msg('requirement.datesInField', { position: position(dates.field), delimiter: dates.delimiter }));
   } else if (dates.mode === 'column') {
-    needs.push(`Sampling dates in the column "${dates.column}" of ${table(dates.table ?? '')}`);
+    needs.push(msg('requirement.datesInColumn', { column: dates.column, table: table(dates.table ?? '') }));
   } else if (dates.mode === 'none') {
-    needs.push('No sampling dates are used');
+    needs.push(msg('requirement.noDates'));
   }
   for (const trait of doc.traits ?? []) {
     const sources = trait.sources.map((s) =>
       s.kind === 'column'
-        ? `the column "${s.column}" of ${table(s.table)}`
-        : `${position(s.field)} of the taxon labels, split on "${s.delimiter}"`,
+        ? msg('requirement.source.column', { column: s.column, table: table(s.table) })
+        : msg('requirement.source.field', { position: position(s.field), delimiter: s.delimiter }),
     );
-    needs.push(`Trait "${trait.name}" (${trait.type}) from ${sources.join(' and ') || 'a source to be chosen'}`);
+    const type = msg(`trait.type.${trait.type}`);
+    needs.push(
+      sources.length === 0
+        ? msg('requirement.trait.noSource', { name: trait.name, type })
+        : msg('requirement.trait', { name: trait.name, type, sources }),
+    );
   }
   for (const set of doc.taxonSets ?? []) {
-    if (set.taxa.length === 0) needs.push(`Taxa for the taxon set "${set.name}"`);
+    if (set.taxa.length === 0) needs.push(msg('requirement.taxonSet', { name: set.name }));
   }
   if (doc.partitions.length > 1 && doc.partitions.every((p) => p.alignment === null)) {
-    needs.push(`A protein-coding alignment in frame, split into ${doc.partitions.map((p) => p.name).join(', ')}`);
+    needs.push(msg('requirement.codon', { partitions: doc.partitions.map((p) => p.name).join(', ') }));
   }
   return needs;
 }

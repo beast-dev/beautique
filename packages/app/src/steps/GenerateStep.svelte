@@ -1,6 +1,8 @@
 <script lang="ts">
-  import { describePrior } from '@beautique/core';
+  import { describePrior, issueText } from '@beautique/core';
+  import { t } from '../lib/i18n.svelte';
   import { app } from '../lib/state.svelte';
+  import T from '../lib/T.svelte';
 
   const result = $derived(app.preview);
   const errors = $derived(result.issues.filter((i) => i.severity === 'error'));
@@ -10,46 +12,53 @@
 
 <section class="card">
   {#if errors.length > 0}
-    <p>The analysis cannot be generated yet:</p>
+    <p>{t('generate.notYet')}</p>
     <ul class="issues">
       {#each errors as issue (issue.message)}
         <li class="error">
-          <button class="link" onclick={() => (app.step = app.stepOf(issue))}>{issue.message}</button>
+          <button class="link" onclick={() => (app.step = app.stepOf(issue))}>{t.text(issueText(issue))}</button>
         </li>
       {/each}
     </ul>
   {:else}
     <p>
-      {result.taxa.length} taxa, {app.doc.partitions.length}
-      {app.doc.partitions.length === 1 ? 'partition' : 'partitions'}, {priors.length} parameters with priors,
-      {result.operators.filter((o) => !o.disabled).length} operators.
+      {t('generate.summary', {
+        taxa: result.taxa.length,
+        partitions: app.doc.partitions.length,
+        priors: priors.length,
+        operators: result.operators.filter((o) => !o.disabled).length,
+      })}
     </p>
   {/if}
   {#if warnings.length > 0}
     <ul class="issues">
-      {#each warnings as issue (issue.message)}<li class="warning">{issue.message}</li>{/each}
+      {#each warnings as issue (issue.message)}<li class="warning">{t.text(issueText(issue))}</li>{/each}
     </ul>
   {/if}
   <button class="primary" disabled={errors.length > 0} onclick={() => app.downloadXml()}>
-    Download {app.doc.name || 'analysis'}.xml
+    {t('generate.download', { file: `${app.fileStem}.xml` })}
   </button>
 </section>
 
 {#if errors.length === 0}
   <section class="card fill">
-    <h2>Priors in this analysis</h2>
+    <h2>{t('generate.priors')}</h2>
     <table>
-      <thead><tr><th>Parameter</th><th>Prior</th><th>Description</th></tr></thead>
+      <thead><tr><th>{t('generate.priors.parameter')}</th><th>{t('generate.priors.prior')}</th><th>{t('generate.priors.description')}</th></tr></thead>
       <tbody>
         {#each priors as p (p.key)}
           <tr>
             <td class="mono">{p.id}</td>
-            <td>{p.prior ? describePrior(p.prior) : ''}</td>
-            <td>{p.decl.description ?? ''}</td>
+            <td>{p.prior ? describePrior(p.prior, t) : ''}</td>
+            <td>{t.text(p.description)}</td>
           </tr>
         {/each}
       </tbody>
     </table>
-    <p class="help">Change these in the <button class="link" onclick={() => (app.step = 'priors')}>Priors</button> step.</p>
+    <p class="help">
+      <T key="generate.priors.change">
+        {#snippet step(text)}<button class="link" onclick={() => (app.step = 'priors')}>{text}</button>{/snippet}
+      </T>
+    </p>
   </section>
 {/if}

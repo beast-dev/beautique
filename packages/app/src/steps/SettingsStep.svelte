@@ -1,12 +1,14 @@
 <script lang="ts">
   import { assignSetting, openSettings, type SettingInfo } from '@beautique/core';
   import Field from '../lib/Field.svelte';
+  import { t } from '../lib/i18n.svelte';
   import { app, registry } from '../lib/state.svelte';
+  import T from '../lib/T.svelte';
 
   /** The settings the template asks for, under the headings they belong to. */
   const groups = $derived.by(() => {
     const byGroup = new Map<string, SettingInfo[]>();
-    for (const setting of openSettings(app.doc, registry)) {
+    for (const setting of openSettings(app.doc, registry, t.translator)) {
       byGroup.set(setting.group, [...(byGroup.get(setting.group) ?? []), setting]);
     }
     return [...byGroup];
@@ -26,11 +28,12 @@
     {/each}
   </section>
 {:else}
-  <section class="card"><p>This template asks for nothing: it is ready to generate once it has data.</p></section>
+  <section class="card"><p>{t('settings.nothing')}</p></section>
 {/each}
 
 <p class="help">
-  The template decides everything else.
-  <button class="link" onclick={() => app.showAllSteps()}>Show all steps</button> to see or change it, or go on to
-  <button class="link" onclick={() => (app.step = 'generate')}>Generate</button>.
+  <T key="settings.rest">
+    {#snippet all(text)}<button class="link" onclick={() => app.showAllSteps()}>{text}</button>{/snippet}
+    {#snippet generate(text)}<button class="link" onclick={() => (app.step = 'generate')}>{text}</button>{/snippet}
+  </T>
 </p>

@@ -1,4 +1,5 @@
 import type { CharSet, SequenceRecord, SiteRange } from './data';
+import { LocalisedError, msg } from './i18n';
 
 export interface NexusData {
   sequences: SequenceRecord[];
@@ -67,7 +68,7 @@ function parseRanges(spec: string, name: string): SiteRange[] {
   const ranges: SiteRange[] = [];
   for (const token of spec.trim().split(/\s+/)) {
     const m = /^(\d+)(?:-(\d+|\.))?(?:\\(\d+))?$/.exec(token);
-    if (!m) throw new Error(`Cannot read the site range "${token}" in charset "${name}"`);
+    if (!m) throw new LocalisedError(msg('file.nexus.range', { token, name }));
     const from = Number(m[1]);
     const range: SiteRange = { from };
     if (m[2] === undefined) range.to = from;
@@ -80,7 +81,7 @@ function parseRanges(spec: string, name: string): SiteRange[] {
 
 /** Parse the sequence matrix and charsets from a NEXUS file. */
 export function parseNexus(source: string): NexusData {
-  if (!/^\s*#NEXUS/i.test(source)) throw new Error('Not a NEXUS file: it does not start with #NEXUS');
+  if (!/^\s*#NEXUS/i.test(source)) throw new LocalisedError(msg('file.nexus.start'));
 
   const sequences = new Map<string, string>();
   const charsets: CharSet[] = [];
@@ -97,7 +98,7 @@ export function parseNexus(source: string): NexusData {
       block = '';
     } else if (word === 'charset') {
       const m = /^charset\s+('[^']*'|\S+)\s*=\s*([\s\S]*)$/i.exec(command);
-      if (!m) throw new Error(`Cannot read the charset definition "${command}"`);
+      if (!m) throw new LocalisedError(msg('file.nexus.charset', { command }));
       const name = m[1].replace(/^'|'$/g, '');
       charsets.push({ name, ranges: parseRanges(m[2], name) });
     } else if (block === 'data' || block === 'characters') {
@@ -107,7 +108,7 @@ export function parseNexus(source: string): NexusData {
       } else if (word === 'format') {
         const type = /datatype\s*=\s*(\w+)/i.exec(command)?.[1].toLowerCase();
         if (type && !['dna', 'rna', 'nucleotide'].includes(type)) {
-          throw new Error(`Only nucleotide data is supported; this file has datatype=${type}`);
+          throw new LocalisedError(msg('file.nexus.datatype', { type }));
         }
         interleave = /\binterleave\b(?!\s*=\s*no)/i.test(command);
         matchChar = /matchchar\s*=\s*(\S)/i.exec(command)?.[1];
@@ -130,7 +131,7 @@ export function parseNexus(source: string): NexusData {
     }
   }
 
-  if (sequences.size === 0) throw new Error('No sequence matrix found in the NEXUS file');
+  if (sequences.size === 0) throw new LocalisedError(msg('file.nexus.empty'));
   const records = [...sequences].map(([label, sequence]) => ({ label, sequence }));
   if (matchChar) {
     const first = records[0].sequence;

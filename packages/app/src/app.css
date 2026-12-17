@@ -1247,3 +1247,16 @@ td select {
 .partition-options fieldset.checks:disabled {
   opacity: 0.55;
 }
+
+/* the language menu sits with the buttons of the header */
+header select.language {
+  min-width: 0;
+  margin: 0;
+  padding: 0.2rem 0.4rem;
+  font-size: 0.85rem;
+  border-color: transparent;
+  color: var(--text);
+}
+header select.language:hover {
+  border-color: var(--highlight);
+}

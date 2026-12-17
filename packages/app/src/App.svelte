@@ -1,7 +1,10 @@
 <script lang="ts">
   import beastIcon from '../../../images/beast-icon.png';
   import beautiIcon from '../../../images/beauti-icon.png';
-  import { app, STEPS, type StepId } from './lib/state.svelte';
+  import { issueText, PSEUDO_LOCALE } from '@beautique/core';
+  import { language, t } from './lib/i18n.svelte';
+  import { app, type StepId } from './lib/state.svelte';
+  import T from './lib/T.svelte';
   import ErrorMessage from './lib/ErrorMessage.svelte';
   import DataStep from './steps/DataStep.svelte';
   import DatesStep from './steps/DatesStep.svelte';
@@ -35,36 +38,46 @@
     }
     return counts;
   });
-  const title = $derived(STEPS.find((s) => s.id === app.step)?.label ?? '');
+  const title = $derived(t(`step.${app.step}`));
+
+  // the page says what language it is in, for screen readers and hyphenation
+  $effect(() => {
+    document.documentElement.lang = language.locale === PSEUDO_LOCALE ? 'en' : language.locale;
+  });
 </script>
 
 <div class="shell" class:with-preview={showPreview}>
   <header>
     <img class="app-icon" src={beautiIcon} alt="" width="32" height="32" />
     <span class="wordmark">BEAUtique</span>
-    <span class="tagline">pathogen analysis</span>
+    <span class="tagline">{t('app.tagline')}</span>
     {#if app.doc.name !== 'analysis'}<span class="doc-name">{app.doc.name}</span>{/if}
     <span class="spacer"></span>
-    <button onclick={() => app.reset()}>New</button>
+    {#if language.available.length > 1}
+      <select class="language" aria-label={t('app.language')} bind:value={language.locale}>
+        {#each language.available as { code, name } (code)}<option value={code} lang={code}>{name}</option>{/each}
+      </select>
+    {/if}
+    <button onclick={() => app.reset()}>{t('app.new')}</button>
     <label class="button">
-      Open
+      {t('app.open')}
       <input type="file" accept=".json,application/json" onchange={openProject} />
     </label>
-    <button onclick={() => app.saveProject()}>Save project</button>
-    <button onclick={() => (showPreview = !showPreview)} aria-pressed={showPreview}>XML preview</button>
+    <button onclick={() => app.saveProject()}>{t('app.saveProject')}</button>
+    <button onclick={() => (showPreview = !showPreview)} aria-pressed={showPreview}>{t('app.xmlPreview')}</button>
   </header>
 
-  <nav aria-label="Steps">
+  <nav aria-label={t('app.steps')}>
     <div class="steps">
     <ol>
       {#each app.steps as step (step.id)}
         <li>
           <button class:current={app.step === step.id} aria-current={app.step === step.id ? 'step' : undefined} onclick={() => (app.step = step.id)}>
-            <span>{step.label}</span>
+            <span>{t(`step.${step.id}`)}</span>
             {#if step.id === 'generate'}
-              {#if errors.length === 0}<span class="badge ok" title="Ready">✓</span>{/if}
+              {#if errors.length === 0}<span class="badge ok" title={t('app.ready')}>✓</span>{/if}
             {:else if badges.get(step.id)}
-              <span class="badge" title="Problems to fix">{badges.get(step.id)}</span>
+              <span class="badge" title={t('app.problems')}>{badges.get(step.id)}</span>
             {/if}
           </button>
         </li>
@@ -72,8 +85,9 @@
     </ol>
     {#if app.guided}
       <p class="help">
-        Only what the template asks for is shown.
-        <button class="link" onclick={() => app.showAllSteps()}>Show all steps</button>
+        <T key="app.guided">
+          {#snippet all(text)}<button class="link" onclick={() => app.showAllSteps()}>{text}</button>{/snippet}
+        </T>
       </p>
     {/if}
     </div>
@@ -121,13 +135,13 @@
   </main>
 
   {#if showPreview}
-    <aside aria-label="XML preview">
-      <h2>XML preview <span class="help">sequences not shown</span></h2>
+    <aside aria-label={t('app.xmlPreview')}>
+      <h2>{t('app.xmlPreview')} <span class="help">{t('app.xmlPreview.noSequences')}</span></h2>
       {#if app.preview.xml !== undefined}
         <pre>{app.preview.xml}</pre>
       {:else}
         <ul class="issues">
-          {#each errors as issue (issue.message)}<li class="error">{issue.message}</li>{/each}
+          {#each errors as issue (issue.message)}<li class="error">{t.text(issueText(issue))}</li>{/each}
         </ul>
       {/if}
     </aside>

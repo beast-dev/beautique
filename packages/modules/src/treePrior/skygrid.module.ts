@@ -92,7 +92,7 @@ export default defineModule({
       ? [
           {
             severity: 'error',
-            message: 'Bayesian skygrid: set the time of the last grid point (it cannot be worked out without a range of tip dates)',
+            message: ctx.msg('needsCutOff', 'Bayesian skygrid: set the time of the last grid point (it cannot be worked out without a range of tip dates)'),
             path: ctx.optionPath('cutOff'),
           },
         ]

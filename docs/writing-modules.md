@@ -204,6 +204,62 @@ A file can hold several modules by exporting an array of them as its default.
 
 To make a module built-in instead, save it as `packages/modules/src/<slot>/<name>.module.ts` and wrap the object in `defineModule` from `@beautique/core` for type checking. Files with that name are found at build time; nothing else needs editing. Add a case to `packages/modules/test/generate.test.ts` and to `scripts/check-beast.mjs`.
 
+## Translations
+
+A module is written in English, as above. Its text can also be given in other languages; that is up to you, and anything not translated is shown in English. Add a `translations` object: for each language, the text by key.
+
+```js
+  translations: {
+    fr: {
+      label: 'TN93',
+      description: 'Des taux distincts pour les deux types de transition (A-G et C-T), relatifs aux transversions.',
+      'options.frequencies.label': 'Fréquences des bases',
+      'options.frequencies.choices.estimated': 'Estimées',
+      'options.frequencies.choices.equal': 'Toutes égales (fixées)',
+      'parameters.kappa1': 'Taux des transitions A-G de TN93, relatif aux transversions',
+    },
+  },
+```
+
+The keys follow the definition:
+
+| Key | The text of |
+|---|---|
+| `label`, `description` | the module |
+| `options.<name>.label`, `.help`, `.units` | an option |
+| `options.<name>.choices.<value>` | a choice of an option |
+| `parameters.<name>` | a parameter's `description`, when it is written as plain text |
+| `messages.<name>` | a message made with `ctx.msg` |
+
+Not translated: the names of parameters and operators, operator labels, citations, and anything in the BEAST file.
+
+A translator may also choose to leave terms in English that are well established in the literature and in BEAST, the name of the model above all: leave `label` out and it is shown as you wrote it. See "What a translator may leave in English" in [translating.md](translating.md).
+
+Text that has values in it, such as a problem that names a taxon set or a description that depends on an option, is made with `ctx.msg(name, english, values)`. The English is a pattern with the values in braces (the syntax is in [translating.md](translating.md)), and a translation of it goes under `messages.<name>`:
+
+```js
+  validate: (ctx) =>
+    ctx.data.ntax < 4
+      ? [{ severity: 'warning', message: ctx.msg('fewTaxa', 'TN93 has little to go on with {n, plural, one {# taxon} other {# taxa}}', { n: ctx.data.ntax }) }]
+      : [],
+  // …
+  translations: { fr: { 'messages.fewTaxa': 'TN93 a peu d’information avec {n, plural, one {# taxon} other {# taxons}}' } },
+```
+
+A message used as text, in a template literal or a comment, reads as English: `ctx.xml.comment(`${ctx.msg(…)}`)` writes English into the BEAST file in every language, which is what is wanted there. Plain strings still work everywhere a message does; they are simply not translated.
+
+Someone else can translate your module without changing it. A translation file has the same shape, with the modules by id, and is loaded like a module (`--module` on the command line, "Load module files" in the app):
+
+```js
+export default {
+  translations: {
+    de: {
+      'substitution.tn93': { description: '…', 'options.frequencies.label': 'Basenfrequenzen' },
+    },
+  },
+};
+```
+
 ## The rest of the API
 
 **Slots.** `substitution`, `siteHeterogeneity` and `clock` belong to partitions; `tree`, `startingTree` and `treePrior` to the tree; `trait` to one trait. The slot decides where in the app the module is offered and what `ctx.prefix` is.

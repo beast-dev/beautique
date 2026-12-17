@@ -1,4 +1,5 @@
 import { detectLabelRule, type AlignmentData, type CharSet, type SequenceRecord } from './data';
+import { LocalisedError, msg } from './i18n';
 import { parseNexus } from './nexus';
 
 /** Parse FASTA text into labelled sequences. The whole header line is the label. */
@@ -17,13 +18,13 @@ export function parseFasta(textValue: string): SequenceRecord[] {
       label = line.slice(1).trim();
       parts = [];
     } else if (label === null) {
-      throw new Error('Not a FASTA file: sequence data found before the first ">" header');
+      throw new LocalisedError(msg('file.fasta.beforeHeader'));
     } else {
       parts.push(line.replace(/\s+/g, ''));
     }
   }
   flush();
-  if (records.length === 0) throw new Error('No sequences found in the FASTA file');
+  if (records.length === 0) throw new LocalisedError(msg('file.fasta.empty'));
   return records;
 }
 
@@ -31,11 +32,11 @@ function buildAlignment(sequences: SequenceRecord[], charsets: CharSet[], id: st
   const length = sequences[0].sequence.length;
   const ragged = sequences.find((s) => s.sequence.length !== length);
   if (ragged) {
-    throw new Error(
-      `"${name}" is not aligned: "${ragged.label}" has ${ragged.sequence.length} sites but "${sequences[0].label}" has ${length}`,
+    throw new LocalisedError(
+      msg('file.notAligned', { name, label: ragged.label, sites: ragged.sequence.length, first: sequences[0].label, length }),
     );
   }
-  if (sequences.some((s) => s.label === '')) throw new Error(`"${name}" contains a sequence with no label`);
+  if (sequences.some((s) => s.label === '')) throw new LocalisedError(msg('file.noLabel', { name }));
   const alignment: AlignmentData = {
     id,
     name,
@@ -62,5 +63,5 @@ export function alignmentFromNexus(textValue: string, id: string, name: string):
 export function alignmentFromText(textValue: string, id: string, name: string): AlignmentData {
   if (/^\s*#NEXUS/i.test(textValue)) return alignmentFromNexus(textValue, id, name);
   if (/^\s*[>;]/.test(textValue)) return alignmentFromFasta(textValue, id, name);
-  throw new Error(`"${name}" is not a FASTA or NEXUS file`);
+  throw new LocalisedError(msg('file.unknown', { name }));
 }

@@ -1,5 +1,5 @@
 import { DOCUMENT_FORMAT, DOCUMENT_FORMAT_VERSION, ModuleRegistry } from '@beautique/core';
-import type { AnalysisDocument, ModuleDefinition } from '@beautique/core';
+import type { AnalysisDocument, Catalog, ModuleDefinition } from '@beautique/core';
 
 /**
  * Built-in modules are discovered at build time: any file under this folder
@@ -11,8 +11,37 @@ export const builtinModules: ModuleDefinition[] = Object.keys(discovered)
   .sort()
   .map((path) => discovered[path]);
 
+/**
+ * The built-in modules and templates in other languages: one file for each
+ * language under `locales/`, named by its code (`fr.ts`). See `locales/README.md`.
+ */
+export interface BuiltinTranslations {
+  /** The text of each module by its id; the keys are those of a module's own `translations`. */
+  modules?: Record<string, Catalog>;
+  /** The title and description of each built-in template by its id. */
+  templates?: Record<string, { title?: string; description?: string }>;
+}
+
+const translated = import.meta.glob<BuiltinTranslations>('./locales/*.ts', { eager: true, import: 'default' });
+
+export const builtinTranslations: Record<string, BuiltinTranslations> = Object.fromEntries(
+  Object.entries(translated).map(([path, translations]) => [path.replace(/^.*\/([^/]+)\.ts$/, '$1'), translations]),
+);
+
+/**
+ * A registry of the built-in modules and any others given. The built-in
+ * modules' translations are added as any other translations of modules are.
+ */
 export function createRegistry(extra: ModuleDefinition[] = []): ModuleRegistry {
-  return new ModuleRegistry([...builtinModules, ...extra]);
+  const registry = new ModuleRegistry([...builtinModules, ...extra]);
+  addBuiltinTranslations(registry);
+  return registry;
+}
+
+export function addBuiltinTranslations(registry: ModuleRegistry): void {
+  for (const [locale, translations] of Object.entries(builtinTranslations)) {
+    registry.addTranslations({ [locale]: translations.modules ?? {} });
+  }
 }
 
 /**

@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { t } from './i18n.svelte';
 
   interface Props {
     /**
@@ -46,8 +47,8 @@
   <button
     type="button"
     class="info-button"
-    aria-label="More information"
-    title={about ? `About ${about}` : undefined}
+    aria-label={t('info.more')}
+    title={about ? t('info.about', { about }) : undefined}
     aria-expanded={open}
     onclick={toggle}
     bind:this={button}>i</button

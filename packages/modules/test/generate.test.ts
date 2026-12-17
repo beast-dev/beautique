@@ -936,7 +936,7 @@ describe('taxon sets and timelines', () => {
     expect(xml).toMatch(/<epoch transitionTime="[^"]+">\s*<parameter id="clock.epoch1.rate" value="0.001" lower="0"\/>/);
     expect(xml).toMatch(/<rate>\s*<parameter id="clock.epoch3.rate" value="0.001" lower="0"\/>\s*<\/rate>\s*<\/rateEpochBranchRates>/);
     expect(xml).toMatch(/<down>\s*<parameter idref="clock.epoch1.rate"\/>\s*<parameter idref="clock.epoch2.rate"\/>\s*<parameter idref="clock.epoch3.rate"\/>/);
-    expect(result.parameters.find((p) => p.id === 'clock.epoch2.rate')?.decl.description).toBe(
+    expect(String(result.parameters.find((p) => p.id === 'clock.epoch2.rate')?.description)).toBe(
       'Substitution rate in epoch 2 (2014-07-01 to 2014-12-01)',
     );
 

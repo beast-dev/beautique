@@ -25,14 +25,14 @@ export default defineModule({
       : [
           {
             severity: 'error',
-            message: 'Local clocks in epochs need dated tips, so that the epochs and the rates are on a scale of time',
+            message: ctx.msg('needsDates', 'Local clocks in epochs need dated tips, so that the epochs and the rates are on a scale of time'),
           },
         ],
   parameters: (ctx) => {
     const { epochs } = ctx.timeline(ctx.options.timeline);
     return rateNames(ctx).map((name, i) => ({
       name,
-      description: `Substitution rate in epoch ${i + 1} (${epochs[i]})`,
+      description: ctx.msg('epochRate', 'Substitution rate in epoch {n} ({epoch})', { n: i + 1, epoch: epochs[i] }),
       value: 0.001,
       lower: 0,
       prior: { type: 'ctmcScale' as const },

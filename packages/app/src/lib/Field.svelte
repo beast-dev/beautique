@@ -1,7 +1,9 @@
 <script lang="ts">
   import NumberInput from './NumberInput.svelte';
   import { validateField, type FieldSchema } from '@beautique/core';
+  import { t } from './i18n.svelte';
   import { app } from './state.svelte';
+  import T from './T.svelte';
   import Info from './Info.svelte';
 
   interface Props {
@@ -58,12 +60,13 @@
             checked={Array.isArray(value) && value.includes(set.id)}
             onchange={(e) => toggleSet(set.id, e.currentTarget.checked)}
           />
-          {set.name} <span class="help">{app.sizeOf(set)} taxa</span>
+          {set.name} <span class="help">{t('common.taxa', { n: app.sizeOf(set) })}</span>
         </label>
       {:else}
         <p class="help">
-          There are no taxon sets yet. Make them in the
-          <button class="link" onclick={() => (app.step = 'taxonSets')}>Taxon sets</button> step.
+          <T key="field.noTaxonSets">
+            {#snippet step(text)}<button class="link" onclick={() => (app.step = 'taxonSets')}>{text}</button>{/snippet}
+          </T>
         </p>
       {/each}
     </fieldset>
@@ -73,13 +76,13 @@
     <label for={id}>{field.label}</label>{@render info()}
     <div class="control">
       <select {id} value={typeof value === 'string' ? value : ''} onchange={(e) => onchange(e.currentTarget.value || null)}>
-        <option value="">{field.required ? 'Choose…' : 'None'}</option>
+        <option value="">{field.required ? t('common.choose') : t('common.none')}</option>
         {#each items as item (item.id)}
           <option value={item.id}>{item.name}</option>
         {/each}
       </select>
       <button class="link" onclick={() => (app.step = target)}>
-        {field.type === 'taxonSetRef' ? 'Edit taxon sets' : 'Edit timelines'}
+        {field.type === 'taxonSetRef' ? t('field.editTaxonSets') : t('field.editTimelines')}
       </button>
     </div>
   {:else}
@@ -115,6 +118,6 @@
     </div>
   {/if}
   {#if message}
-    <p class="message">{field.label} {message}</p>
+    <p class="message">{t(message)}</p>
   {/if}
 </div>
