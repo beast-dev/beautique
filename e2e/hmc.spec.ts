@@ -60,6 +60,16 @@ test('switch on Hamiltonian Monte Carlo operators for the models that have them'
   await expect(preview).not.toContainText('full.skygrid.gradient');
   await page.getByLabel('Use HMC(skygrid.logPopSize, skygrid.precision)').check();
   await expect(preview).toContainText('full.skygrid.gradient');
+  // an HMC operator has options of its own, and a target acceptance rate
+  await main.getByRole('button', { name: 'HMC(skygrid.logPopSize, skygrid.precision)', exact: true }).click();
+  await main.getByLabel('Number of steps').fill('20');
+  await page.getByLabel('Target acceptance rate of HMC(skygrid.logPopSize, skygrid.precision)').fill('0.7');
+  await expect(preview).toContainText('nSteps="20"');
+  await expect(preview).toContainText('targetAcceptanceProbability="0.7" weight="2"');
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'operators-hmc.png') });
+  await main.getByLabel('Number of steps').fill('0');
+  await expect(main.getByText('HMC(skygrid.logPopSize, skygrid.precision): Number of steps must be at least 1').first()).toBeVisible();
+  await main.getByLabel('Number of steps').fill('50');
 
   await go(page, 'MCMC');
   await page.getByLabel('Chain length').fill('2000');

@@ -16,6 +16,7 @@ function blockUpdateOperators(ctx: ModuleContext): OperatorDecl[] {
       label: 'gmrfGridBlockUpdate(skygrid.logPopSize, skygrid.precision)',
       element: 'gmrfGridBlockUpdateOperator',
       weight: 2,
+      dimension: { size: ctx.options.gridPoints as number, of: ctx.msg('populationSizes', 'population sizes') },
       children: [ctx.xml.ref('gmrfSkyrideLikelihood', 'skygrid')],
     },
     {

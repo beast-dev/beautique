@@ -102,7 +102,7 @@
 
 {#if selected && prior}
   {@const p = selected}
-  <section class="card prior-editor">
+  <section class="card detail">
     <button class="link corner" onclick={() => (selectedKey = null)}>{t('priors.close')}</button>
     <h2><span class="mono">{p.id}</span><span class="qualifier">{t.text(p.ownerText)}</span></h2>
     {#if p.description}<p class="help">{t.text(p.description)}</p>{/if}
@@ -137,7 +137,7 @@
     </div>
   </section>
 
-  <section class="card prior-editor">
+  <section class="card detail">
     <h3>{t('priors.options', { prior: t(priorLabel(prior.type)) })}</h3>
     {#if PRIOR_TYPES[prior.type].params.length === 0}
       <p class="help">{t('priors.options.none')}</p>
@@ -162,7 +162,7 @@
     {/if}
   </section>
 
-  <section class="card prior-editor">
+  <section class="card detail">
     <h3>{t('priors.density')}</h3>
     {#if summary}
       {#key p.key}

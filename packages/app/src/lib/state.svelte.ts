@@ -453,7 +453,7 @@ class AppState {
   overrideOperator(key: string, patch: OperatorOverride): void {
     const next = { ...this.doc.operators[key], ...patch };
     for (const k of Object.keys(next) as (keyof OperatorOverride)[]) {
-      if (next[k] === undefined || next[k] === false) delete next[k];
+      if (next[k] === undefined) delete next[k];
     }
     if (Object.keys(next).length === 0) delete this.doc.operators[key];
     else this.doc.operators[key] = next;

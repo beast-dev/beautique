@@ -268,6 +268,12 @@ export default {
 
 **References between modules.** `refs` publishes elements under well-known names, and `ctx.ref(name)` fetches one, throwing if no module in use provides it. The names in use are `treeModel`, `allInternalNodeHeights`, `startingTree`, `branchRates` and `substitutionModel`. A clock, for example, publishes `branchRates` and asks for `treeModel`.
 
+**Operator settings.** In the Operators step the user can change an operator's weight and the starting value of its `tuning` attribute, and switch its adaptation off (written as `autoOptimize="false"`). Three more things are declared where they apply:
+
+- `dimension: { size, of }` says how many things the operator moves among, so that the weight can be given as a multiple of it: `{ size: ctx.data.ntax, of: ctx.msg('tips', 'tips') }` for a tree move. Without it, the dimension is the number of values of the parameters the operator's XML refers to. `weightPerDimension: true` makes `weight` such a multiple by default.
+- `tuning.target: { name, value }` is for an operator whose XML takes a target acceptance rate: the name of the attribute and BEAST's default, for example `{ name: 'targetAcceptance', value: 0.234 }` for `subtreeLeap`. The attribute is written only when the user changes the rate.
+- `options` is a schema, like a module's, of other settings: each is written as the attribute of its name, in place of one of that name in `attrs`. `packages/modules/src/hmc.ts` is an example. Their text is translated with the keys `operators.<key>.options.<name>.label` and `.help`.
+
 **Facts.** `facts` publishes plain values for other modules, read with `ctx.fact(name)`. The birth-death tree priors publish `startingRootHeight` so that the starting tree is built below their time of origin.
 
 **Checks.** `validate(ctx)` returns issues that the option schema cannot express, each with a severity, a message and, from `ctx.optionPath(name)`, the setting it concerns, so that the app can lead the user to it. The skygrid uses it to ask for a cut-off when the tips are not dated.

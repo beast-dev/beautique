@@ -276,6 +276,8 @@ export const en = {
   'parameter.initialBounds': '{parameter}: the initial value {value} is outside its bounds ({lower} to {upper})',
   'operator.weight': '{operator}: the weight must be greater than 0',
   'operator.tuning': '{operator}: the {tuning} must be a number',
+  'operator.target': '{operator}: the target acceptance rate must be between 0 and 1',
+  'operator.option': '{operator}: {problem}',
 } satisfies Record<string, string>;
 
 export type CoreKey = keyof typeof en;

@@ -21,6 +21,7 @@ import {
   MODULE_API_VERSION,
   TOP_LEVEL_SECTIONS,
   issue,
+  DEFAULT_TARGET_ACCEPTANCE,
   moduleKey,
   moduleText,
   type DataSummary,
@@ -35,7 +36,7 @@ import {
   type Slot,
 } from './module-api';
 import { codonFollowers } from './partitions';
-import { priorElement, priorElementName, validatePrior } from './priors';
+import { parameterDimension, priorElement, priorElementName, validatePrior } from './priors';
 import type { ModuleRegistry } from './registry';
 import { resolveOptions, validateOptions, type FieldSchema, type OptionValues } from './schema';
 import { nameProblem, nestTaxonSets, subject, type TaxonSetInfo } from './taxonsets';
@@ -90,8 +91,23 @@ export interface ResolvedOperator {
   /** What the operator is and what it acts on. */
   label: string;
   decl: OperatorDecl;
+  /** The weight written to the file: the weight given, times the dimension when it is a multiple of it. */
   weight: number;
+  /** The weight as the user or the module gives it. */
+  weightGiven: number;
+  /** Whether the weight given is for each of `dimension`. */
+  perDimension: boolean;
+  /** How many things the operator moves among, and what they are, when there are more than one. */
+  dimension?: { size: number; of?: string | Msg };
   tuning?: number;
+  /** For an operator with a tuning value: whether BEAST adapts it as the chain runs. */
+  adapt?: boolean;
+  /** For an operator with a tuning value: the acceptance rate that adaptation aims for. It can be changed only where `decl.tuning.target` is given. */
+  target?: number;
+  /** The values of the operator's other options, with defaults filled in. */
+  options?: OptionValues;
+  /** What the keys of the translations of those options start with. */
+  optionsPrefix?: string;
   disabled: boolean;
 }
 
@@ -439,6 +455,19 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
     entry.operators = decls.map((decl) => {
       const key = `${entry.owner}/${decl.key}`;
       const override = doc.operators[key] ?? {};
+      // what the operator moves among: what the module says, or the values of the parameters it refers to
+      let dimension = decl.dimension;
+      if (!dimension) {
+        const targets = new Set(parameterRefs(nodes(decl.children ?? [])));
+        const own = [...entry.params, ...(entry.shared?.values() ?? [])].filter((p) => targets.has(p.id));
+        const size = own.reduce((sum, p) => sum + parameterDimension(p.decl), 0);
+        if (size > 1) dimension = { size };
+      }
+      if (dimension && !(Number.isFinite(dimension.size) && dimension.size > 0)) dimension = undefined;
+      // a weight from before weights could be multiples is the whole weight
+      const perDimension = dimension ? (override.perDimension ?? (override.weight === undefined && (decl.weightPerDimension ?? false))) : false;
+      const weightGiven = override.weight ?? decl.weight;
+      const optionsPrefix = entry.module ? moduleKey(entry.module.id, `operators.${decl.key}.`) : '';
       const operator: ResolvedOperator = {
         key,
         owner: entry.owner,
@@ -446,8 +475,15 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
         ownerText: entry.text,
         label: describeOperator(decl, entry),
         decl,
-        weight: override.weight ?? decl.weight,
+        weight: perDimension && dimension ? Number((weightGiven * dimension.size).toPrecision(12)) : weightGiven,
+        weightGiven,
+        perDimension,
+        dimension,
         tuning: decl.tuning ? (override.tuning ?? decl.tuning.value) : undefined,
+        adapt: decl.tuning ? (override.adapt ?? decl.tuning.adapt ?? true) : undefined,
+        target: decl.tuning ? (decl.tuning.target ? (override.target ?? decl.tuning.target.value) : DEFAULT_TARGET_ACCEPTANCE) : undefined,
+        options: decl.options && resolveOptions(decl.options, override.options ?? {}),
+        optionsPrefix,
         disabled: override.disabled ?? false,
       };
       const path = `operators.${key}`;
@@ -456,6 +492,14 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
       }
       if (operator.tuning !== undefined && !Number.isFinite(operator.tuning)) {
         error(msg('operator.tuning', { operator: operator.label, tuning: decl.tuning?.name }), path);
+      }
+      if (operator.adapt && operator.target !== undefined && !(operator.target > 0 && operator.target < 1)) {
+        error(msg('operator.target', { operator: operator.label }), path);
+      }
+      if (decl.options && operator.options) {
+        for (const problem of validateOptions(decl.options, operator.options, undefined, (name, field) => optionLabel(optionsPrefix, name, field))) {
+          error(msg('operator.option', { operator: operator.label, problem: problem.text }), path);
+        }
       }
       return operator;
     });
@@ -910,17 +954,15 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
         { id: 'operators', optimizationSchedule: 'log' },
         result.operators
           .filter((o) => !o.disabled)
-          .map((o) =>
-            el(
-              o.decl.element,
-              {
-                ...(o.decl.tuning ? { [o.decl.tuning.name]: o.tuning } : {}),
-                ...o.decl.attrs,
-                weight: o.weight,
-              },
-              o.decl.children,
-            ),
-          ),
+          .map((o) => {
+            const attrs: Record<string, AttrValue> = { ...(o.decl.tuning ? { [o.decl.tuning.name]: o.tuning } : {}), ...o.decl.attrs };
+            // an option takes the place of the attribute of its name
+            for (const name of Object.keys(o.decl.options ?? {})) attrs[name] = o.options?.[name] as AttrValue;
+            // adaptation is on unless the file says otherwise, and aims for the operator's own rate
+            if (o.adapt === false) attrs.autoOptimize = false;
+            else if (o.decl.tuning?.target && o.target !== o.decl.tuning.target.value) attrs[o.decl.tuning.target.name] = o.target;
+            return el(o.decl.element, { ...attrs, weight: o.weight }, o.decl.children);
+          }),
       ),
     );
 

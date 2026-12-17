@@ -103,6 +103,7 @@ const fr: BuiltinTranslations = {
 
     // the tree and the starting tree
     'tree.timeTree': {
+      'messages.tips': 'tips',
       description:
         'Un arbre enraciné dont les longueurs de branche sont en unités de temps, échantillonné par des mouvements subtree leap.',
     },
@@ -128,6 +129,7 @@ const fr: BuiltinTranslations = {
       'parameters.exponential.growthRate': 'Taux de croissance exponentielle par an',
     },
     'treePrior.skygrid': {
+      'messages.populationSizes': 'tailles de population',
       description:
         'Un prior coalescent non paramétrique : la taille efficace de population change à des points de grille fixés dans le temps, lissée par un champ aléatoire de Markov gaussien.',
       'options.gridPoints.label': 'Nombre de tailles de population',

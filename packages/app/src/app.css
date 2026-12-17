@@ -1262,31 +1262,32 @@ header select.language:hover {
 }
 
 /*
- * The editor of a prior: three cards under the table of priors, for the parameter and its kind of
- * prior, for the options of the prior, and for the picture of its density.
+ * The cards that open under a table when one of its rows is chosen: the editor of a prior (the
+ * parameter and its kind of prior, the options of the prior, the picture of its density) and of
+ * an operator (its weight, its tuning, its other options).
  */
-.card.prior-editor {
+.card.detail {
   position: relative;
   overflow: visible;
 }
-.card.prior-editor h2 .mono {
+.card.detail h2 .mono {
   font-size: 1rem;
 }
-.card.prior-editor > button.corner {
+.card.detail > button.corner {
   position: absolute;
   top: 0.6rem;
   right: 0.85rem;
 }
-.card.prior-editor .row {
+.card.detail .row {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 0.5rem 1.2rem;
 }
-.card.prior-editor .row .field {
+.card.detail .row .field {
   margin-bottom: 0;
 }
-.card.prior-editor .row input.short {
+.card.detail .row input.short {
   width: 6.5rem;
 }
 table.selectable button.link.mono {
@@ -1385,4 +1386,23 @@ table.selectable button.link.mono {
   margin: 0;
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+.card.detail .row label.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 1.9rem;
+}
+td .help {
+  margin-left: 0.4rem;
+}
+
+/* a table that fills its panel has the same gap under it as any card, when cards follow it */
+main > .card.fill:has(tbody tr):has(+ section.card) {
+  margin-bottom: 0.7rem;
+}
+/* the button at the bottom left of a card that puts its settings back to their defaults */
+.card.detail p.reset {
+  margin: 0.6rem 0 0;
 }

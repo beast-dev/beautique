@@ -85,7 +85,19 @@ export interface ParameterOverride {
 
 export interface OperatorOverride {
   weight?: number;
+  /**
+   * Whether the weight is multiplied by the dimension of what the operator acts on. A weight given
+   * without this is the whole weight, as it was before weights could be multiples.
+   */
+  perDimension?: boolean;
+  /** The starting value of the attribute that BEAST adapts. */
   tuning?: number;
+  /** Whether BEAST adapts it as the chain runs. */
+  adapt?: boolean;
+  /** The acceptance rate that adaptation aims for, for the operators that take one. */
+  target?: number;
+  /** The operator's other options that are not at their defaults. */
+  options?: OptionValues;
   disabled?: boolean;
 }
 

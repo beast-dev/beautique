@@ -260,4 +260,6 @@ export const fr: CoreCatalog = {
   'parameter.initialBounds': '{parameter} : la valeur initiale {value} est hors de ses bornes ({lower} à {upper})',
   'operator.weight': '{operator} : le poids doit être supérieur à 0',
   'operator.tuning': '{operator} : la valeur de « {tuning} » doit être un nombre',
+  'operator.target': '{operator} : le taux d’acceptation visé doit être compris entre 0 et 1',
+  'operator.option': '{operator} : {problem}',
 };

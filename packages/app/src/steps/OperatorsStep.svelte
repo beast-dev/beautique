@@ -1,62 +1,103 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import NumberInput from '../lib/NumberInput.svelte';
-  import { issueText } from '@beautique/core';
+  import Field from '../lib/Field.svelte';
+  import { issueText, localiseSchema, type OperatorOverride, type ResolvedOperator } from '@beautique/core';
   import { t } from '../lib/i18n.svelte';
   import { app } from '../lib/state.svelte';
   import Info from '../lib/Info.svelte';
 
   const operators = $derived(app.preview.operators);
   const issues = $derived(app.preview.issues.filter((i) => i.path?.startsWith('operators.')));
+  const problemsOf = (o: ResolvedOperator) => issues.filter((i) => i.path === `operators.${o.key}`);
 
+  /** The operator being edited, in the cards under the table. */
+  let selectedKey = $state<string | null>(null);
+  const selected = $derived(operators.find((o) => o.key === selectedKey));
+  const override = $derived<OperatorOverride>(selected ? (app.doc.operators[selected.key] ?? {}) : {});
+  /** The operator's other options, with their text in the language in use. */
+  const options = $derived(
+    selected?.decl.options && Object.keys(selected.decl.options).length > 0
+      ? localiseSchema(selected.decl.options, selected.optionsPrefix ?? '', t.translator)
+      : undefined,
+  );
+  /** The weights of the operators in use, added up: an operator is used in proportion to its share of this. */
+  const totalWeight = $derived(operators.reduce((sum, o) => sum + (o.disabled || !(o.weight > 0) ? 0 : o.weight), 0));
+  const share = (o: ResolvedOperator): string => String(Number(((100 * o.weight) / totalWeight).toPrecision(2)));
+
+  /** What the operator moves among: "71 tips", or its number of values when the module does not say what they are. */
+  const dimensionText = (o: ResolvedOperator): string =>
+    o.dimension?.of === undefined
+      ? t('operators.dimension.values', { n: o.dimension?.size ?? 1 })
+      : t('operators.dimension.of', { n: o.dimension.size, of: t.text(o.dimension.of) });
+
+  let table: HTMLTableElement;
+  async function select(o: ResolvedOperator): Promise<void> {
+    selectedKey = o.key;
+    // the cards that open take room from the table: keep the row in view
+    await tick();
+    table?.querySelector('tr.selected')?.scrollIntoView({ block: 'nearest' });
+  }
+
+  const use = (o: ResolvedOperator, on: boolean): void => app.overrideOperator(o.key, { disabled: on ? undefined : true });
+
+  /** A weight is stored with whether it is a multiple, so that it keeps its meaning whatever the default is. */
+  function setWeight(o: ResolvedOperator, weight: number | undefined): void {
+    app.overrideOperator(o.key, { weight, perDimension: weight === undefined || !o.dimension ? undefined : o.perDimension });
+  }
+  function setPerDimension(o: ResolvedOperator, on: boolean): void {
+    const isDefault = app.doc.operators[o.key]?.weight === undefined && on === (o.decl.weightPerDimension ?? false);
+    app.overrideOperator(o.key, { perDimension: isDefault ? undefined : on });
+  }
+  function setAdapt(o: ResolvedOperator, on: boolean): void {
+    app.overrideOperator(o.key, { adapt: on === (o.decl.tuning?.adapt ?? true) ? undefined : on });
+  }
+  function setOption(o: ResolvedOperator, name: string, value: unknown): void {
+    const next = { ...app.doc.operators[o.key]?.options };
+    if (value === undefined) delete next[name];
+    else next[name] = value;
+    app.overrideOperator(o.key, { options: Object.keys(next).length === 0 ? undefined : next });
+  }
+  /** Whether any of these settings of the operator being edited is not at its default. */
+  const changed = (...settings: (keyof OperatorOverride)[]): boolean => settings.some((name) => override[name] !== undefined);
+  /** Put some of an operator's settings back to their defaults: those of one card. */
+  function reset(o: ResolvedOperator, ...settings: (keyof OperatorOverride)[]): void {
+    app.overrideOperator(o.key, Object.fromEntries(settings.map((name) => [name, undefined])));
+  }
 </script>
 
 <section class="card wide fill">
   <Info corner about={t('operators.about')}>{t('operators.info')}</Info>
-  <table>
+  <table class="selectable" bind:this={table}>
     <thead>
-      <tr><th>{t('operators.use')}</th><th>{t('operators.operator')}</th><th>{t('operators.model')}</th><th>{t('operators.weight')}</th><th>{t('operators.tuning')}</th><th></th></tr>
+      <tr><th>{t('operators.use')}</th><th>{t('operators.operator')}</th><th>{t('operators.model')}</th><th>{t('operators.weight')}</th><th>{t('operators.adaptation')}</th></tr>
     </thead>
     <tbody>
       {#each operators as o (o.key)}
-        {@const problems = issues.filter((i) => i.path === `operators.${o.key}`)}
-        <tr class:changed={app.doc.operators[o.key] !== undefined} class:off={o.disabled}>
+        <!-- the whole row selects; the name is a button, for the keyboard -->
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+        <tr class:changed={app.doc.operators[o.key] !== undefined} class:off={o.disabled} class:selected={o === selected} onclick={() => select(o)}>
           <td>
             <input
               type="checkbox"
               aria-label={t('operators.use.of', { operator: o.label })}
               checked={!o.disabled}
-              onchange={(e) => app.overrideOperator(o.key, { disabled: !e.currentTarget.checked })}
+              onclick={(e) => e.stopPropagation()}
+              onchange={(e) => use(o, e.currentTarget.checked)}
             />
           </td>
           <td>
-            <span class="mono">{o.label}</span>
-            {#each problems as issue (issue.message)}<span class="message block">{t.text(issueText(issue))}</span>{/each}
+            <button class="link mono" aria-pressed={o === selected} onclick={() => select(o)}>{o.label}</button>
+            {#each problemsOf(o) as issue (issue.message)}<span class="message block">{t.text(issueText(issue))}</span>{/each}
           </td>
-          <td>{t.text(o.ownerText)}</td>
-          <td>
-            <NumberInput
-              class="short"
-              aria-label={t('operators.weight.of', { operator: o.label })}
-              value={o.weight}
-              onchange={(weight) => app.overrideOperator(o.key, { weight })}
-            />
+          <td class="truncate" title={t.text(o.ownerText)}>{t.text(o.ownerText)}</td>
+          <td class="nowrap">
+            <span class="mono">{Number.isFinite(o.weight) ? o.weight : ''}</span>
           </td>
-          <td>
+          <td class="nowrap">
             {#if o.decl.tuning}
-              <label class="inline">
-                {o.decl.tuning.name}
-                <NumberInput
-                  class="short"
-                  aria-label={t('operators.tuning.of', { tuning: o.decl.tuning.name, operator: o.label })}
-                  value={o.tuning}
-                  onchange={(tuning) => app.overrideOperator(o.key, { tuning })}
-                />
-              </label>
-            {/if}
-          </td>
-          <td>
-            {#if app.doc.operators[o.key] !== undefined}
-              <button class="link" onclick={() => delete app.doc.operators[o.key]}>{t('common.reset')}</button>
+              <span class="mono">{o.decl.tuning.name}={o.tuning}</span>
+              {#if !o.adapt}<span class="help">{t('operators.tuning.fixed')}</span>{/if}
             {/if}
           </td>
         </tr>
@@ -64,3 +105,112 @@
     </tbody>
   </table>
 </section>
+
+{#if selected}
+  {@const o = selected}
+  <section class="card detail">
+    <h2><span class="mono">{o.label}</span><span class="qualifier">{t.text(o.ownerText)}</span></h2>
+    <div class="row">
+      <label class="check">
+        <input type="checkbox" checked={!o.disabled} onchange={(e) => use(o, e.currentTarget.checked)} />
+        {t('operators.use.this')}
+      </label>
+    </div>
+    {#each problemsOf(o) as issue (issue.message)}<p class="message">{t.text(issueText(issue))}</p>{/each}
+  </section>
+
+  <section class="card detail">
+    <h3>{t('operators.weight')}</h3>
+    <div class="row">
+      <div class="field">
+        <label for="operator-weight">{t('operators.weight')}</label>
+        <div class="control">
+          <NumberInput
+            id="operator-weight"
+            class="short"
+            aria-label={t('operators.weight.of', { operator: o.label })}
+            value={o.weightGiven}
+            onchange={(weight) => setWeight(o, weight)}
+          />
+        </div>
+      </div>
+      {#if o.dimension}
+        <label class="check">
+          <input type="checkbox" checked={o.perDimension} onchange={(e) => setPerDimension(o, e.currentTarget.checked)} />
+          {t('operators.weight.perDimension', { dimension: dimensionText(o) })}
+        </label>
+      {/if}
+    </div>
+    {#if o.weight > 0 && !o.disabled}
+      <p class="help">{t('operators.weight.share', { weight: o.weight, percent: share(o) })}</p>
+    {/if}
+    <p class="reset">
+      <button disabled={!changed('weight', 'perDimension')} onclick={() => reset(o, 'weight', 'perDimension')}>{t('operators.reset')}</button>
+    </p>
+  </section>
+
+  <section class="card detail">
+    <h3>{t('operators.adaptation')}</h3>
+    {#if o.decl.tuning}
+      {@const tuning = o.decl.tuning}
+      <div class="row">
+        <div class="field">
+          <label for="operator-tuning">{t('operators.tuning.start', { tuning: tuning.name })}</label>
+          <div class="control">
+            <NumberInput
+              id="operator-tuning"
+              class="short"
+              aria-label={t('operators.tuning.of', { tuning: tuning.name, operator: o.label })}
+              value={o.tuning}
+              onchange={(value) => app.overrideOperator(o.key, { tuning: value })}
+            />
+          </div>
+        </div>
+        <label class="check">
+          <input type="checkbox" checked={o.adapt} onchange={(e) => setAdapt(o, e.currentTarget.checked)} />
+          {t('operators.adapt', { tuning: tuning.name })}
+        </label>
+        {#if o.adapt}
+          <div class="field">
+            <label for="operator-target">{t('operators.target')}</label>
+            <div class="control">
+              {#if tuning.target}
+                <NumberInput
+                  id="operator-target"
+                  class="short"
+                  aria-label={t('operators.target.of', { operator: o.label })}
+                  value={o.target}
+                  placeholder={String(tuning.target.value)}
+                  onchange={(target) => app.overrideOperator(o.key, { target })}
+                />
+              {:else}
+                <!-- BEAST's own rate for this operator: its XML has no attribute to change it -->
+                <input id="operator-target" class="short" type="text" value={o.target} disabled />
+                <span class="help">{t('operators.target.fixed')}</span>
+              {/if}
+            </div>
+          </div>
+        {/if}
+      </div>
+      <p class="reset">
+        <button disabled={!changed('tuning', 'adapt', 'target')} onclick={() => reset(o, 'tuning', 'adapt', 'target')}>{t('operators.reset')}</button>
+      </p>
+    {:else}
+      <p class="help">{t('operators.adaptation.none')}</p>
+    {/if}
+  </section>
+
+  {#if options}
+    <section class="card detail">
+      <h3>{t('operators.options')}</h3>
+      {#each Object.entries(options) as [name, field] (name)}
+        <Field name="operator-{name}" {field} value={override.options?.[name]} onchange={(value) => setOption(o, name, value)} />
+      {/each}
+      <p class="reset">
+        <button disabled={!changed('options')} onclick={() => reset(o, 'options')}>{t('operators.reset')}</button>
+      </p>
+    </section>
+  {/if}
+{:else if operators.length > 0}
+  <section class="card"><p class="help">{t('operators.select')}</p></section>
+{/if}

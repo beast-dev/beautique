@@ -121,15 +121,38 @@ export interface ParameterDecl {
   screen?: boolean;
 }
 
+/** The acceptance rate that BEAST adapts an operator towards when its XML does not say. */
+export const DEFAULT_TARGET_ACCEPTANCE = 0.234;
+
 export interface OperatorDecl {
   /** Local key, unique within the module; used for user overrides of weight and tuning. */
   key: string;
   label?: string;
   /** XML element name of the operator. */
   element: string;
+  /** How often the operator is used, relative to the others; for each of `dimension` when `weightPerDimension` is set. */
   weight: number;
-  /** The auto-optimised tuning attribute, if the operator has one. */
-  tuning?: { name: string; value: number };
+  /**
+   * How many things the operator moves among, when it is not the number of values of the parameters
+   * its XML refers to (which is worked out): the tips of the tree for a tree move, say. `of` names
+   * them, in the plural ("tips"). The user may give the weight as a multiple of this.
+   */
+  dimension?: { size: number; of?: string | Msg };
+  /** Set when `weight` is to be multiplied by the dimension unless the user says otherwise. */
+  weightPerDimension?: boolean;
+  /**
+   * The attribute that BEAST adapts as the chain runs, if the operator has one, and its starting value.
+   * `adapt: false` starts with adaptation off. `target` is given for an operator whose XML takes a
+   * target acceptance rate: the name of that attribute and the rate BEAST aims for without it.
+   * Any other operator adapts towards `DEFAULT_TARGET_ACCEPTANCE`, which the file cannot change.
+   */
+  tuning?: { name: string; value: number; adapt?: boolean; target?: { name: string; value: number } };
+  /**
+   * Other settings the user may change in the Operators step. Each is written as the attribute of
+   * its name, in place of one of that name in `attrs`. A translation has the keys
+   * `operators.<key>.options.<name>.label` and so on.
+   */
+  options?: OptionsSchema;
   attrs?: Record<string, AttrValue>;
   /** The operator's child elements. Nested arrays are flattened and falsy values dropped. */
   children: XmlChild[];

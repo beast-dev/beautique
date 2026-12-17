@@ -195,8 +195,40 @@ test('partition, choose models, edit priors and operators, then save and reopen 
   await expect(main.getByText('Select a parameter to change its prior')).toBeVisible();
 
   await go(page, 'Operators');
+  // a row of the table opens the editor of its operator: its weight, its tuning and whether it adapts
+  await main.getByRole('button', { name: 'scale(CP3.kappa)', exact: true }).click();
   await page.getByLabel('Weight of scale(CP3.kappa)').fill('4');
   await expect(preview).toContainText('<scaleOperator scaleFactor="0.75" weight="4">');
+  await page.getByLabel('scaleFactor of scale(CP3.kappa)').fill('0.5');
+  await page.getByLabel('Adapt scaleFactor as the chain runs').uncheck();
+  await expect(preview).toContainText('<scaleOperator scaleFactor="0.5" autoOptimize="false" weight="4">');
+  await expect(main.getByRole('row').filter({ hasText: 'scale(CP3.kappa)' })).toContainText('scaleFactor=0.5 fixed');
+  // each card puts its own settings back to their defaults; where BEAST fixes the target rate, it is shown
+  const cardOf = (heading: string) => main.locator('section.card.detail').filter({ has: page.getByRole('heading', { name: heading, exact: true }) });
+  await cardOf('Adaptation').getByRole('button', { name: 'Reset to the default' }).click();
+  await expect(preview).toContainText('<scaleOperator scaleFactor="0.75" weight="4">');
+  await expect(cardOf('Adaptation').getByRole('button', { name: 'Reset to the default' })).toBeDisabled();
+  await expect(cardOf('Adaptation').getByLabel('Target acceptance rate')).toHaveValue('0.234');
+  await expect(cardOf('Adaptation').getByLabel('Target acceptance rate')).toBeDisabled();
+  await expect(cardOf('Adaptation')).toContainText('fixed');
+  await cardOf('Weight').getByRole('button', { name: 'Reset to the default' }).click();
+  await expect(preview).toContainText('<scaleOperator scaleFactor="0.75" weight="1">');
+  await page.getByLabel('Weight of scale(CP3.kappa)').fill('4');
+  await expect(preview).toContainText('<scaleOperator scaleFactor="0.75" weight="4">');
+  // the tree moves have weights that are multiples of the number of tips, and a target acceptance rate
+  await main.getByRole('button', { name: 'Subtree leap', exact: true }).click();
+  const perTip = page.getByLabel('Multiply by the dimension (71 tips)');
+  await expect(perTip).toBeChecked();
+  await expect(page.getByLabel('Weight of Subtree leap')).toHaveValue('1');
+  await expect(preview).toContainText('<subtreeLeap size="1" weight="71">');
+  await page.getByLabel('Weight of Subtree leap').fill('0.5');
+  await page.getByLabel('Target acceptance rate of Subtree leap').fill('0.3');
+  await expect(preview).toContainText('<subtreeLeap size="1" targetAcceptance="0.3" weight="35.5">');
+  await expect(main.getByRole('row').filter({ hasText: 'Subtree leap' })).toContainText('35.5');
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'operators.png') });
+  await perTip.uncheck();
+  await expect(preview).toContainText('<subtreeLeap size="1" targetAcceptance="0.3" weight="0.5">');
+  await perTip.check();
   await page.getByLabel('Use Fixed-height subtree prune and regraft').uncheck();
   await expect(preview).not.toContainText('fixedHeightSubtreePruneRegraft');
 
