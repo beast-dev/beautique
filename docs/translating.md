@@ -106,6 +106,10 @@ Where the English says `{subject} needs a name`, the subject is itself a message
 
 `en-XA` is not a language but a test of the others: it is the English with its letters accented and in brackets, `⟦Ţáẋöñ šéţš⟧`. Any text on the page that is not in brackets has been written into a component instead of a catalog. It is in the language menu while developing (`npm run dev`), and can be asked for anywhere with `?lang=en-XA` in the address. `e2e/i18n.spec.ts` walks every step in it and fails on text that is not marked.
 
+## Gen-Z
+
+`en-x-genz` is a comedy language: the English in the vernacular of the internet. It is offered in the menu like any other, and is there to be enjoyed and to show that a language can be partial (about a third of it falls back to plain English) and can belong to a module as well as to the app. Technical terms, the names of steps and everything in the BEAST file are untouched.
+
 ## Writing text for the app
 
 When adding to the app:

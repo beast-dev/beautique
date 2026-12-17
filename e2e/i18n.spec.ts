@@ -149,3 +149,29 @@ test('the app in French gives the same BEAST file as in English', async ({ page 
   await expect(main.locator('.issues .error').first()).toContainText('must be greater than 0');
   expect(problems).toEqual([]);
 });
+
+test('Gen-Z is a language like any other', async ({ page }) => {
+  const problems: string[] = [];
+  page.on('pageerror', (e) => problems.push(e.message));
+  await page.goto('/');
+  const steps = page.getByRole('navigation').getByRole('listitem').getByRole('button');
+  await steps.nth(1).click();
+  await page.locator('.dropzone input[type=file]').setInputFiles(FASTA);
+  const preview = page.locator('aside pre');
+  await expect(preview).toContainText('<taxa id="taxa">');
+  const english = await preview.innerText();
+  const tagline = await page.locator('header .tagline').innerText();
+
+  await page.locator('header select.language').selectOption({ label: 'Gen-Z' });
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en-x-genz');
+  await expect(page.locator('header .tagline')).not.toHaveText(tagline);
+  // the steps keep their names, and the BEAST file is the same
+  await expect(steps).toContainText(['Template', 'Data', 'Taxa and dates']);
+  expect(await preview.innerText()).toBe(english);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/genz-data.png` });
+  await steps.filter({ hasText: /^Timelines/ }).click();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/genz-timelines.png` });
+  await steps.nth(0).click();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/genz-template.png` });
+  expect(problems).toEqual([]);
+});
