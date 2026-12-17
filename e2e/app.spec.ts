@@ -155,17 +155,44 @@ test('partition, choose models, edit priors and operators, then save and reopen 
 
   // priors: an invalid value is reported, a valid one reaches the XML
   await go(page, 'Priors');
+  // a row of the table opens the editor of its prior: the kinds that suit the parameter, the options, the density
+  await main.getByRole('button', { name: 'CP3.kappa', exact: true }).click();
+  await expect(page.getByLabel('Prior for CP3.kappa', { exact: true }).locator('option')).toHaveText([
+    'Lognormal (default)',
+    'Normal',
+    'Gamma',
+    'Exponential',
+    'Laplace',
+    'Uniform',
+    '1/x',
+  ]);
+  const stats = main.locator('.prior-stats');
+  await expect(stats).toContainText('Median 2.718');
+  await expect(stats).toContainText('97.5% quantile 31.5');
+  await expect(main.getByRole('img', { name: 'The density of the prior for CP3.kappa: Lognormal(mu=1, sigma=1.25)' })).toBeVisible();
   const sigma = page.getByLabel('sigma of the prior for CP3.kappa');
   await sigma.fill('0');
   await expect(main.getByText('CP3.kappa: Lognormal prior: sigma must be greater than 0')).toBeVisible();
   await expect(page.getByRole('navigation').getByTitle('Problems to fix')).toHaveText('1');
   await sigma.fill('2');
   await expect(preview).toContainText('<logNormalPrior mu="1" sigma="2" offset="0">');
+  await expect(stats).toContainText('Median 2.718');
+  await expect(stats).toContainText('Mean 20.09');
+  await main.getByRole('row').filter({ hasText: 'ucld.stdev' }).click();
   await page.getByLabel('Prior for ucld.stdev', { exact: true }).selectOption('gamma');
   await page.getByLabel('shape of the prior for ucld.stdev').fill('2');
   await expect(preview).toContainText('<gammaPrior shape="2" scale="1" offset="0">');
   await page.getByLabel('Initial value of ucld.stdev').fill('0.5');
   await expect(preview).toContainText('id="ucld.stdev" value="0.5"');
+  await expect(main.getByRole('row').filter({ hasText: 'ucld.stdev' })).toContainText('Gamma(shape=2, scale=1)');
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'priors-gamma.png') });
+  // a prior that depends on the tree has no density to show
+  await main.getByRole('button', { name: 'ucld.mean', exact: true }).click();
+  await expect(main.getByText('The CTMC rate reference prior depends on the tree')).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'priors-ctmc.png') });
+  await expect(stats).toHaveCount(0);
+  await main.getByRole('button', { name: 'Close' }).click();
+  await expect(main.getByText('Select a parameter to change its prior')).toBeVisible();
 
   await go(page, 'Operators');
   await page.getByLabel('Weight of scale(CP3.kappa)').fill('4');

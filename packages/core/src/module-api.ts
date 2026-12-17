@@ -110,6 +110,11 @@ export interface ParameterDecl {
   upper?: number;
   /** Default prior. Omit for parameters that have none (fixed values, tree heights). */
   prior?: PriorSpec;
+  /**
+   * The kinds of prior the user may choose between, when not every kind that fits the bounds makes sense.
+   * The default is always offered. See `suitablePriors`.
+   */
+  priors?: PriorSpec['type'][];
   /** Write to the file log (default true). */
   log?: boolean;
   /** Show as a column in the screen log (default false). */

@@ -1,5 +1,5 @@
 import { msg, type Msg } from './i18n';
-import type { PriorSpec } from './module-api';
+import type { ParameterDecl, PriorSpec } from './module-api';
 import { el, type XmlElement } from './xml';
 
 export type PriorType = PriorSpec['type'];
@@ -67,6 +67,36 @@ export const PRIOR_TYPES: Record<PriorType, { label: string; params: PriorParam[
   ctmcScale: { label: 'CTMC rate reference', params: [] },
   oneOnX: { label: '1/x', params: [] },
 };
+
+/** The number of values a parameter has. */
+export function parameterDimension(decl: ParameterDecl): number {
+  return decl.dimension ?? (Array.isArray(decl.value) ? decl.value.length : 1);
+}
+
+/**
+ * The kinds of prior that suit a parameter, in the order of `PRIOR_TYPES`: those
+ * its module lists or, when it lists none, those that fit its bounds. The
+ * default is always among them, and so is `current`, the kind it has now.
+ *
+ * Without a list, a parameter whose default is a Dirichlet prior (values with a
+ * fixed sum) is offered that or a uniform prior; any other is offered every
+ * prior on one number that has some density within its bounds. The CTMC rate
+ * reference prior is only for rates, so it is offered only where it is the default.
+ */
+export function suitablePriors(decl: ParameterDecl, current?: PriorType): PriorType[] {
+  const suitable = new Set<PriorType>(decl.priors);
+  if (!decl.priors) {
+    if (decl.prior?.type === 'dirichlet') suitable.add('uniform');
+    else {
+      for (const type of ['normal', 'laplace', 'uniform'] as const) suitable.add(type);
+      if ((decl.upper ?? Infinity) > 0) for (const type of ['logNormal', 'gamma', 'exponential'] as const) suitable.add(type);
+      if ((decl.lower ?? -Infinity) >= 0) suitable.add('oneOnX');
+    }
+  }
+  if (decl.prior) suitable.add(decl.prior.type);
+  if (current) suitable.add(current);
+  return (Object.keys(PRIOR_TYPES) as PriorType[]).filter((type) => suitable.has(type));
+}
 
 /** A prior of the given type with default parameter values. */
 export function defaultPrior(type: PriorType): PriorSpec {

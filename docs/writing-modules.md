@@ -107,6 +107,8 @@ In `generate`, replace each hand-written `<parameter>` with `ctx.param(name)`, w
 
 Use `ctx.param` exactly once for each parameter, where it is defined, and `ctx.paramRef(name)` everywhere else. The priors now appear in the `<prior>` block and the Priors step, and the parameters are logged. The prior types are `logNormal`, `normal`, `gamma`, `exponential`, `laplace`, `uniform`, `dirichlet`, `ctmcScale` and `oneOnX`; see `PriorSpec` in `module-api.ts` for what each takes.
 
+In the Priors step the user chooses among the kinds of prior that suit the parameter. By default these are the kinds with some density within the parameter's `lower` and `upper` bounds, so give the bounds; a parameter whose default is `dirichlet` is offered that or `uniform`, and `ctmcScale` is offered only where it is the default. To offer a different set, list it: `priors: ['logNormal', 'gamma', 'exponential']`. The default is always offered. The step also draws the density of the chosen prior, cut off at the bounds, with its mean, median and quantiles.
+
 ## Step 3: operators
 
 An operator declaration names the BEAST element, its weight, its tuning attribute if it has one, and its children. `key` identifies it within the module, so that the user's changes to its weight or tuning are remembered.

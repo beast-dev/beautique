@@ -82,6 +82,9 @@ test('nothing is shown that has not been through a catalog', async ({ page }) =>
   for (let i = 0; i < count; i++) {
     await steps.nth(i).click();
     const name = (await steps.nth(i).innerText()).split('\n')[0];
+    // the editor of a prior opens when a row of the table of priors is chosen
+    const priors = main.locator('table.selectable button.link.mono');
+    if ((await priors.count()) > 0) await priors.first().click();
     // every explanation behind an (i) button is opened in turn and read
     const texts = await untranslated(page, ALWAYS_ENGLISH);
     const infos = main.locator('button.info-button');
@@ -138,7 +141,9 @@ test('the app in French gives the same BEAST file as in English', async ({ page 
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/fr-clock.png` });
   await steps.filter({ hasText: /^Priors/ }).click();
   await expect(main.locator('.mono').filter({ hasText: /^ucld\.mean$/ })).toBeVisible();
-  await main.getByRole('row').filter({ hasText: 'ucld.stdev' }).locator('input').first().fill('-1');
+  await main.getByRole('row').filter({ hasText: 'ucld.stdev' }).click();
+  await expect(main.locator('.prior-stats')).toContainText('Médiane');
+  await main.locator('.prior-editor input').nth(1).fill('-1');
   await steps.filter({ hasText: 'Generate' }).click();
   await expect(main.locator('.issues .error')).toContainText(['ucld.stdev']);
   await expect(main.locator('.issues .error').first()).not.toContainText('must be');

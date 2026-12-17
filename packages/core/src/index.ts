@@ -10,6 +10,7 @@ export * from './table';
 export * from './traits';
 export * from './trait-edit';
 export * from './priors';
+export * from './distributions';
 export * from './taxonsets';
 export * from './timeline';
 export * from './timeaxis';
