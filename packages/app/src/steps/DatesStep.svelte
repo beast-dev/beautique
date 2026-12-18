@@ -114,34 +114,6 @@
 </script>
 
 
-<section class="card">
-  <h2>{t('dates.scale.title')}</h2>
-  <div class="field">
-    <label for="time-scale">{t('dates.scale.label')}</label>
-    <Info about={t('dates.scale.about')}>{t('dates.scale.info', { help: scaleHelp(scale) })}</Info>
-    <div class="control">
-      <select id="time-scale" value={scale} onchange={(e) => app.setTimeScale(e.currentTarget.value as TimeScale)}>
-        {#each Object.keys(TIME_SCALES) as TimeScale[] as value (value)}<option {value}>{t(scaleLabel(value))}</option>{/each}
-      </select>
-    </div>
-  </div>
-  <div class="field" class:invalid={originProblem !== null}>
-    <label for="time-origin">{t('dates.origin.label')}</label>
-    <Info about={t('dates.origin.about')}>{t('dates.origin.info')}</Info>
-    <div class="control">
-      <input
-        id="time-origin"
-        type="text"
-        value={app.doc.timeOrigin ?? ''}
-        oninput={(e) => (app.doc.timeOrigin = e.currentTarget.value.trim() === '' ? undefined : e.currentTarget.value)}
-        placeholder={range ? t('dates.origin.placeholder', { date: calendar(range.max, mostRecentPrecision) }) : 'yyyy-MM-dd'}
-        aria-invalid={originProblem !== null}
-      />
-    </div>
-    {#if originProblem}<p class="message">{originProblem}</p>{/if}
-  </div>
-</section>
-
 {#if app.alignments.length === 0}
   <section class="card"><p>{t('dates.noData')}</p></section>
 {:else}
@@ -211,10 +183,37 @@
           })}
         </p>
       {/if}
+      <div class="field">
+        <label for="time-scale">{t('dates.scale.label')}</label>
+        <Info about={t('dates.scale.about')}>{t('dates.scale.info', { help: scaleHelp(scale) })}</Info>
+        <div class="control">
+          <select id="time-scale" value={scale} onchange={(e) => app.setTimeScale(e.currentTarget.value as TimeScale)}>
+            {#each Object.keys(TIME_SCALES) as TimeScale[] as value (value)}<option {value}>{t(scaleLabel(value))}</option>{/each}
+          </select>
+        </div>
+      </div>
+      <div class="field" class:invalid={originProblem !== null}>
+        <label for="time-origin">{t('dates.origin.label')}</label>
+        <Info about={t('dates.origin.about')}>{t('dates.origin.info')}</Info>
+        <div class="control">
+          <input
+            id="time-origin"
+            type="text"
+            value={app.doc.timeOrigin ?? ''}
+            oninput={(e) => (app.doc.timeOrigin = e.currentTarget.value.trim() === '' ? undefined : e.currentTarget.value)}
+            placeholder="yyyy-MM-dd"
+            aria-invalid={originProblem !== null}
+          />
+          {#if range && app.doc.timeOrigin === undefined}
+            <span class="help">{t('dates.origin.mostRecent', { date: calendar(range.max, mostRecentPrecision) })}</span>
+          {/if}
+        </div>
+        {#if originProblem}<p class="message">{originProblem}</p>{/if}
+      </div>
     {/if}
   </section>
 
   <section class="card fill long taxa">
-    <TaxaTable {columns} info={t('taxa.excluding.info') + ' ' + t('dates.excluding.info')} />
+    <TaxaTable {columns} byDate info={[t('taxa.dates.info'), t('taxa.excluding.info'), t('dates.excluding.info')].join(' ')} />
   </section>
 {/if}

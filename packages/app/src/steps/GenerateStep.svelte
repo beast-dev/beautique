@@ -1,7 +1,7 @@
 <script lang="ts">
   import { describePrior, issueText } from '@beautique/core';
   import { t } from '../lib/i18n.svelte';
-  import { app } from '../lib/state.svelte';
+  import { app, LONG_TABLE } from '../lib/state.svelte';
   import T from '../lib/T.svelte';
 
   const result = $derived(app.preview);
@@ -41,7 +41,7 @@
 </section>
 
 {#if errors.length === 0}
-  <section class="card fill">
+  <section class="card fill" class:long={priors.length > LONG_TABLE}>
     <h2>{t('generate.priors')}</h2>
     <table>
       <thead><tr><th>{t('generate.priors.parameter')}</th><th>{t('generate.priors.prior')}</th><th>{t('generate.priors.description')}</th></tr></thead>

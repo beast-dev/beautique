@@ -1,7 +1,7 @@
 <script lang="ts">
   import { listSettings, makeTemplate, templateRequirements, type AnalysisDocument, type SettingInfo } from '@beautique/core';
   import { t } from '../lib/i18n.svelte';
-  import { app, registry } from '../lib/state.svelte';
+  import { app, registry, LONG_TABLE } from '../lib/state.svelte';
   import Info from '../lib/Info.svelte';
 
   const groups = $derived.by(() => {
@@ -57,7 +57,7 @@
   <button class="primary" onclick={() => app.saveTemplate()}>{t('saveTemplate.download', { file: `${app.fileStem}.template.json` })}</button>
 </section>
 
-<section class="card fill">
+<section class="card fill" class:long={groups.reduce((rows, [, settings]) => rows + 1 + settings.length, 0) > LONG_TABLE}>
   <h2>
     {t('saveTemplate.ask.title')} <span class="help">{t('saveTemplate.ask.ticked', { n: asked })}</span>
     <Info about={t('saveTemplate.ask.about')}>{t('saveTemplate.ask.info')}</Info>

@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import type { Taxon } from '@beautique/core';
+  import { dateSpan, type Taxon } from '@beautique/core';
 
   /** A column of the table of taxa, between the taxon's label (or its key) and its status. */
   export interface TaxaColumn {
@@ -66,6 +66,44 @@
         return some((value) => value !== '');
     }
   }
+
+  /** The ways taxa are selected by their dates: against a date or two that are typed, by how precisely they are dated, or for having none. */
+  const DATE_OPERATORS = ['in', 'notIn', 'before', 'after', 'between', 'year', 'month', 'day', 'decimal', 'missing'] as const;
+  type DateOperator = (typeof DATE_OPERATORS)[number];
+  /** How many dates each needs typed. */
+  const datesNeeded = (operator: DateOperator): number =>
+    operator === 'between' ? 2 : operator === 'in' || operator === 'notIn' || operator === 'before' || operator === 'after' ? 1 : 0;
+  /** A few seconds, in years: dates this close are the same. */
+  const INSTANT = 1e-7;
+
+  /**
+   * Whether a taxon's date meets a comparison with the stretches of time of the dates typed. A year or a
+   * month typed stands for the whole of it: "in 2009" is any date of that year, "after 2009" any date from 2010.
+   */
+  function dateMeets(taxon: Taxon, operator: DateOperator, from: { start: number; end: number } | null, to: { start: number; end: number } | null): boolean {
+    const date = taxon.date;
+    if (operator === 'missing') return date === undefined;
+    if (date === undefined) return false;
+    if (datesNeeded(operator) === 0) return taxon.datePrecision === operator;
+    if (!from) return false;
+    // an instant, a decimal year, is met by the dates that are as good as equal to it
+    const starts = (span: { start: number }): boolean => date >= span.start - INSTANT;
+    const ends = (span: { start: number; end: number }): boolean => (span.end === span.start ? date <= span.end + INSTANT : date < span.end - INSTANT);
+    switch (operator) {
+      case 'in':
+        return starts(from) && ends(from);
+      case 'notIn':
+        return !(starts(from) && ends(from));
+      case 'before':
+        return !starts(from);
+      case 'after':
+        return !ends(from);
+      case 'between':
+        return to !== null && starts(from) && ends(to);
+      default:
+        return false;
+    }
+  }
 </script>
 
 <script lang="ts">
@@ -82,12 +120,14 @@
     info: string;
     /** The columns taxa can be selected by, whether shown or not: those of the table, unless given. */
     fields?: TaxaColumn[];
-    /** More controls for the bar, before the buttons that exclude and include. */
+    /** More controls, at the left of the line of the buttons that exclude and include. */
     tools?: Snippet;
     /** Whether the number of taxa is given under the table. */
     total?: boolean;
+    /** Whether taxa are selected by their dates, rather than by what the columns hold. */
+    byDate?: boolean;
   }
-  let { columns, info, fields, tools, total = true }: Props = $props();
+  let { columns, info, fields, tools, total = true, byDate = false }: Props = $props();
 
   /** The room the name of a taxon is given, in rem, before the table scrolls sideways. */
   const NAME_WIDTH = 12;
@@ -103,6 +143,13 @@
   /** The column selected by, while it is still there. */
   const field = $derived(chosenField === 'label' ? 'label' : (selectable.find((column) => column.id === chosenField) ?? null));
   const unary = $derived(UNARY.includes(operator));
+  /** Selecting by date: the comparison, and the dates typed for it. */
+  let dateOperator = $state<DateOperator>('in');
+  let dateFrom = $state('');
+  let dateTo = $state('');
+  const dateCount = $derived(datesNeeded(dateOperator));
+  /** Whether what is typed for a date cannot be read as one. */
+  const unread = (text: string): boolean => text.trim() !== '' && dateSpan(text) === null;
   /** The keys of the selected rows. */
   const picked = new SvelteSet<string>();
   /** Where a run selected with shift or by dragging starts. */
@@ -164,6 +211,16 @@
     for (const taxon of rows) if (meets(values(taxon), operator, text)) picked.add(taxon.key);
   }
 
+  /** Select the taxa whose dates meet the comparison with the dates typed; none while a date is missing or cannot be read. */
+  function pickByDate(): void {
+    picked.clear();
+    anchor = null;
+    const from = dateSpan(dateFrom);
+    const to = dateSpan(dateTo);
+    if ((dateCount >= 1 && !from) || (dateCount === 2 && !to)) return;
+    for (const taxon of rows) if (dateMeets(taxon, dateOperator, from, to)) picked.add(taxon.key);
+  }
+
   function pickRange(from: number, to: number, base: string[]): void {
     picked.clear();
     for (const key of base) picked.add(key);
@@ -191,7 +248,10 @@
     anchor = key;
   }
 
-  /** Pressing on a row selects it and starts a drag, which selects the rows it passes over. */
+  /**
+   * Pressing on a row selects it and starts a drag, which selects the rows it passes over. The row's mousedown is
+   * cancelled so that neither the drag, once it leaves the table, nor a shift-click selects the text of the page.
+   */
   function press(event: PointerEvent, key: string): void {
     pressed = event.pointerType !== 'touch' && event.button === 0;
     if (!pressed) return;
@@ -211,11 +271,51 @@
   function setExcluded(taxa: { key: string }[], exclude: boolean): void {
     app.setExcluded(taxa.map((taxon) => taxon.key), exclude);
   }
+
+  /** Leave out the selected taxa and no others, or all the taxa but the selected ones. */
+  function setOnly(exclude: boolean): void {
+    const out = rows.filter((taxon) => picked.has(taxon.key) === exclude).map((taxon) => taxon.key);
+    app.doc.data.excluded = out.length > 0 ? out : undefined;
+  }
 </script>
 
 <svelte:window onpointerup={() => (drag = null)} onpointercancel={() => (drag = null)} />
 
 <div class="control toolbar">
+  {#if byDate}
+    <span class="select-by dates">
+      <label for="taxa-date-operator">{t('taxa.select.label')}</label>
+      <select id="taxa-date-operator" bind:value={dateOperator} onchange={pickByDate}>
+        {#each DATE_OPERATORS as value (value)}
+          <option {value}>{t(`taxa.dates.op.${value}`)}</option>
+        {/each}
+      </select>
+      {#if dateCount >= 1}
+        <input
+          type="search"
+          aria-label={t(dateCount === 2 ? 'taxa.dates.first' : 'taxa.dates.date')}
+          aria-invalid={unread(dateFrom)}
+          title={t('taxa.dates.forms')}
+          bind:value={dateFrom}
+          oninput={pickByDate}
+          placeholder={t(dateCount === 2 ? 'taxa.dates.placeholder.short' : 'taxa.dates.placeholder')}
+        />
+      {/if}
+      {#if dateCount === 2}
+        <span>{t('taxa.dates.and')}</span>
+        <input
+          type="search"
+          aria-label={t('taxa.dates.last')}
+          aria-invalid={unread(dateTo)}
+          title={t('taxa.dates.forms')}
+          bind:value={dateTo}
+          oninput={pickByDate}
+          placeholder={t('taxa.dates.placeholder.short')}
+        />
+      {/if}
+      <span class="help" aria-live="polite">{t('taxa.select.count', { n: picked.size })}</span>
+    </span>
+  {:else}
   <span class="select-by">
     <label for="taxa-filter">{t('taxa.select.label')}</label>
     <select aria-label={t('taxa.select.column')} bind:value={chosenField} onchange={pickMatching}>
@@ -251,15 +351,24 @@
     />
     <span class="help" aria-live="polite">{t('taxa.select.count', { n: picked.size })}</span>
   </span>
-  <span class="spacer"></span>
+  {/if}
+  <Info about={t('taxa.excluding.about')}>{info}</Info>
+</div>
+<div class="control toolbar actions">
   {@render tools?.()}
+  <span class="spacer"></span>
   <button onclick={() => setExcluded(toExclude, true)} disabled={toExclude.length === 0} title={t('taxa.exclude.title')}>
     {t('taxa.exclude', { n: toExclude.length })}
+  </button>
+  <button onclick={() => setOnly(true)} disabled={pickedRows.length === 0} title={t('taxa.excludeOnly.title')}>
+    {t('taxa.excludeOnly')}
   </button>
   <button onclick={() => setExcluded(toInclude, false)} disabled={toInclude.length === 0} title={t('taxa.include.title')}>
     {t('taxa.include', { n: toInclude.length })}
   </button>
-  <Info about={t('taxa.excluding.about')}>{info}</Info>
+  <button onclick={() => setOnly(false)} disabled={pickedRows.length === 0} title={t('taxa.includeOnly.title')}>
+    {t('taxa.includeOnly')}
+  </button>
 </div>
 <div class="scroller">
   <table class="selectable rows" style:min-width="{minWidth}rem">
@@ -299,6 +408,7 @@
           class:excluded={out}
           aria-selected={picked.has(taxon.key)}
           onpointerdown={(e) => press(e, taxon.key)}
+          onmousedown={(e) => e.button === 0 && e.preventDefault()}
           onpointerenter={() => dragOver(taxon.key)}
           onclick={(e) => clicked(e, taxon.key)}
         >

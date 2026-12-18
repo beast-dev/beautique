@@ -128,7 +128,7 @@ test('the app in French gives the same BEAST file as in English', async ({ page 
   await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
   await expect(page.getByRole('button', { name: 'Nouveau', exact: true })).toBeVisible();
   // the French keeps the names of the steps, and other terms of BEAST and the literature, in English
-  await expect(steps).toContainText(['Template', 'Data', 'Taxa and dates', 'Taxon sets', 'Timelines']);
+  await expect(steps).toContainText(['Template', 'Data', 'Tip dates', 'Taxon sets', 'Timelines']);
   expect(await preview.innerText()).toBe(english);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/fr-data.png` });
 

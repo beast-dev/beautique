@@ -4,7 +4,7 @@
   import Field from '../lib/Field.svelte';
   import { issueText, localiseSchema, type OperatorOverride, type ResolvedOperator } from '@beautique/core';
   import { t } from '../lib/i18n.svelte';
-  import { app } from '../lib/state.svelte';
+  import { app, LONG_TABLE } from '../lib/state.svelte';
   import Info from '../lib/Info.svelte';
 
   const operators = $derived(app.preview.operators);
@@ -66,7 +66,7 @@
   }
 </script>
 
-<section class="card wide fill">
+<section class="card wide fill" class:long={operators.length > LONG_TABLE}>
   <Info corner about={t('operators.about')}>{t('operators.info')}</Info>
   <table class="selectable" bind:this={table}>
     <thead>

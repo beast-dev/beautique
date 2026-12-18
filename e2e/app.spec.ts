@@ -43,7 +43,7 @@ test('import a FASTA file, adjust settings and download the XML', async ({ page 
   await expect(page.getByText('71 taxa in total')).toBeVisible();
   await expect(page.locator('.doc-name')).toHaveText('YFV');
 
-  await go(page, 'Taxa and dates');
+  await go(page, 'Tip dates');
   await expect(page.getByText('71 of 71 taxa dated, from 1940.000 to 2009.000')).toBeVisible();
 
   // a conditional field appears only when its condition holds, and is validated
@@ -284,7 +284,7 @@ test('design taxon sets and a timeline, and use them in a local clock and a birt
   await expect(page.getByText('71 taxa in total')).toBeVisible();
 
   // the table of taxa: sort by a column, select by part of a label, and exclude taxa from the analysis
-  await go(page, 'Taxa and dates');
+  await go(page, 'Tip dates');
   const rows = main.locator('table.rows tbody tr');
   await expect(rows).toHaveCount(71);
   await expect(rows.first()).toContainText('2009_TVP11767_Trinidad');
@@ -299,10 +299,10 @@ test('design taxon sets and a timeline, and use them in a local clock and a birt
   await expect(rows.first().getByRole('cell')).toHaveText(['1940_AF369693_M112_4_Sudan', '1940', '1940.0000', '69', 'year', '']);
   // the heading of the column for the time scale is highlighted
   await expect(main.getByRole('columnheader', { name: 'Date' })).toHaveClass(/written/);
-  await page.getByLabel('Times are given as').selectOption('age');
+  await page.getByLabel('Dates specified as').selectOption('age');
   await expect(main.getByRole('columnheader', { name: 'Age' })).toHaveClass(/written/);
   await expect(main.getByRole('columnheader', { name: 'Date' })).not.toHaveClass(/written/);
-  await page.getByLabel('Times are given as').selectOption('calendar');
+  await page.getByLabel('Dates specified as').selectOption('calendar');
   // an origin stands as the present: ages are counted from it, and it is written as a date at the top
   await page.getByLabel('Origin').fill('2008-06-01');
   await expect(main.getByText('The origin cannot be before the most recent sample')).toBeVisible();
@@ -311,9 +311,34 @@ test('design taxon sets and a timeline, and use them in a local clock and a birt
   await expect(rows.first().getByRole('cell').nth(3)).toHaveText('70');
   await expect(preview).toContainText('<date id="origin" value="2010-01-01"/>');
   await page.getByLabel('Origin').fill('');
+  await expect(main.getByText('2009, the most recent sample')).toBeVisible();
   await expect(rows.first().getByRole('cell').nth(3)).toHaveText('69');
   await expect(preview).not.toContainText('id="origin"');
-  await page.getByLabel('Select taxa containing').fill('uganda');
+  // taxa are selected by their dates: within a year, before or after one, in a range, or by their precision
+  const dated = page.getByLabel('Select:', { exact: true });
+  const date = page.getByLabel('Date to select taxa by');
+  await date.fill('1940');
+  await expect(main.getByText('1 selected')).toBeVisible();
+  await dated.selectOption({ label: 'dated before' });
+  await date.fill('1950');
+  await expect(main.getByText('3 selected')).toBeVisible();
+  await dated.selectOption({ label: 'dated after' });
+  await date.fill('1949-12');
+  await expect(main.getByText('68 selected')).toBeVisible();
+  await date.fill('194');
+  await expect(date).toHaveAttribute('aria-invalid', 'true');
+  await expect(main.getByText('none selected')).toBeVisible();
+  await dated.selectOption({ label: 'dated between' });
+  await page.getByLabel('First date of the range').fill('1940');
+  await page.getByLabel('Last date of the range').fill('1949-06');
+  await expect(main.getByText('3 selected')).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'dates-select.png') });
+  await dated.selectOption({ label: 'dated to the year' });
+  await expect(main.getByText('71 selected')).toBeVisible();
+  await dated.selectOption({ label: 'with no date' });
+  await expect(main.getByText('none selected')).toBeVisible();
+  await rows.filter({ hasText: 'Uganda' }).nth(0).click();
+  await rows.filter({ hasText: 'Uganda' }).nth(1).click({ modifiers: ['ControlOrMeta'] });
   await expect(main.getByText('2 selected')).toBeVisible();
   await page.getByRole('button', { name: 'Exclude 2' }).click();
   await expect(main.getByText('69 taxa in the analysis, 2 excluded.')).toBeVisible();
@@ -325,7 +350,7 @@ test('design taxon sets and a timeline, and use them in a local clock and a birt
   await expect(page.getByRole('list', { name: 'Taxa not in the set' }).getByRole('listitem')).toHaveCount(69);
   await page.getByRole('button', { name: 'Remove set1' }).click();
   // rows are selected by clicking, and excluded taxa can be brought back
-  await go(page, 'Taxa and dates');
+  await go(page, 'Tip dates');
   await page.getByRole('button', { name: 'Status', exact: true }).click();
   await page.getByRole('button', { name: 'Status', exact: true }).click();
   await expect(rows.first()).toContainText('excluded');
@@ -445,9 +470,9 @@ test('design taxon sets and a timeline, and use them in a local clock and a birt
   await expect(main.getByRole('row')).toHaveCount(2 + 4);
   await expect(page.getByLabel('Name')).toHaveValue('eras');
 
-  // the time scale is chosen in the Taxa and dates step; explanations open from the (i) buttons
+  // the time scale is chosen in the Tip dates step; explanations open from the (i) buttons
   await expect(main.getByText('Times are given as calendar dates')).toBeVisible();
-  await main.getByRole('button', { name: 'Taxa and dates' }).click();
+  await main.getByRole('button', { name: 'Tip dates' }).click();
   await main.getByTitle('About the time scale').click();
   await expect(main.getByRole('note')).toContainText('how the sampling dates of the taxa are written');
   if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'page-dates.png') });
@@ -455,17 +480,17 @@ test('design taxon sets and a timeline, and use them in a local clock and a birt
   await expect(main.getByRole('note')).toHaveCount(0);
 
   // changing the time scale gives the transitions of the timelines in the new one
-  await page.getByLabel('Times are given as').selectOption('age');
+  await page.getByLabel('Dates specified as').selectOption('age');
   await go(page, 'Timelines');
   await expect(page.getByLabel('Epochs are given as')).toHaveValue('heights');
   await expect(page.getByRole('textbox', { name: 'Transition time 1' })).toHaveValue('13.54795');
   await expect(main.getByRole('img', { name: 'Timeline with 3 epochs' })).toBeVisible();
-  await go(page, 'Taxa and dates');
-  await page.getByLabel('Times are given as').selectOption('decimal');
+  await go(page, 'Tip dates');
+  await page.getByLabel('Dates specified as').selectOption('decimal');
   await go(page, 'Timelines');
   await expect(page.getByRole('textbox', { name: 'Transition date 2' })).toHaveValue('1980');
-  await go(page, 'Taxa and dates');
-  await page.getByLabel('Times are given as').selectOption('calendar');
+  await go(page, 'Tip dates');
+  await page.getByLabel('Dates specified as').selectOption('calendar');
   await go(page, 'Timelines');
   await expect(page.getByLabel('Epochs are given as')).toHaveValue('dates');
   await expect(page.getByRole('textbox', { name: 'Transition date 1' })).toHaveValue('1995-06-15');

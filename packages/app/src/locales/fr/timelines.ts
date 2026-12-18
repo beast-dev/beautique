@@ -14,7 +14,7 @@ export const timelineSteps: Partial<Record<keyof typeof en, string>> = {
     '{n, plural, one {# époque} other {# époques}}{unused, plural, =0 {} one { (# transition postérieure au tip le plus récent, non utilisée)} other { (# transitions postérieures au tip le plus récent, non utilisées)}}',
   'timelines.remove.of': 'Supprimer {name}',
   'timelines.add': 'Ajouter une timeline',
-  'timelines.timesGiven': 'Les temps sont exprimés en {scale} ; ce choix se fait à l’étape <step>Taxa and dates</step>.',
+  'timelines.timesGiven': 'Les temps sont exprimés en {scale} ; ce choix se fait à l’étape <step>Tip dates</step>.',
   // the names of the time scales as they are written inside a sentence
   'timelines.scale.calendar': 'dates calendaires',
   'timelines.scale.decimal': 'années décimales',
@@ -33,7 +33,7 @@ export const timelineSteps: Partial<Record<keyof typeof en, string>> = {
   'timelines.duration': 'Durée de chaque époque',
   'timelines.duration.about': 'la durée',
   'timelines.duration.info':
-    'Les époques sont comptées en remontant depuis l’origine de l’échelle de temps si elle est définie à l’étape Taxa and dates, sinon depuis l’échantillon le plus récent.',
+    'Les époques sont comptées en remontant depuis l’origine de l’échelle de temps si elle est définie à l’étape Tip dates, sinon depuis l’échantillon le plus récent.',
   'timelines.duration.units': 'Unité de la durée',
   'timelines.dates': 'Dates des transitions',
   'timelines.dates.about': 'les dates des transitions',

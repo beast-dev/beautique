@@ -12,7 +12,7 @@ export const timelineSteps = {
     '{n, plural, other {# epochs}}{unused, plural, =0 {} one { (# transition after the most recent tip not used)} other { (# transitions after the most recent tip not used)}}',
   'timelines.remove.of': 'Remove {name}',
   'timelines.add': 'Add timeline',
-  'timelines.timesGiven': 'Times are given as {scale}; this is chosen in the <step>Taxa and dates</step> step.',
+  'timelines.timesGiven': 'Times are given as {scale}; this is chosen in the <step>Tip dates</step> step.',
   // the names of the time scales as they are written inside a sentence
   'timelines.scale.calendar': 'calendar dates',
   'timelines.scale.decimal': 'decimal years',
@@ -31,7 +31,7 @@ export const timelineSteps = {
   'timelines.duration': 'Duration of each epoch',
   'timelines.duration.about': 'the duration',
   'timelines.duration.info':
-    'Epochs are counted back from the origin of the time scale if one is set in the Taxa and dates step, and from the most recent sample if not.',
+    'Epochs are counted back from the origin of the time scale if one is set in the Tip dates step, and from the most recent sample if not.',
   'timelines.duration.units': 'Units of the duration',
   'timelines.dates': 'Transition dates',
   'timelines.dates.about': 'transition dates',

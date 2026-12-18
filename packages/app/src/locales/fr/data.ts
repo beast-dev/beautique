@@ -1,6 +1,6 @@
 import type { dataSteps as en } from '../en/data';
 
-/** The Data step and the Taxa and dates step. */
+/** The Data step and the Tip dates step. */
 export const dataSteps: Partial<Record<keyof typeof en, string>> = {
   // ---- Data
   'data.drop': '<strong>Choisissez des fichiers FASTA, NEXUS, CSV ou TSV</strong> ou déposez-les ici',
@@ -24,7 +24,7 @@ export const dataSteps: Partial<Record<keyof typeof en, string>> = {
   'data.metadata.title': 'Métadonnées',
   'data.metadata.about': 'les métadonnées',
   'data.metadata.info':
-    'La colonne des taxons contient la clé de taxon ou l’étiquette de taxon entière : une ligne est associée au taxon ayant exactement cette clé ou, à défaut, au taxon ayant exactement cette étiquette entière. Les autres colonnes peuvent servir aux dates d’échantillonnage (étape Taxa and dates) et aux traits (étape Traits).',
+    'La colonne des taxons contient la clé de taxon ou l’étiquette de taxon entière : une ligne est associée au taxon ayant exactement cette clé ou, à défaut, au taxon ayant exactement cette étiquette entière. Les autres colonnes peuvent servir aux dates d’échantillonnage (étape Tip dates) et aux traits (étape Traits).',
   'data.metadata.name': 'Nom',
   'data.metadata.rows': 'Lignes',
   'data.metadata.matches': 'Correspondances',
@@ -61,9 +61,8 @@ export const dataSteps: Partial<Record<keyof typeof en, string>> = {
   'data.taxa.column.field': 'Champ {n}',
   'data.taxa.column.field.example': 'Champ {n} (p. ex. {example})',
 
-  // ---- Taxa and dates
-  'dates.scale.title': 'Échelle de temps',
-  'dates.scale.label': 'Expression des temps',
+  // ---- Tip dates
+  'dates.scale.label': 'Expression des dates',
   'dates.scale.about': 'l’échelle de temps',
   'dates.scale.info':
     '{help} C’est sous cette forme que sont données les transitions des timelines et que les dates d’échantillonnage des taxons sont écrites dans le fichier BEAST.',
@@ -72,7 +71,7 @@ export const dataSteps: Partial<Record<keyof typeof en, string>> = {
   'dates.origin.about': 'l’origine',
   'dates.origin.info':
     'Date facultative qui tient lieu de présent, à la place de la date de l’échantillon le plus récent. Les âges sont comptés à rebours à partir d’elle, de même que les époques des timelines. Elle est écrite en tête du fichier BEAST sous forme de date. C’est une date calendaire (yyyy-MM-dd) ou une année décimale, et elle ne peut pas être antérieure à l’échantillon le plus récent.',
-  'dates.origin.placeholder': 'échantillon le plus récent : {date}',
+  'dates.origin.mostRecent': '{date}, l’échantillon le plus récent',
   'dates.origin.early': 'L’origine ne peut pas être antérieure à l’échantillon le plus récent',
 
   'dates.noData': 'Chargez d’abord des données de séquences.',
@@ -113,10 +112,33 @@ export const dataSteps: Partial<Record<keyof typeof en, string>> = {
   'taxa.select.op.greaterThan': 'est supérieur à',
   'taxa.select.op.empty': 'est vide',
   'taxa.select.op.notEmpty': 'n’est pas vide',
+  'taxa.dates.op.in': 'datés de',
+  'taxa.dates.op.notIn': 'non datés de',
+  'taxa.dates.op.before': 'datés d’avant',
+  'taxa.dates.op.after': 'datés d’après',
+  'taxa.dates.op.between': 'datés entre',
+  'taxa.dates.op.year': 'datés à l’année près',
+  'taxa.dates.op.month': 'datés au mois près',
+  'taxa.dates.op.day': 'datés au jour près',
+  'taxa.dates.op.decimal': 'datés par une année décimale',
+  'taxa.dates.op.missing': 'sans date',
+  'taxa.dates.and': 'et',
+  'taxa.dates.date': 'Date selon laquelle sélectionner les taxons',
+  'taxa.dates.first': 'Première date de l’intervalle',
+  'taxa.dates.last': 'Dernière date de l’intervalle',
+  'taxa.dates.placeholder': 'aaaa, aaaa-mm ou aaaa-mm-jj',
+  'taxa.dates.placeholder.short': 'aaaa-mm-jj',
+  'taxa.dates.forms': 'Une année (2009), un mois (2009-03), un jour (2009-03-15) ou une année décimale (2009.2)',
+  'taxa.dates.info':
+    'Les taxons sont sélectionnés selon leur date. La date à laquelle comparer est une année (2009), un mois (2009-03), un jour (2009-03-15) ou une année décimale (2009.2). Une année ou un mois vaut pour toute sa durée : « datés de 2009 » désigne toute date de cette année, « datés d’après 2009 » toute date à partir de 2010, et « datés entre 2005 et 2009-06 » toute date du début de 2005 à la fin de juin 2009. Les taxons peuvent aussi être sélectionnés selon la précision de leur date, ou parce qu’ils n’en ont pas.',
   'taxa.exclude': 'Exclure{n, plural, =0 {} one { #} other { #}}',
   'taxa.exclude.title': 'Écarter de l’analyse les taxons sélectionnés',
   'taxa.include': 'Inclure{n, plural, =0 {} one { #} other { #}}',
   'taxa.include.title': 'Réintégrer dans l’analyse les taxons sélectionnés',
+  'taxa.excludeOnly': 'Exclure seulement',
+  'taxa.excludeOnly.title': 'Écarter de l’analyse les taxons sélectionnés, et y réintégrer tous les autres',
+  'taxa.includeOnly': 'Inclure seulement',
+  'taxa.includeOnly.title': 'Garder dans l’analyse les taxons sélectionnés, et en écarter tous les autres',
   'taxa.excluding.about': 'l’exclusion de taxons',
   'taxa.excluding.info':
     'Les taxons exclus sont écartés de l’analyse : ils ne figurent pas dans les listes de taxons des autres étapes, et ni eux, ni leurs séquences, ni leurs autres données ne sont écrits dans le fichier BEAST. Cliquez pour sélectionner un taxon, faites glisser ou cliquez avec la touche Maj pour une série, et cliquez avec la touche Ctrl ou Cmd pour en sélectionner plusieurs. Cliquez sur un en-tête de colonne pour trier selon cette colonne. Les taxons peuvent aussi être sélectionnés selon le contenu d’une colonne : choisissez la colonne et la comparaison, puis saisissez une valeur. Majuscules et minuscules ne sont pas distinguées, et les valeurs numériques sont comparées comme des nombres.',

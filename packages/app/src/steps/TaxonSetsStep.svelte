@@ -15,6 +15,12 @@
   const sets = $derived(app.taxonSets);
   const selected = $derived(sets.find((s) => s.id === selectedId) ?? sets[0]);
   const taxa = $derived(app.preview.taxa);
+  /**
+   * What a taxon is shown as: its label in the BEAST file where that is made of the key and metadata columns,
+   * and otherwise its label in the data.
+   */
+  const built = $derived(app.doc.data.taxonIdStyle === 'label' && (app.doc.data.labelFields?.length ?? 0) > 0);
+  const shown = (taxon: { id: string; label: string }): string => (built ? taxon.id : taxon.label);
   const members = $derived(new Set(selected?.taxa ?? []));
   const outside = $derived(taxa.filter((t) => !members.has(t.key)));
   const inside = $derived(taxa.filter((t) => members.has(t.key)));
@@ -71,7 +77,7 @@
     anchor = null;
     clearOtherFilter(side);
     if (text === '') return;
-    for (const taxon of list) if (taxon.label.toLowerCase().includes(text)) picked.add(taxon.key);
+    for (const taxon of list) if (shown(taxon).toLowerCase().includes(text)) picked.add(taxon.key);
     await tick();
     picker
       ?.querySelector(`ul.${side}`)
@@ -252,11 +258,11 @@
                 <button
                   class="mono"
                   aria-pressed={picked.has(taxon.key)}
-                  title={taxon.label}
+                  title={shown(taxon)}
                   data-key={taxon.key}
                   onpointerdown={(e) => press(e, taxon.key, outside, 'outside')}
                   onclick={(e) => clicked(e, taxon.key, outside, 'outside')}
-                  ondblclick={() => include([taxon.key])}>{taxon.label}</button
+                  ondblclick={() => include([taxon.key])}>{shown(taxon)}</button
                 >
               </li>
             {/each}
@@ -302,11 +308,11 @@
                 <button
                   class="mono"
                   aria-pressed={picked.has(taxon.key)}
-                  title={taxon.label}
+                  title={shown(taxon)}
                   data-key={taxon.key}
                   onpointerdown={(e) => press(e, taxon.key, inside, 'inside')}
                   onclick={(e) => clicked(e, taxon.key, inside, 'inside')}
-                  ondblclick={() => exclude([taxon.key])}>{taxon.label}</button
+                  ondblclick={() => exclude([taxon.key])}>{shown(taxon)}</button
                 >
               </li>
             {/each}

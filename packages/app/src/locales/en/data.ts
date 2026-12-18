@@ -1,4 +1,4 @@
-/** The Data step and the Taxa and dates step. */
+/** The Data step and the Tip dates step. */
 export const dataSteps = {
   // ---- Data
   'data.drop': '<strong>Choose FASTA, NEXUS, CSV or TSV files</strong> or drop them here',
@@ -22,7 +22,7 @@ export const dataSteps = {
   'data.metadata.title': 'Metadata',
   'data.metadata.about': 'metadata',
   'data.metadata.info':
-    'The taxon column holds the taxon key or the whole taxon label: a row is matched to the taxon with exactly that key or, failing that, the taxon with exactly that whole label. The other columns can be used for sampling dates (Taxa and dates step) and traits (Traits step).',
+    'The taxon column holds the taxon key or the whole taxon label: a row is matched to the taxon with exactly that key or, failing that, the taxon with exactly that whole label. The other columns can be used for sampling dates (Tip dates step) and traits (Traits step).',
   'data.metadata.name': 'Name',
   'data.metadata.rows': 'Rows',
   'data.metadata.matches': 'Matches',
@@ -59,9 +59,8 @@ export const dataSteps = {
   'data.taxa.column.field': 'Field {n}',
   'data.taxa.column.field.example': 'Field {n} (e.g. {example})',
 
-  // ---- Taxa and dates
-  'dates.scale.title': 'Time scale',
-  'dates.scale.label': 'Times are given as',
+  // ---- Tip dates
+  'dates.scale.label': 'Dates specified as',
   'dates.scale.about': 'the time scale',
   'dates.scale.info':
     '{help} This is how the transitions of the timelines are given, and how the sampling dates of the taxa are written in the BEAST file.',
@@ -70,7 +69,7 @@ export const dataSteps = {
   'dates.origin.about': 'the origin',
   'dates.origin.info':
     'An optional date that stands as the present, in place of the date of the most recent sample. Ages are counted back from it, and so are the epochs of timelines. It is written to the BEAST file as a date at the top. It is a calendar date (yyyy-MM-dd) or a decimal year, and cannot be before the most recent sample.',
-  'dates.origin.placeholder': 'most recent sample: {date}',
+  'dates.origin.mostRecent': '{date}, the most recent sample',
   'dates.origin.early': 'The origin cannot be before the most recent sample',
 
   'dates.noData': 'Load sequence data first.',
@@ -112,10 +111,33 @@ export const dataSteps = {
   'taxa.select.op.greaterThan': 'is greater than',
   'taxa.select.op.empty': 'is empty',
   'taxa.select.op.notEmpty': 'is not empty',
+  'taxa.dates.op.in': 'dated in',
+  'taxa.dates.op.notIn': 'not dated in',
+  'taxa.dates.op.before': 'dated before',
+  'taxa.dates.op.after': 'dated after',
+  'taxa.dates.op.between': 'dated between',
+  'taxa.dates.op.year': 'dated to the year',
+  'taxa.dates.op.month': 'dated to the month',
+  'taxa.dates.op.day': 'dated to the day',
+  'taxa.dates.op.decimal': 'dated by a decimal year',
+  'taxa.dates.op.missing': 'with no date',
+  'taxa.dates.and': 'and',
+  'taxa.dates.date': 'Date to select taxa by',
+  'taxa.dates.first': 'First date of the range',
+  'taxa.dates.last': 'Last date of the range',
+  'taxa.dates.placeholder': 'yyyy, yyyy-mm or yyyy-mm-dd',
+  'taxa.dates.placeholder.short': 'yyyy-mm-dd',
+  'taxa.dates.forms': 'A year (2009), a month (2009-03), a day (2009-03-15) or a decimal year (2009.2)',
+  'taxa.dates.info':
+    'Taxa are selected by their dates. The date to compare with is a year (2009), a month (2009-03), a day (2009-03-15) or a decimal year (2009.2). A year or a month stands for the whole of it: “dated in 2009” is any date of that year, “dated after 2009” any date from 2010, and “dated between 2005 and 2009-06” any date from the start of 2005 to the end of June 2009. Taxa can also be selected by how precisely they are dated, or for having no date.',
   'taxa.exclude': 'Exclude{n, plural, =0 {} other { #}}',
   'taxa.exclude.title': 'Leave the selected taxa out of the analysis',
   'taxa.include': 'Include{n, plural, =0 {} other { #}}',
   'taxa.include.title': 'Bring the selected taxa back into the analysis',
+  'taxa.excludeOnly': 'Exclude only',
+  'taxa.excludeOnly.title': 'Leave the selected taxa out of the analysis, and bring all the others back into it',
+  'taxa.includeOnly': 'Include only',
+  'taxa.includeOnly.title': 'Keep the selected taxa in the analysis, and leave all the others out of it',
   'taxa.excluding.about': 'excluding taxa',
   'taxa.excluding.info':
     'Excluded taxa are left out of the analysis: they are not in the lists of taxa in the other steps, and neither they nor their sequences and other data are written to the BEAST file. Click to select a taxon, drag or shift-click for a run and ctrl- or cmd-click for several. Click a column heading to sort by it. Taxa can also be selected by what a column holds: choose the column and the comparison, and type a value. Upper and lower case are not told apart, and values that are numbers are compared as numbers.',

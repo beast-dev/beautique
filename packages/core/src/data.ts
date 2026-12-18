@@ -207,6 +207,30 @@ export function parseDate(textValue: string): ParsedDate | null {
 }
 
 /**
+ * The stretch of time a date as written covers, in decimal years, from its start up to but not including
+ * its end: the whole of a year (2014) or of a month (2014-03), a day (2014-03-15), or the instant of a
+ * decimal year (2014.37), whose end is its start.
+ */
+export function dateSpan(textValue: string): { start: number; end: number } | null {
+  const parsed = parseDate(textValue);
+  if (!parsed) return null;
+  const year = Math.floor(parsed.value);
+  switch (parsed.precision) {
+    case 'year':
+      return { start: year, end: year + 1 };
+    case 'month': {
+      const month = Number(textValue.trim().split('-')[1]);
+      const first = (y: number, m: number): number => (m > 12 ? y + 1 : (parseDate(`${y}-${m}-01`) as ParsedDate).value);
+      return { start: first(year, month), end: first(year, month + 1) };
+    }
+    case 'day':
+      return { start: parsed.value, end: parsed.value + 1 / (isLeapYear(year) ? 366 : 365) };
+    case 'decimal':
+      return { start: parsed.value, end: parsed.value };
+  }
+}
+
+/**
  * The calendar date (yyyy-MM-dd) of the day a decimal year falls in; the inverse of `parseDate`. With
  * `nearest`, the day whose start is nearest: for a time that was rounded and may be a little before
  * the start of the day it stands for.
@@ -251,8 +275,9 @@ export function dateColumns(table: MetadataTable): string[] {
 /**
  * Look for a delimited field that parses as a date in every label. Tries the
  * last field, then the first, then the others, for each candidate delimiter.
+ * Where the labels have none, the dates are those of the first column of the metadata tables that holds dates.
  */
-export function detectDateSpec(labels: string[]): DateSpec {
+export function detectDateSpec(labels: string[], tables: MetadataTable[] = []): DateSpec {
   const none: DateSpec = { mode: 'none', delimiter: '|', field: -1 };
   if (labels.length === 0) return none;
   for (const delimiter of ['|', '_', '/']) {
@@ -266,6 +291,10 @@ export function detectDateSpec(labels: string[]): DateSpec {
         return { mode: 'labelField', delimiter, field: index };
       }
     }
+  }
+  for (const table of tables) {
+    const [column] = dateColumns(table);
+    if (column !== undefined) return { ...none, mode: 'column', table: table.id, column };
   }
   return none;
 }

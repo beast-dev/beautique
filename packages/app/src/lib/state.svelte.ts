@@ -69,6 +69,13 @@ export const registry = new ReactiveRegistry();
 for (const module of builtinModules) registry.register(module);
 addBuiltinTranslations(registry);
 
+/**
+ * A table of more rows than this is long: its card gives way to the others and scrolls. (The card is told
+ * by a class, not by a `:has()` rule that counts its rows: Safari works such a rule out again for every row
+ * that moves, which made sorting a table of a thousand taxa take seconds.)
+ */
+export const LONG_TABLE = 6;
+
 export type StepId =
   | 'start'
   | 'data'
@@ -364,7 +371,7 @@ class AppState {
   }
 
   detectDates(): void {
-    this.doc.data.dates = detectDateSpec(this.labels);
+    this.doc.data.dates = detectDateSpec(this.labels, this.tables);
   }
 
   /** Replace the current analysis with a saved project or template. */

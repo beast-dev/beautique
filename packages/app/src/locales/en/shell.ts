@@ -15,7 +15,7 @@ export const shell = {
   'step.start': 'Template',
   'step.data': 'Data',
   'step.settings': 'Settings',
-  'step.dates': 'Taxa and dates',
+  'step.dates': 'Tip dates',
   'step.taxonSets': 'Taxon sets',
   'step.timelines': 'Timelines',
   'step.traits': 'Traits',

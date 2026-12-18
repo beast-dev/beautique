@@ -39,7 +39,7 @@ test('load metadata, take dates from it, and add discrete and continuous traits'
   await shot('metadata');
 
   // dates from a metadata column give the same dates as the labels
-  await go(page, 'Taxa and dates');
+  await go(page, 'Tip dates');
   await page.getByLabel('Tip dates').selectOption('column');
   await expect(main.getByText('Choose the metadata column that holds the sampling dates')).toHaveCount(0);
   // only the column that holds dates is offered, by its name alone
@@ -127,6 +127,18 @@ test('the table of taxa of the Data step shows chosen metadata columns, and excl
   await page.locator('.dropzone input[type=file]').setInputFiles(FASTA);
   await expect(rows).toHaveCount(71);
   await expect(headings).toHaveText(['Label', 'Field 1', 'Field 2', 'Field 3', 'Field 4', 'Status']);
+  // dragging over the rows and out of the table selects rows, and none of the text of the page
+  const from = (await rows.nth(1).boundingBox())!;
+  const to = (await rows.nth(4).boundingBox())!;
+  await page.mouse.move(from.x + 30, from.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 60, to.y + 5, { steps: 4 });
+  await expect(main.locator('table.rows tbody tr.selected')).toHaveCount(4);
+  await page.mouse.move(from.x + 60, 40, { steps: 8 });
+  await page.mouse.up();
+  expect(await page.evaluate(() => String(window.getSelection()))).toBe('');
+  await rows.nth(1).click();
+  await rows.nth(1).click({ modifiers: ['ControlOrMeta'] });
   // with metadata, its first columns are
   await page.locator('.dropzone input[type=file]').setInputFiles(METADATA);
   await expect(headings).toHaveCount(6);
@@ -154,8 +166,8 @@ test('the table of taxa of the Data step shows chosen metadata columns, and excl
   await expect(main.locator('table.rows tbody tr.excluded')).toHaveCount(2);
   await expect(preview).toContainText('ntax=69');
   if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'data-taxa.png') });
-  // the same taxa are excluded in the Taxa and dates step, and can be brought back here
-  await go(page, 'Taxa and dates');
+  // the same taxa are excluded in the Tip dates step, and can be brought back here
+  await go(page, 'Tip dates');
   await expect(main.getByText('69 taxa in the analysis, 2 excluded.')).toBeVisible();
   await go(page, 'Data');
   await expect(headings).toHaveText(['Label', 'Taxon key', 'country', 'Status']);
@@ -206,11 +218,29 @@ test('the table of taxa of the Data step shows chosen metadata columns, and excl
   await expect(main.getByText('For example: 2009_TVP11767_Trinidad|Trinidad|2009')).toBeVisible();
   await expect(preview).toContainText('<taxon id="2009_TVP11767_Trinidad|Trinidad|2009">');
   if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'data-label.png') });
+  // the taxa of a taxon set are listed by these labels
+  await go(page, 'Taxon sets');
+  await page.getByRole('button', { name: 'Add taxon set' }).click();
+  const outside = page.getByRole('list', { name: 'Taxa not in the set' });
+  await expect(outside.getByRole('button', { name: '2009_TVP11767_Trinidad|Trinidad|2009' })).toBeVisible();
+  await outside.getByRole('button', { name: '2009_TVP11767_Trinidad|Trinidad|2009' }).dblclick();
+  await expect(page.getByRole('list', { name: 'Taxa in the set' }).getByRole('listitem')).toHaveText(['2009_TVP11767_Trinidad|Trinidad|2009']);
+  await page.getByRole('button', { name: 'Remove set1' }).click();
+  await go(page, 'Data');
+  // the selected taxa alone are kept, or alone are left out
+  await page.getByLabel('Select taxa containing').fill('uganda');
+  await page.getByRole('button', { name: 'Include only' }).click();
+  await expect(main.locator('table.rows tbody tr.excluded')).toHaveCount(69);
+  await page.getByRole('button', { name: 'Exclude only' }).click();
+  await expect(main.locator('table.rows tbody tr.excluded')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Include 2' }).click();
+  await expect(main.locator('table.rows tbody tr.excluded')).toHaveCount(0);
+  await page.getByLabel('Select taxa containing').fill('');
   await builder.getByRole('button', { name: 'Remove country from the label' }).click();
   await expect(preview).toContainText('<taxon id="2009_TVP11767_Trinidad|2009">');
   // with the key alone, the first column is the key and there is no label to build
   await page.getByLabel('Taxon names in the BEAST file').selectOption('key');
-  await expect(headings).toHaveText(['Taxon key▲', 'country', 'Status']);
+  await expect(headings).toHaveText(['Taxon key', 'country', 'Status']);
   await expect(builder).toHaveCount(0);
   await expect(preview).toContainText('<taxon id="2009_TVP11767_Trinidad">');
   expect(problems).toEqual([]);

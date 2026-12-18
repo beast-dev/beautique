@@ -889,6 +889,7 @@ table.selectable td.action {
 
 /* the taxon picker: taxa selected in either list, and the buttons between the lists that move them */
 .picker ul {
+  -webkit-user-select: none;
   user-select: none;
 }
 /* between the lists: the number selected, level with the boxes above the lists, and the buttons, centred */
@@ -948,7 +949,6 @@ main > * {
   flex: none;
 }
 /* a card that is long (a table of more than a few rows, or an editor) gives way; a short one keeps its height */
-main > .card.fill:has(tbody tr:nth-child(7)),
 main > .card.fill.long {
   flex: 0 1 auto;
   min-height: 11rem;
@@ -1024,13 +1024,17 @@ main > .card.fill.taxa .scroller thead th {
   margin-bottom: 0.5rem;
 }
 /*
- * What selects the taxa stays together on a line: the box that is typed in gives way to the menus. The
- * buttons follow on the same line where there is room, and otherwise at the right of a line of their own.
+ * Two lines above the table of taxa. What selects the taxa is on the first, where the box that is typed
+ * in gives way to the menus, with the explanation at its end. The buttons are on the second: those that
+ * act on the selected taxa at the right, any others at the left.
  */
 .toolbar {
-  flex-wrap: wrap;
-  row-gap: 0.4rem;
+  flex-wrap: nowrap;
   white-space: nowrap;
+}
+/* the explanation is at the end of the first line */
+.toolbar > .info {
+  margin-left: auto;
 }
 .toolbar .select-by {
   display: flex;
@@ -1055,11 +1059,29 @@ main > .card.fill.taxa .scroller thead th {
   min-width: 5rem;
   width: 12rem;
 }
+/* selecting by date: the comparison gives way before the dates do, and the number selected does not */
+.toolbar .select-by.dates select {
+  flex: 0 10 auto;
+  min-width: 9.6rem;
+  max-width: none;
+}
+.toolbar .select-by.dates input[type='search'] {
+  flex: 0 1 13rem;
+  min-width: 5.5rem;
+  width: 13rem;
+}
+.toolbar .select-by .help {
+  flex: none;
+}
+.toolbar .select-by.dates input[aria-invalid='true'] {
+  border-color: var(--error);
+}
 .toolbar .spacer {
   flex: 1 0 0;
 }
 /* rows that are selected by clicking and dragging */
 table.rows {
+  -webkit-user-select: none;
   user-select: none;
 }
 table.rows tr.excluded td {
@@ -1413,7 +1435,7 @@ td .help {
 }
 
 /* a table that fills its panel has the same gap under it as any card, when cards follow it */
-main > .card.fill:has(tbody tr):has(+ section.card) {
+main > .card.fill.long:has(+ section.card) {
   margin-bottom: 0.7rem;
 }
 /* the button at the bottom left of a card that puts its settings back to their defaults */
@@ -1431,7 +1453,7 @@ table.rows td.cut {
 main > .card.fill.taxa.headed {
   min-height: 24rem;
 }
-.card.taxa.headed > .toolbar {
+.card.taxa.headed > .toolbar:not(.actions) {
   margin-top: 0.6rem;
 }
 /* the list of columns that can be shown, which opens under its button */

@@ -18,7 +18,7 @@
     type ResolvedParameter,
   } from '@beautique/core';
   import { t } from '../lib/i18n.svelte';
-  import { app } from '../lib/state.svelte';
+  import { app, LONG_TABLE } from '../lib/state.svelte';
   import Info from '../lib/Info.svelte';
 
   const parameters = $derived(app.preview.parameters.filter((p) => p.decl.prior));
@@ -62,7 +62,7 @@
   }
 </script>
 
-<section class="card wide fill">
+<section class="card wide fill" class:long={parameters.length > LONG_TABLE}>
   <Info corner about={t('priors.about')}>{t('priors.info')}</Info>
   <table class="selectable" bind:this={table}>
     <thead>

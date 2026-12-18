@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deriveTaxa, detectDateSpec, detectLabelRule, parseDate, taxonKey, type AlignmentData } from '../src/data';
+import { dateSpan, deriveTaxa, detectDateSpec, detectLabelRule, parseDate, taxonKey, type AlignmentData } from '../src/data';
 import { countSites } from '../src/data';
 import { alignmentFromFasta, alignmentFromText, parseFasta } from '../src/fasta';
 import { parseNexus } from '../src/nexus';
@@ -93,6 +93,27 @@ describe('taxa', () => {
     expect(deriveTaxa({ ...data, labelFields: [{ table: 't1', column: 'gone' }] }).issues.map((i) => i.message)).toEqual([
       'The taxon labels are made with the metadata column gone, which is not in the data',
     ]);
+  });
+
+  it('detects dates in the first metadata column that holds them, when the labels have none', () => {
+    const tables = [
+      { id: 't1', name: 't1', columns: ['id', 'country'], rows: [['A', 'Peru'], ['B', 'Chile']], keyColumn: 0 },
+      { id: 't2', name: 't2', columns: ['id', 'host', 'collected', 'received'], rows: [['A', 'human', '2001-03', '2002'], ['B', 'bat', '2002', '2003']], keyColumn: 0 },
+    ];
+    expect(detectDateSpec(['A', 'B'], tables)).toEqual({ mode: 'column', delimiter: '|', field: -1, table: 't2', column: 'collected' });
+    // dates in the labels come first
+    expect(detectDateSpec(['A|2001', 'B|2002'], tables).mode).toBe('labelField');
+    expect(detectDateSpec(['A', 'B'], tables.slice(0, 1)).mode).toBe('none');
+  });
+
+  it('gives the stretch of time a year, a month, a day or a decimal year covers', () => {
+    expect(dateSpan('2015')).toEqual({ start: 2015, end: 2016 });
+    expect(dateSpan(' 2015-02 ')).toEqual({ start: 2015 + 31 / 365, end: 2015 + 59 / 365 });
+    expect(dateSpan('2016-12')).toEqual({ start: 2016 + 335 / 366, end: 2017 });
+    expect(dateSpan('2016-12-31')?.end).toBeCloseTo(2017, 12);
+    expect(dateSpan('2015.25')).toEqual({ start: 2015.25, end: 2015.25 });
+    expect(dateSpan('2015-13')).toBeNull();
+    expect(dateSpan('March')).toBeNull();
   });
 
   it('reports duplicate taxa and unreadable dates as errors', () => {
