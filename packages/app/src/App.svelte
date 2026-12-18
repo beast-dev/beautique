@@ -29,6 +29,19 @@
     input.value = '';
   }
 
+  /** Start afresh, asking first if there is work that was not saved. */
+  function startAgain(): void {
+    if (!app.unsaved || confirm(t('app.new.confirm'))) app.reset();
+  }
+
+  /**
+   * Reloading or closing the page loses the analysis, so the browser asks first when there is work that
+   * was not saved. What it says is the browser's own.
+   */
+  function leaving(event: BeforeUnloadEvent): void {
+    if (app.unsaved) event.preventDefault();
+  }
+
   const errors = $derived(app.preview.issues.filter((i) => i.severity === 'error'));
   const badges = $derived.by(() => {
     const counts = new Map<StepId, number>();
@@ -46,6 +59,8 @@
   });
 </script>
 
+<svelte:window onbeforeunload={leaving} />
+
 <div class="shell" class:with-preview={showPreview}>
   <header>
     <img class="app-icon" src={beautiIcon} alt="" width="32" height="32" />
@@ -58,7 +73,7 @@
         {#each language.available as { code, name } (code)}<option value={code} lang={code}>{name}</option>{/each}
       </select>
     {/if}
-    <button onclick={() => app.reset()}>{t('app.new')}</button>
+    <button onclick={startAgain}>{t('app.new')}</button>
     <label class="button">
       {t('app.open')}
       <input type="file" accept=".json,application/json" onchange={openProject} />

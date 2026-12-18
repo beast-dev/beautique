@@ -4,6 +4,7 @@ import type { shell as en } from '../en/shell';
 export const shell: Partial<Record<keyof typeof en, string>> = {
   'app.tagline': 'analyse de pathogènes',
   'app.new': 'Nouveau',
+  'app.new.confirm': 'Commencer une nouvelle analyse ? Les modifications qui n’ont pas été enregistrées dans un projet seront perdues.',
   'app.open': 'Ouvrir',
   'app.saveProject': 'Enregistrer le projet',
   'app.xmlPreview': 'Aperçu XML',

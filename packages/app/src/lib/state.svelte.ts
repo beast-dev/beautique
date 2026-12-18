@@ -315,25 +315,35 @@ class AppState {
     }
   }
 
-  /** Import FASTA or NEXUS alignments or metadata tables (CSV, TSV), or open a project or template (JSON). */
+  /**
+   * Import FASTA or NEXUS alignments or metadata tables (CSV, TSV), or open a project or template (JSON).
+   * Every file is imported, whatever mixture of kinds they are; one that cannot be read is reported and
+   * does not stop the others.
+   */
   async importFiles(files: Iterable<File>): Promise<void> {
     this.importError = null;
     // Copied first: a file input's list is emptied when the input is reset, before the files are read.
     const list = [...files];
-    try {
-      for (const file of list) {
+    // All are read at once, while they can be: Safari does not let the later files of a file input or of
+    // a drop be read once the input is reset or the drop is over.
+    const contents = await Promise.all(list.map((file) => file.text().catch((e: unknown) => (e instanceof Error ? e : new Error(String(e))))));
+    const wasAuto = this.doc.data.dates.mode === 'auto';
+    let failure: unknown;
+    list.forEach((file, i) => {
+      try {
+        const content = contents[i];
+        if (content instanceof Error) throw content;
         if (/\.m?js$/i.test(file.name)) throw new DroppedModule(file.name);
-        const content = await file.text();
         if (/^\s*\{/.test(content)) {
           this.open(content);
-          continue;
+          return;
         }
         const name = file.name.replace(/\.[^.]+$/, '').replace(/\s+/g, '_');
         if (/\.(csv|tsv|tab)$/i.test(file.name) || looksLikeTable(content)) {
           let n = 1;
           while (this.tables.some((t) => t.id === `table-${n}`)) n++;
           this.tables = [...this.tables, parseTable(content, `table-${n}`, name)];
-          continue;
+          return;
         }
         const alignment = alignmentFromText(content, this.newAlignmentId(), name);
         if (this.alignments.length === 0 && this.doc.name === 'analysis') this.doc.name = name;
@@ -341,10 +351,13 @@ class AppState {
         this.alignments = [...this.alignments, alignment];
         this.doc.kind = 'project';
         if (this.doc.data.dates.mode === 'auto') this.detectDates();
+      } catch (e) {
+        failure ??= e;
       }
-    } catch (e) {
-      this.importError = e instanceof DroppedModule ? { file: e.file, text: '' } : { text: errorText(e) };
-    }
+    });
+    // dates that were to be detected are looked for again with everything loaded: they may be in a table that came after the sequences
+    if (wasAuto && this.alignments.length > 0 && this.doc.data.dates.mode === 'none') this.detectDates();
+    if (failure !== undefined) this.importError = failure instanceof DroppedModule ? { file: failure.file, text: '' } : { text: errorText(failure) };
   }
 
   removeAlignment(id: string): void {
@@ -390,6 +403,7 @@ class AppState {
     this.templateId = null;
     this.guided = false;
     this.step = 'data';
+    this.markSaved();
   }
 
   /**
@@ -410,6 +424,8 @@ class AppState {
     this.templateId = id;
     this.guided = guided;
     this.current = 'data';
+    // choosing a template to start from is not work to lose
+    if (this.alignments.length === 0 && this.tables.length === 0) this.markSaved();
   }
 
   /** Save the design without the data, as a template that asks for the settings listed in it. */
@@ -447,6 +463,26 @@ class AppState {
   /** Save the whole analysis, including the sequence data, as a project file. */
   saveProject(): void {
     download(JSON.stringify(this.document, null, 1), `${this.fileStem}.beautique.json`, 'application/json');
+    this.markSaved();
+  }
+
+  /** The analysis as it was when it was last saved, opened or started afresh. */
+  private saved = '';
+
+  constructor() {
+    this.markSaved();
+  }
+
+  private markSaved(): void {
+    this.saved = JSON.stringify(this.document);
+  }
+
+  /**
+   * Whether the analysis has changed since it was last saved as a project, opened or started afresh: what
+   * would be lost if the page were reloaded or closed.
+   */
+  get unsaved(): boolean {
+    return JSON.stringify(this.document) !== this.saved;
   }
 
   /** Generate the full XML (with sequences) and offer it as a download. */
@@ -495,6 +531,7 @@ class AppState {
     this.guided = false;
     this.current = 'start';
     this.importError = null;
+    this.markSaved();
   }
 }
 

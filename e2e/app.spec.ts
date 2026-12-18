@@ -243,6 +243,7 @@ test('partition, choose models, edit priors and operators, then save and reopen 
   await saveDownload(page, 'Save project', project);
 
   // a reopened project gives exactly the same analysis, in the app and from the CLI
+  page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: 'New', exact: true }).click();
   await expect(preview).toHaveCount(0);
   await page.locator('header input[type=file]').setInputFiles(project);
@@ -598,4 +599,36 @@ test('only small whole numbers have a spinner, and any number can be typed in th
   await expect(page.getByRole('main').getByText(/must be a number/)).toBeVisible();
 
   expect(problems).toEqual([]);
+});
+
+test('reloading the page or starting afresh asks first when there is work that was not saved', async ({ page }) => {
+  const dialogs: string[] = [];
+  page.on('dialog', (dialog) => {
+    dialogs.push(dialog.type());
+    void dialog.accept();
+  });
+  await page.goto('/');
+  // nothing to lose yet
+  await page.reload();
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  expect(dialogs).toEqual([]);
+  await page.getByRole('navigation').getByRole('button', { name: /^Data/ }).click();
+  await page.locator('.dropzone input[type=file]').setInputFiles('examples/data/YFV.fasta');
+  await expect(page.getByText('71 taxa in total')).toBeVisible();
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  expect(dialogs).toEqual(['confirm']);
+  await page.getByRole('navigation').getByRole('button', { name: /^Data/ }).click();
+  await page.locator('.dropzone input[type=file]').setInputFiles('examples/data/YFV.fasta');
+  await expect(page.getByText('71 taxa in total')).toBeVisible();
+  // saved as a project, there is nothing to lose
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save project' }).click();
+  await downloading;
+  await page.reload();
+  expect(dialogs).toEqual(['confirm']);
+  await page.getByRole('navigation').getByRole('button', { name: /^Data/ }).click();
+  await page.locator('.dropzone input[type=file]').setInputFiles('examples/data/YFV.fasta');
+  await expect(page.getByText('71 taxa in total')).toBeVisible();
+  await page.reload();
+  expect(dialogs).toEqual(['confirm', 'beforeunload']);
 });

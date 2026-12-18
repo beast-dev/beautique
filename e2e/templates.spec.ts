@@ -152,6 +152,7 @@ test('load a module file, save the design as a template and use the template', a
   });
 
   // used again: it asks for those three settings and keeps the rest
+  page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: 'New', exact: true }).click();
   await page.getByLabel('Open a template file').setInputFiles(template);
   await expect(main.getByText('TN93 with a strict clock, for testing.')).toBeVisible();

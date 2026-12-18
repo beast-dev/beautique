@@ -2,6 +2,7 @@
 export const shell = {
   'app.tagline': 'pathogen analysis',
   'app.new': 'New',
+  'app.new.confirm': 'Start a new analysis? The changes that have not been saved as a project will be lost.',
   'app.open': 'Open',
   'app.saveProject': 'Save project',
   'app.xmlPreview': 'XML preview',

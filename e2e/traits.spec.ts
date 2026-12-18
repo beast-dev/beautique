@@ -98,6 +98,7 @@ test('load metadata, take dates from it, and add discrete and continuous traits'
   execFileSync('node', ['packages/cli/dist/beautique.js', 'generate', '-t', project, '-o', fromCli], { stdio: 'pipe' });
   expect(readFileSync(fromCli, 'utf8')).toBe(readFileSync(fromApp, 'utf8'));
 
+  page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: 'New' }).click();
   await page.locator('header input[type=file]').setInputFiles(project);
   await go(page, 'Traits');
@@ -244,4 +245,20 @@ test('the table of taxa of the Data step shows chosen metadata columns, and excl
   await expect(builder).toHaveCount(0);
   await expect(preview).toContainText('<taxon id="2009_TVP11767_Trinidad">');
   expect(problems).toEqual([]);
+});
+
+test('files of different kinds chosen together are all imported', async ({ page }) => {
+  const main = page.getByRole('main');
+  await page.goto('/');
+  await go(page, 'Data');
+  // the metadata first, and a file that cannot be read between them
+  await page.locator('.dropzone input[type=file]').setInputFiles([
+    { name: 'YFV_metadata.tsv', mimeType: 'text/plain', buffer: readFileSync(METADATA) },
+    { name: 'broken.fasta', mimeType: 'text/plain', buffer: Buffer.from('not sequences') },
+    { name: 'YFV.fasta', mimeType: 'text/plain', buffer: readFileSync(FASTA) },
+  ]);
+  await expect(main.getByRole('cell', { name: 'YFV_metadata' })).toBeVisible();
+  await expect(main.getByRole('cell', { name: 'YFV', exact: true })).toBeVisible();
+  await expect(main.getByText('71 taxa in total')).toBeVisible();
+  await expect(main.getByRole('alert')).toBeVisible();
 });
