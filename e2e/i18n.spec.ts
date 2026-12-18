@@ -43,7 +43,7 @@ const ALWAYS_ENGLISH: RegExp[] = [
   // the data: taxon labels, the names of files, columns, countries
   /\b\d{4}_[\w.-]+/g,
   /\bYFV(_metadata)?\b|\btaxon\b|\byear\b|\bcountry\b|\blatitude\b|\blongitude\b/g,
-  /\b(Trinidad|Brazil|Peru|Venezuela|Colombia|Ecuador|Bolivia|Panama|Senegal|Nigeria|Uganda|Sudan|Ethiopia|Angola|Ghana|Guinea|Gambia|Netherlands|CAR|Cote_dIvoire|Ivory_Coast|Burkina_Faso|Central_African_Republic|Guinea_Bissau)\b/gi,
+  /\b(Trinidad|Brazil|Peru|Venezuela|Colombia|Ecuador|Bolivia|Panama|Senegal|Nigeria|Uganda|Sudan|Ethiopia|Angola|Ghana|Guinea|Gambia|Netherlands|CAR|Cote_dIvoire|Ivory_Coast|Burkina_Faso|Central_African_Republic|Guinea_Bissau|CentralAfricanRepublic|RepublicofCongo|Kenya|BurkinaFaso)\b/gi,
   // names given in this test, and the defaults for new things
   /\b(set|timeline|trait)\d+\b|\bplace\b|\bCP\d(\+\d)*\b/g,
   // the BEAST file's own words: ids, parameters, operators, units of the file

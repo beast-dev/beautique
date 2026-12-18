@@ -174,6 +174,8 @@ class AppState {
   /** The id of the built-in template in use, if the analysis started from one. */
   templateId = $state<string | null>(null);
   importError = $state<FileError | null>(null);
+  /** The columns chosen for the table of taxa of the Data step; null until any are, when some are shown to start with. */
+  taxaColumns = $state<string[] | null>(null);
   moduleFiles = $state<LoadedModuleFile[]>([]);
   moduleError = $state<FileError | null>(null);
 

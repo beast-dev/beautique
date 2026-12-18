@@ -1,5 +1,7 @@
 <script lang="ts">
-  import type { AlignmentData, MetadataTable } from '@beautique/core';
+  import { formatCalendarDate, splitLabel, valueReader, type AlignmentData, type MetadataTable, type Taxon } from '@beautique/core';
+  import ColumnMenu, { type ColumnOption } from '../lib/ColumnMenu.svelte';
+  import TaxaTable, { type TaxaColumn } from '../lib/TaxaTable.svelte';
   import { app } from '../lib/state.svelte';
   import ErrorMessage from '../lib/ErrorMessage.svelte';
   import { t } from '../lib/i18n.svelte';
@@ -43,6 +45,82 @@
       labelRule: { delimiter, keyField: delimiter === '' ? 'label' : alignment.labelRule.keyField },
     });
   }
+
+  // ---- the table of taxa: what is known of each taxon, in the columns that are chosen ----
+  /** How many columns are shown before any are chosen. */
+  const SHOWN_AT_FIRST = 4;
+  /** The delimiter of the labels: that of the first alignment that has one, or else that of the date field. */
+  const delimiter = $derived(
+    app.alignments.find((alignment) => alignment.labelRule.delimiter !== '')?.labelRule.delimiter ??
+      (app.doc.data.dates.mode === 'labelField' ? app.doc.data.dates.delimiter : ''),
+  );
+  /** The fields of the label with the most of them. */
+  const longest = $derived(
+    delimiter === ''
+      ? []
+      : app.labels.map((label) => splitLabel(label, delimiter)).reduce((most, fields) => (fields.length > most.length ? fields : most), []),
+  );
+  // the files are kept beside the document, not in it
+  const read = $derived(valueReader({ ...app.doc.data, alignments: app.alignments, tables: app.tables }));
+  /** A date as a calendar date, to the precision it was given: a day, a month or a year. */
+  function calendar(taxon: Taxon): string {
+    if (taxon.date === undefined) return '';
+    const day = formatCalendarDate(taxon.date);
+    return taxon.datePrecision === 'month' ? day.slice(0, 7) : taxon.datePrecision === 'year' ? day.slice(0, 4) : day;
+  }
+  /** Every column that can be shown, with how it is listed in the menu. */
+  const available = $derived.by((): (TaxaColumn & ColumnOption)[] => {
+    const taxon = t('data.taxa.group.taxon');
+    const all: (TaxaColumn & ColumnOption)[] = [
+      { id: 'key', label: t('data.taxa.column.key'), group: taxon, text: (x) => x.key, width: 9, search: true, truncate: true },
+    ];
+    if ([...app.preview.taxa, ...app.preview.excluded].some((x) => x.date !== undefined)) {
+      all.push({
+        id: 'date',
+        label: t('data.taxa.column.date'),
+        group: taxon,
+        text: calendar,
+        compare: (a, b) => (a.date ?? -Infinity) - (b.date ?? -Infinity),
+        numeric: true,
+        width: 6.4,
+      });
+    }
+    longest.forEach((example, i) => {
+      all.push({
+        id: `field:${i}`,
+        label: t('data.taxa.column.field', { n: i + 1 }),
+        menuLabel: t('data.taxa.column.field.example', { n: i + 1, example }),
+        group: t('data.taxa.group.fields'),
+        text: (x) => splitLabel(x.label, delimiter)[i] ?? '',
+        width: 8,
+        search: true,
+        truncate: true,
+      });
+    });
+    for (const table of app.tables) {
+      table.columns.forEach((column, i) => {
+        if (i === table.keyColumn) return;
+        all.push({
+          id: `column:${JSON.stringify([table.id, column])}`,
+          label: column,
+          group: table.name,
+          text: (x) => read(x, { kind: 'column', table: table.id, column }) ?? '',
+          width: 8,
+          search: true,
+          truncate: true,
+        });
+      });
+    }
+    return all;
+  });
+  /** The columns shown: those chosen or, until any are, the first few of the metadata, or of the fields of the label. */
+  const shown = $derived.by((): string[] => {
+    const ids = available.map((column) => column.id);
+    if (app.taxaColumns) return ids.filter((id) => app.taxaColumns?.includes(id));
+    const metadata = ids.filter((id) => id.startsWith('column:'));
+    return (metadata.length > 0 ? metadata : ids.filter((id) => id.startsWith('field:'))).slice(0, SHOWN_AT_FIRST);
+  });
+  const columns = $derived(available.filter((column) => shown.includes(column.id)));
 </script>
 
 {#if app.guided}<TemplateNeeds />{/if}
@@ -160,7 +238,7 @@
 {/if}
 
 {#if app.alignments.length > 0}
-  <section class="card">
+  <section class="card fill long taxa headed">
     <h2>{t('data.taxa.title')}</h2>
     <p>
       <T
@@ -181,5 +259,10 @@
         </select>
       </div>
     </div>
+    <TaxaTable {columns} info={t('taxa.excluding.info') + ' ' + t('data.taxa.columns.info')} total={false}>
+      {#snippet tools()}
+        <ColumnMenu options={available} chosen={shown} onchange={(chosen) => (app.taxaColumns = chosen)} />
+      {/snippet}
+    </TaxaTable>
   </section>
 {/if}

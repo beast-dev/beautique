@@ -7,9 +7,10 @@
     scaleLabel,
     TIME_SCALES,
     type DatePrecision,
+    type Taxon,
     type TimeScale,
   } from '@beautique/core';
-  import { SvelteSet } from 'svelte/reactivity';
+  import TaxaTable, { type TaxaColumn } from '../lib/TaxaTable.svelte';
   import { app } from '../lib/state.svelte';
   import { t } from '../lib/i18n.svelte';
   import Info from '../lib/Info.svelte';
@@ -62,119 +63,56 @@
       ? { min: Math.min(...dated.map((taxon) => taxon.date as number)), max: Math.max(...dated.map((taxon) => taxon.date as number)) }
       : null,
   );
-  // ---- the table of taxa: every taxon in the data, whether in the analysis or excluded from it ----
-  type SortColumn = 'taxon' | DateColumn | 'precision' | 'use';
-  /** Their headings are the messages `dates.column.<id>`, and their tooltips `dates.sort.<id>`. */
-  const COLUMNS: { id: SortColumn; numeric?: boolean }[] = [
-    { id: 'taxon' },
-    { id: 'date', numeric: true },
-    { id: 'year', numeric: true },
-    { id: 'age', numeric: true },
-    { id: 'precision' },
-    { id: 'use' },
-  ];
+  // ---- the table of taxa: the date of each, in the three forms it can be written in ----
   const PRECISION_ORDER = ['day', 'month', 'year', 'decimal'];
-  let sort = $state<{ column: SortColumn; descending: boolean } | null>(null);
-  let filter = $state('');
-  /** The keys of the selected rows. */
-  const picked = new SvelteSet<string>();
-  /** Where a run selected with shift or by dragging starts. */
-  let anchor: string | null = null;
-  /** A drag over the rows: where it started and what was selected besides. */
-  let drag: { from: number; base: string[] } | null = null;
-  let pressed = false;
-
-  const excludedKeys = $derived(new Set(app.preview.excluded.map((taxon) => taxon.key)));
-  /** All the taxa, in the order of the data or as sorted. */
-  const rows = $derived.by(() => {
-    const all = [...app.preview.taxa, ...app.preview.excluded];
-    // the order of the data: excluded taxa stay where they were
-    const order = new Map(app.labels.map((label, i) => [label, i]));
-    all.sort((a, b) => (order.get(a.label) ?? Infinity) - (order.get(b.label) ?? Infinity));
-    if (!sort) return all;
-    const { column, descending } = sort;
-    const compare = (a: (typeof all)[number], b: (typeof all)[number]): number => {
-      if (column === 'taxon') return a.id.localeCompare(b.id, undefined, { numeric: true });
-      if (column === 'date' || column === 'year') return (a.date ?? -Infinity) - (b.date ?? -Infinity);
-      // age runs the other way: the most recent first
-      if (column === 'age') return (b.date ?? -Infinity) - (a.date ?? -Infinity);
-      if (column === 'precision') {
-        return PRECISION_ORDER.indexOf(a.datePrecision ?? '') - PRECISION_ORDER.indexOf(b.datePrecision ?? '');
-      }
-      return Number(excludedKeys.has(a.key)) - Number(excludedKeys.has(b.key));
-    };
-    // a stable sort, so that sorting by one column and then another orders ties by the first
-    return all.sort((a, b) => (descending ? -compare(a, b) : compare(a, b)));
+  const byDate = (a: Taxon, b: Taxon): number => (a.date ?? -Infinity) - (b.date ?? -Infinity);
+  const columns = $derived.by((): TaxaColumn[] => {
+    const written = t('dates.column.written');
+    const present = app.present ?? range?.max;
+    return [
+      {
+        id: 'date',
+        label: t('dates.column.date'),
+        sortTitle: t('dates.sort.date'),
+        text: (taxon) => (taxon.date === undefined ? '' : calendar(taxon.date, taxon.datePrecision)),
+        compare: byDate,
+        numeric: true,
+        width: 6.4, // 2020-03-23
+        highlight: scaleColumn === 'date' ? written : undefined,
+      },
+      {
+        id: 'year',
+        label: t('dates.column.year'),
+        sortTitle: t('dates.sort.year'),
+        text: (taxon) => (taxon.date === undefined ? '' : taxon.date.toFixed(4)),
+        compare: byDate,
+        numeric: true,
+        width: 5.8, // 2020.2240
+        highlight: scaleColumn === 'year' ? written : undefined,
+      },
+      {
+        id: 'age',
+        label: t('dates.column.age'),
+        sortTitle: t('dates.sort.age'),
+        text: (taxon) => (taxon.date === undefined || present === undefined ? '' : String(Number((present - taxon.date).toFixed(4)))),
+        // age runs the other way: the most recent first
+        compare: (a, b) => byDate(b, a),
+        numeric: true,
+        width: 4.6,
+        highlight: scaleColumn === 'age' ? written : undefined,
+      },
+      {
+        id: 'precision',
+        label: t('dates.column.precision'),
+        sortTitle: t('dates.sort.precision'),
+        text: (taxon) => (taxon.datePrecision ? t(`dates.precision.${taxon.datePrecision}`) : ''),
+        compare: (a, b) => PRECISION_ORDER.indexOf(a.datePrecision ?? '') - PRECISION_ORDER.indexOf(b.datePrecision ?? ''),
+        width: 5.6,
+      },
+    ];
   });
-  const pickedRows = $derived(rows.filter((taxon) => picked.has(taxon.key)));
-  const toExclude = $derived(pickedRows.filter((taxon) => !excludedKeys.has(taxon.key)));
-  const toInclude = $derived(pickedRows.filter((taxon) => excludedKeys.has(taxon.key)));
-
-  /** Sort by a column; again for the other direction; a third time for the order of the data. */
-  function sortBy(column: SortColumn): void {
-    if (sort?.column !== column) sort = { column, descending: false };
-    else sort = sort.descending ? null : { column, descending: true };
-  }
-
-  /** Select the taxa whose labels contain the text. */
-  function pickMatching(): void {
-    const text = filter.trim().toLowerCase();
-    picked.clear();
-    anchor = null;
-    if (text === '') return;
-    for (const taxon of rows) if (taxon.label.toLowerCase().includes(text)) picked.add(taxon.key);
-  }
-
-  function pickRange(from: number, to: number, base: string[]): void {
-    picked.clear();
-    for (const key of base) picked.add(key);
-    for (const taxon of rows.slice(Math.min(from, to), Math.max(from, to) + 1)) picked.add(taxon.key);
-  }
-
-  /**
-   * A click selects one row; with ctrl or cmd it adds or drops one; with shift it selects the run from
-   * the row last clicked.
-   */
-  function pick(event: MouseEvent | KeyboardEvent, key: string): void {
-    const index = rows.findIndex((taxon) => taxon.key === key);
-    const from = anchor === null ? -1 : rows.findIndex((taxon) => taxon.key === anchor);
-    if (event.shiftKey && from >= 0) {
-      pickRange(from, index, event.metaKey || event.ctrlKey ? [...picked] : []);
-      return;
-    }
-    if (event.metaKey || event.ctrlKey) {
-      if (!picked.delete(key)) picked.add(key);
-    } else {
-      const only = picked.size === 1 && picked.has(key);
-      picked.clear();
-      if (!only) picked.add(key);
-    }
-    anchor = key;
-  }
-
-  /** Pressing on a row selects it and starts a drag, which selects the rows it passes over. */
-  function press(event: PointerEvent, key: string): void {
-    pressed = event.pointerType !== 'touch' && event.button === 0;
-    if (!pressed) return;
-    pick(event, key);
-    if (!event.shiftKey) drag = { from: rows.findIndex((taxon) => taxon.key === key), base: [...picked].filter((k) => k !== key) };
-  }
-
-  function dragOver(key: string): void {
-    if (drag) pickRange(drag.from, rows.findIndex((taxon) => taxon.key === key), drag.base);
-  }
-
-  /** A click that was not already dealt with as a press: a tap on a touch screen. */
-  function clicked(event: MouseEvent, key: string): void {
-    if (!pressed) pick(event, key);
-  }
-
-  function setExcluded(taxa: { key: string }[], exclude: boolean): void {
-    app.setExcluded(taxa.map((taxon) => taxon.key), exclude);
-  }
 </script>
 
-<svelte:window onpointerup={() => (drag = null)} onpointercancel={() => (drag = null)} />
 
 <section class="card">
   <h2>{t('dates.scale.title')}</h2>
@@ -277,75 +215,6 @@
   </section>
 
   <section class="card fill long taxa">
-    <div class="control toolbar">
-      <label for="taxa-filter">{t('dates.select.label')}</label>
-      <input
-        id="taxa-filter"
-        type="search"
-        aria-label={t('dates.select.containing')}
-        bind:value={filter}
-        oninput={pickMatching}
-        placeholder={t('dates.select.placeholder')}
-      />
-      <span class="help" aria-live="polite">{t('dates.select.count', { n: picked.size })}</span>
-      <span class="spacer"></span>
-      <button onclick={() => setExcluded(toExclude, true)} disabled={toExclude.length === 0} title={t('dates.exclude.title')}>
-        {t('dates.exclude', { n: toExclude.length })}
-      </button>
-      <button onclick={() => setExcluded(toInclude, false)} disabled={toInclude.length === 0} title={t('dates.include.title')}>
-        {t('dates.include', { n: toInclude.length })}
-      </button>
-      <Info about={t('dates.excluding.about')}>{t('dates.excluding.info')}</Info>
-    </div>
-    <div class="scroller">
-      <table class="selectable rows">
-        <thead>
-          <tr>
-            {#each COLUMNS as column (column.id)}
-              <th
-                class:num={column.numeric}
-                class:written={column.id === scaleColumn}
-                title={column.id === scaleColumn ? t('dates.column.written') : undefined}
-                aria-sort={sort?.column === column.id ? (sort.descending ? 'descending' : 'ascending') : 'none'}
-              >
-                <button class="sort" onclick={() => sortBy(column.id)} title={t(`dates.sort.${column.id}`)}>
-                  {t(`dates.column.${column.id}`)}<span class="arrow" aria-hidden="true"
-                    >{sort?.column === column.id ? (sort.descending ? '▼' : '▲') : ''}</span
-                  >
-                </button>
-              </th>
-            {/each}
-          </tr>
-        </thead>
-        <tbody>
-          {#each rows as taxon (taxon.key)}
-            {@const out = excludedKeys.has(taxon.key)}
-            <!-- svelte-ignore a11y_click_events_have_key_events -->
-            <tr
-              class:selected={picked.has(taxon.key)}
-              class:excluded={out}
-              aria-selected={picked.has(taxon.key)}
-              onpointerdown={(e) => press(e, taxon.key)}
-              onpointerenter={() => dragOver(taxon.key)}
-              onclick={(e) => clicked(e, taxon.key)}
-            >
-              <td class="mono name" title={taxon.id}>{taxon.id}</td>
-              <td class="num">
-                {taxon.date === undefined ? '' : calendar(taxon.date, taxon.datePrecision)}
-              </td>
-              <td class="num">{taxon.date === undefined ? '' : taxon.date.toFixed(4)}</td>
-              <td class="num">
-                {taxon.date === undefined || !range ? '' : Number(((app.present ?? range.max) - taxon.date).toFixed(4))}
-              </td>
-              <td>{taxon.datePrecision ? t(`dates.precision.${taxon.datePrecision}`) : ''}</td>
-              <td>{out ? t('dates.excluded') : ''}</td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
-    <p class="help">
-      {t('dates.total', { n: taxa.length, excluded: excludedKeys.size })}
-    </p>
+    <TaxaTable {columns} info={t('taxa.excluding.info') + ' ' + t('dates.excluding.info')} />
   </section>
 {/if}

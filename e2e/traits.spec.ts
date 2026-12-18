@@ -109,3 +109,58 @@ test('load metadata, take dates from it, and add discrete and continuous traits'
 
   expect(problems).toEqual([]);
 });
+
+test('the table of taxa of the Data step shows chosen metadata columns, and excludes taxa', async ({ page }) => {
+  const problems: string[] = [];
+  page.on('console', (m) => {
+    if (m.type() === 'error' || m.type() === 'warning') problems.push(m.text());
+  });
+  page.on('pageerror', (e) => problems.push(e.message));
+  const main = page.getByRole('main');
+  const preview = page.getByLabel('XML preview').locator('pre');
+  const rows = main.locator('table.rows tbody tr');
+  const headings = main.locator('table.rows thead th');
+
+  await page.goto('/');
+  await go(page, 'Data');
+  // with sequences alone, the fields of the labels are the columns
+  await page.locator('.dropzone input[type=file]').setInputFiles(FASTA);
+  await expect(rows).toHaveCount(71);
+  await expect(headings).toHaveText(['Taxon', 'Field 1', 'Field 2', 'Field 3', 'Field 4', 'Status']);
+  // with metadata, its first columns are
+  await page.locator('.dropzone input[type=file]').setInputFiles(METADATA);
+  await expect(headings).toHaveCount(6);
+  await expect(headings.nth(1)).not.toHaveText('Field 1');
+
+  // the columns are chosen from a list
+  await main.getByRole('button', { name: 'Columns' }).click();
+  const list = page.getByRole('group', { name: 'Columns to show' });
+  await list.getByRole('button', { name: 'Show none' }).click();
+  await expect(headings).toHaveText(['Taxon', 'Status']);
+  await list.getByLabel('Taxon key').check();
+  await list.getByLabel('country').check();
+  await expect(headings).toHaveText(['Taxon', 'Taxon key', 'country', 'Status']);
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'data-taxa-columns.png') });
+  await page.keyboard.press('Escape');
+  await expect(list).toHaveCount(0);
+
+  // a column sorts, and what it holds can be searched to select taxa, which are then excluded
+  await main.getByRole('button', { name: 'country', exact: true }).click();
+  await expect(rows.first().getByRole('cell').nth(2)).toHaveText('Angola');
+  await page.getByLabel('Select taxa containing').fill('uganda');
+  await expect(main.getByText('2 selected')).toBeVisible();
+  await page.getByRole('button', { name: 'Exclude 2' }).click();
+  await expect(main.getByText('69 taxa in total, with 2 more excluded')).toBeVisible();
+  await expect(main.locator('table.rows tbody tr.excluded')).toHaveCount(2);
+  await expect(preview).toContainText('ntax=69');
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'data-taxa.png') });
+  // the same taxa are excluded in the Taxa and dates step, and can be brought back here
+  await go(page, 'Taxa and dates');
+  await expect(main.getByText('69 taxa in the analysis, 2 excluded.')).toBeVisible();
+  await go(page, 'Data');
+  await expect(headings).toHaveText(['Taxon', 'Taxon key', 'country', 'Status']);
+  await page.getByLabel('Select taxa containing').fill('uganda');
+  await page.getByRole('button', { name: 'Include 2' }).click();
+  await expect(page.getByText('71 taxa in total')).toBeVisible();
+  expect(problems).toEqual([]);
+});
