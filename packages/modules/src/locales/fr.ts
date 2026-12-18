@@ -203,6 +203,50 @@ const fr: BuiltinTranslations = {
         'Le trait « {name} » doit avoir deux valeurs, la latitude puis la longitude, pour être traité comme des coordonnées',
     },
   },
+  blocks: {
+    'substitution.hky': {
+      description: 'Transitions et transversions à des taux différents, avec des taux variables entre les sites. Un bon premier choix.',
+    },
+    'substitution.gtr': {
+      description: 'Chaque paire de bases a son propre taux, avec des taux variables entre les sites. Pour les jeux de données plus grands.',
+    },
+    'substitution.codon': {
+      title: 'Positions de codon (1+2), 3',
+      description:
+        'Pour des séquences codantes en phase : les positions 1 et 2 ensemble, et la position 3, ont chacune leur modèle et leur taux relatif.',
+    },
+    'clock.strict': { description: 'Un seul taux d’évolution sur tout l’arbre.' },
+    'clock.relaxed': { description: 'Chaque branche a son propre taux, tiré d’une distribution lognormale.' },
+    'tree.constant': {
+      title: 'Population constante',
+      description: 'Un coalescent avec une population de taille constante. Un premier aperçu rapide.',
+    },
+    'tree.exponential': {
+      title: 'Croissance exponentielle',
+      description: 'Un coalescent avec une population en croissance exponentielle, pour une épidémie récente. Donne le taux de croissance.',
+    },
+    'tree.skygrid': {
+      description: 'Un coalescent dont la taille de population change au cours du temps, sans supposer comment.',
+    },
+    'tree.birthDeath': {
+      description: 'Les lignées naissent, meurent et sont échantillonnées à des taux constants.',
+    },
+    'tree.birthDeathEpochs': {
+      title: 'Nombre de reproduction au cours du temps',
+      description:
+        'Birth-death-sampling dont les taux changent d’une époque à l’autre d’une timeline : chaque mois pendant un an, sauf s’il existe déjà une timeline.',
+    },
+    'traits.discrete': {
+      title: 'Phylogéographie discrète',
+      description:
+        'Où les lignées se sont déplacées entre un ensemble de lieux : un trait discret, lu au départ dans le deuxième champ des étiquettes de taxon, séparées par « | ».',
+    },
+    'traits.continuous': {
+      title: 'Phylogéographie continue',
+      description:
+        'Comment les lignées se sont répandues dans un paysage : une relaxed random walk sur les colonnes de latitude et de longitude d’une table de métadonnées.',
+    },
+  },
   templates: {
     default: {
       description: 'HKY + gamma, strict clock, coalescent à taille constante. Un premier aperçu rapide d’un jeu de données.',

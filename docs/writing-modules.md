@@ -262,6 +262,46 @@ export default {
 };
 ```
 
+## Blocks
+
+A block is a ready-made part of an analysis that the app offers in its Project step, where an analysis is built quickly by choosing one block of each kind: a substitution process, a molecular clock, a tree model, the evolution of a trait. Choosing a block changes that part of the design in the analysis as it stands and leaves the rest, and the data, alone. A module file can offer blocks of its own, usually to put its module to use in one press.
+
+A block is an object with an `id`, a `category`, a `title`, a `description` and two functions:
+
+```js
+const MODULE = 'substitution.tn93';
+const substitutionModels = (doc) => doc.components.filter((component) => component.slot === 'substitution');
+
+export default {
+  id: 'substitution.tn93',
+  category: 'substitution',
+  title: 'TN93',
+  description: 'Two rates of transition and one of transversion, for every partition.',
+  apply(doc) {
+    for (const model of substitutionModels(doc)) {
+      if (model.module !== MODULE) {
+        model.module = MODULE;
+        model.options = {};
+      }
+    }
+  },
+  isOn: (doc) => substitutionModels(doc).every((model) => model.module === MODULE),
+};
+```
+
+| Part | What it is for |
+|---|---|
+| `category` | The group it is listed with: `substitution`, `clock`, `tree` or `traits`, or a name of your own, which is shown as you write it |
+| `apply(doc, data)` | Puts the block in, changing the document in place. `data` has the `alignments` and `tables` that are loaded, for a block that reads something from them |
+| `isOn(doc)` | Whether the analysis is as the block leaves it. Nothing records that a block was chosen: the document is asked, so a block shows as chosen however the design came to be that way |
+| `remove(doc)` | Optional. Takes the block out again, for a block that adds something (a trait, a split by codon position). A block without it is one of several ways to set the same thing, and is taken out by choosing another |
+| `conflicts` | Optional. The ids of blocks it cannot be used with; it cannot be chosen while one of them is in the analysis |
+| `translations` | Optional. `{ fr: { title, description } }` |
+
+A file's default export can be a block, a module, or an array of both. [examples/modules/tn93-block.module.js](../examples/modules/tn93-block.module.js) is the block above; load it with `tn93.module.js`.
+
+A block is not a template. A template is a whole design saved without data, which says what data and settings must be given to use it; it is made in the Save as template step, mainly for the command line (`--template`).
+
 ## The rest of the API
 
 **Slots.** `substitution`, `siteHeterogeneity` and `clock` belong to partitions; `tree`, `startingTree` and `treePrior` to the tree; `trait` to one trait. The slot decides where in the app the module is offered and what `ctx.prefix` is.

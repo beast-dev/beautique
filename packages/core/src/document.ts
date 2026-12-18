@@ -122,8 +122,13 @@ export interface AnalysisDocument {
   format: typeof DOCUMENT_FORMAT;
   formatVersion: number;
   kind: 'project' | 'template';
-  /** Analysis name; used as the stem of output file names. */
+  /** Analysis name: free text. The stem of the output file names is made from it (see `fileStemOf`). */
   name: string;
+  /** The stem of the output file names, where it is not the one made from the name. */
+  fileStem?: string;
+  /** Who made the analysis, and what it is: free text, kept with the project. */
+  authors?: string;
+  description?: string;
   data: DataSection;
   /** Named subsets of the taxa that models and statistics refer to. */
   taxonSets?: TaxonSet[];
@@ -204,6 +209,25 @@ export function schemaRefs(doc: AnalysisDocument): SchemaRefs {
 }
 
 /** Check that a parsed JSON value looks like a document this version can read. */
+/**
+ * A name as the stem of a file name that is safe anywhere: white space becomes an underscore, as does
+ * anything that is not a letter, a digit, a full stop, a hyphen or an underscore (slashes, quotes, brackets
+ * and the other characters a shell or a file system gives a meaning to). It does not start with a full
+ * stop or a hyphen, which would hide the file or make it look like an option.
+ */
+export function safeFileStem(name: string): string {
+  return name
+    .trim()
+    .replace(/[^\p{L}\p{N}._-]+/gu, '_')
+    .replace(/_{2,}/g, '_')
+    .replace(/^[._-]+|_+$/g, '');
+}
+
+/** The stem of the names of the files of an analysis: the one given, or the one made from its name. */
+export function fileStemOf(doc: Pick<AnalysisDocument, 'name' | 'fileStem'>): string {
+  return safeFileStem(doc.fileStem ?? '') || safeFileStem(doc.name) || 'analysis';
+}
+
 export function assertDocument(value: unknown): asserts value is AnalysisDocument {
   const doc = value as Partial<AnalysisDocument> | null;
   if (!doc || typeof doc !== 'object' || doc.format !== DOCUMENT_FORMAT) {

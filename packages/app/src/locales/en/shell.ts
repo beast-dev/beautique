@@ -13,7 +13,7 @@ export const shell = {
   'app.problems': 'Problems to fix',
   'app.guided': 'Only what the template asks for is shown. <all>Show all steps</all>',
 
-  'step.start': 'Template',
+  'step.start': 'Project',
   'step.data': 'Data',
   'step.settings': 'Settings',
   'step.dates': 'Tip dates',
@@ -40,7 +40,7 @@ export const shell = {
   'error.dismiss': 'Dismiss this message',
   'error.dismiss.short': 'Dismiss',
   'error.inFile': '{file}: {error}',
-  'error.moduleDropped': '{file} looks like a module: load modules in the Template step',
+  'error.moduleDropped': '{file} looks like a module: load modules in the Project step',
 
   'model.model': 'Model',
   'model.unavailable': '{module} (not available)',

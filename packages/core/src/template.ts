@@ -31,9 +31,8 @@ export interface SettingInfo {
 const nameField: FieldSchema = {
   type: 'text',
   label: 'Analysis name',
-  help: 'Used as the stem of the output file names.',
+  help: 'The names of the output files are made from it.',
   required: true,
-  pattern: '[^\\s/\\\\]+',
 };
 
 function moduleField(registry: ModuleRegistry, slot: Slot, t: Translator = inEnglish): FieldSchema {
@@ -192,6 +191,10 @@ export function makeTemplate(doc: AnalysisDocument, options: TemplateOptions = {
   delete template.timeOrigin;
   // the name usually came from the data; an analysis made with the template takes the name of its own
   template.name = 'analysis';
+  delete template.fileStem;
+  // who made the analysis and what it is go with it too: a template has a description of its own
+  delete template.authors;
+  delete template.description;
   const first = doc.partitions[0]?.alignment ?? null;
   template.partitions = template.partitions.filter((p) => p.alignment === first).map((p) => ({ ...p, alignment: null }));
   if (template.partitions.length === 1) {

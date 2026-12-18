@@ -1,46 +1,47 @@
 <script lang="ts">
-  import { localisedMcmcSchema, localisedNameField, localiseModule, usedInstanceIds, type OptionValues } from '@beautique/core';
-  import Field from '../lib/Field.svelte';
+  import { localisedMcmcSchema, safeFileStem, type OptionValues } from '@beautique/core';
+  import Info from '../lib/Info.svelte';
   import { t } from '../lib/i18n.svelte';
   import SchemaForm from '../lib/SchemaForm.svelte';
-  import { app, registry } from '../lib/state.svelte';
+  import { app } from '../lib/state.svelte';
 
-  /** The models in use that have gradient-based operators, and the operators of that kind now in the analysis. */
-  const hmcModels = $derived.by(() => {
-    const used = usedInstanceIds(app.doc);
-    const labels = app.doc.components
-      .filter((c) => used.has(c.id))
-      .flatMap((c) => {
-        const module = registry.get(c.module);
-        return module?.supportsHmc ? [localiseModule(module, t.translator).label] : [];
-      });
-    return [...new Set(labels)];
+  /** The settings of the chain; which operators are used is chosen with the operators, in their step. */
+  const schema = $derived.by(() => {
+    const { operatorStrategy: _, ...rest } = localisedMcmcSchema(t.translator);
+    return rest;
   });
-  const hmcOperators = $derived(
-    app.preview.operators.filter((o) => o.decl.element === 'hamiltonianMonteCarloOperator' && !o.disabled),
-  );
+
+  /** What is being typed for the stem of the output file names, while it is. */
+  let typing = $state<string | null>(null);
+
+  /**
+   * The stem of the output file names is made safe as a file name as it is typed: a space becomes an
+   * underscore at once. With nothing typed, the stem follows the name of the analysis.
+   */
+  function typeStem(value: string): void {
+    typing = value.replace(/[^\p{L}\p{N}._-]+/gu, '_');
+    const stem = safeFileStem(typing);
+    app.doc.fileStem = stem === '' ? undefined : stem;
+  }
+
+  /** Once typed, the stem is shown as it is used; one that the name of the analysis gives anyway is not kept. */
+  function stemTyped(): void {
+    typing = null;
+    if (app.doc.fileStem === safeFileStem(app.doc.name)) app.doc.fileStem = undefined;
+  }
 </script>
 
 <section class="card">
   <h2>{t('mcmc.analysis')}</h2>
-  <Field
-    name="name"
-    field={{ ...localisedNameField(t.translator), help: t('mcmc.name.help', { stem: app.fileStem }) }}
-    value={app.doc.name}
-    onchange={(v) => (app.doc.name = String(v ?? ''))}
-  />
+  <div class="field">
+    <label for="field-file-stem">{t('mcmc.stem.label')}</label>
+    <Info about={t('mcmc.stem.label')}>{t('mcmc.stem.help', { stem: app.fileStem })}</Info>
+    <div class="control">
+      <input id="field-file-stem" type="text" value={typing ?? app.fileStem} oninput={(e) => typeStem(e.currentTarget.value)} onblur={stemTyped} />
+    </div>
+  </div>
 </section>
 
 <section class="card">
-  <SchemaForm schema={localisedMcmcSchema(t.translator)} values={app.doc.mcmc as OptionValues} prefix="mcmc-" />
-  {#if hmcOperators.length > 0}
-    <p>{t('mcmc.hmc.inUse')}</p>
-    <ul class="plain">
-      {#each hmcOperators as operator (operator.key)}<li>{operator.label} <span class="help">{t.text(operator.ownerText)}</span></li>{/each}
-    </ul>
-  {:else if hmcModels.length > 0}
-    <p class="help">{t('mcmc.hmc.available', { models: hmcModels })}</p>
-  {:else}
-    <p class="help">{t('mcmc.hmc.none')}</p>
-  {/if}
+  <SchemaForm {schema} values={app.doc.mcmc as OptionValues} prefix="mcmc-" />
 </section>

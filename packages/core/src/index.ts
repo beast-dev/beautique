@@ -21,3 +21,4 @@ export * from './localise';
 export * from './document';
 export * from './generate';
 export * from './template';
+export * from './blocks';

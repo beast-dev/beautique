@@ -63,7 +63,7 @@ export const fr: CoreCatalog = {
 
   // ---- settings that are not a module's ---------------------------------------
   'setting.options.name.label': 'Nom de l’analyse',
-  'setting.options.name.help': 'Sert de préfixe aux noms des fichiers de sortie.',
+  'setting.options.name.help': 'Les noms des fichiers de sortie en sont tirés.',
   'setting.group.analysis': 'Analyse',
   'setting.group.mcmc': 'MCMC',
   'setting.group.model': '{slot} : {model}',
@@ -218,6 +218,8 @@ export const fr: CoreCatalog = {
   'registry.apiVersion': 'Le module « {id} » vise l’API de module {version} ; cette version de BEAUtique prend en charge l’API {supported}',
   'registry.slot': 'Le module « {id} » indique un slot inconnu « {slot} »',
   'registry.duplicate': 'Un module d’identifiant « {id} » est déjà enregistré',
+  'registry.notBlock': 'Ce n’est pas un bloc BEAUtique : un objet doté d’un identifiant, d’une catégorie et de fonctions apply() et isOn() est attendu',
+  'registry.duplicateBlock': 'Un bloc d’identifiant « {id} » est déjà enregistré',
   'registry.notFile': 'Ce n’est pas un fichier de module BEAUtique : son export par défaut doit être une définition de module, ou un tableau de définitions',
   'registry.notTranslations': 'Ce n’est pas un fichier de traduction : « translations » doit donner, pour chaque langue, le texte de chaque module selon son identifiant',
 

@@ -11,8 +11,10 @@ export const smallSteps: Partial<Record<keyof typeof en, string>> = {
   'generate.priors.description': 'Description',
   'generate.priors.change': 'Ils se modifient à l’étape <step>Priors</step>.',
 
-  'mcmc.analysis': 'Analyse',
-  'mcmc.name.help': 'BEAST écrira {stem}.log, {stem}.trees, {stem}.ops et {stem}.chkpt',
+  'mcmc.analysis': 'Fichiers de sortie',
+  'mcmc.stem.label': 'Radical des noms des fichiers de sortie',
+  'mcmc.stem.help': 'BEAST écrira {stem}.log, {stem}.trees, {stem}.ops et {stem}.chkpt. Il est tiré du nom de l’analyse de l’étape Project, sauf si un autre est saisi ici.',
+  'start.name.help': 'Les fichiers enregistrés et ceux qu’écrit BEAST portent ce nom : {stem}.xml, {stem}.log, etc.',
   'mcmc.hmc.inUse': 'Opérateurs Hamiltonian Monte Carlo dans cette analyse :',
   'mcmc.hmc.available':
     'Modèles de cette analyse disposant d’opérateurs fondés sur le gradient : {models}. Certains ne les emploient qu’avec des réglages particuliers ; l’étape Operators montre ce qui est utilisé.',
@@ -99,13 +101,25 @@ export const smallSteps: Partial<Record<keyof typeof en, string>> = {
   'saveTemplate.yes': 'Oui',
   'saveTemplate.no': 'Non',
 
-  'start.about': 'les templates',
-  'start.info':
-    'Un template est un plan d’analyse prêt à l’emploi. Il demande quelques réglages et se charge du reste ; vous pouvez toujours tout voir et tout modifier en affichant toutes les étapes. Toute analyse peut être enregistrée comme template personnel, à l’étape Save as template lorsque toutes les étapes sont affichées.',
-  'start.choose': 'Choisissez un plan pour l’analyse.',
-  'start.dataKept': 'Les données que vous avez chargées sont conservées.',
-  'start.openFile': 'Ouvrir un fichier de template',
-  'start.stepByStep': 'Concevoir l’analyse étape par étape',
+  'start.blocks': 'Blocs',
+  'start.blocks.about': 'les blocs',
+  'start.blocks.info':
+    'Un bloc est une partie d’analyse prête à l’emploi. En choisir un règle cette partie du plan, conserve le reste et conserve les données que vous avez chargées ; tout ce qu’il règle peut être vu et modifié dans les autres étapes. Un bloc présent dans l’analyse est affiché enfoncé. Certains se retirent en en choisissant un autre du même type ; ceux qui ajoutent quelque chose, comme un trait, se retirent en appuyant de nouveau dessus. Les modules chargés peuvent proposer leurs propres blocs.',
+  'start.blocks.intro': 'Construisez l’analyse en choisissant des blocs : un de chaque type, dans n’importe quelle combinaison.',
+  'start.blocks.conflict': 'Ne peut pas être utilisé avec {blocks}',
+  'start.blocks.category.substitution': 'Processus de substitution',
+  'start.blocks.category.clock': 'Molecular clock',
+  'start.blocks.category.tree': 'Modèle d’arbre',
+  'start.blocks.category.traits': 'Évolution des traits',
+  'start.drop': '<strong>Ouvrir un fichier de projet</strong> ou le déposer ici',
+  'start.drop.help': 'Un projet enregistré depuis BEAUtique, avec ses données et ses réglages.',
+  'start.project': 'Projet',
+  'start.project.authors': 'Auteurs',
+  'start.project.description': 'Description',
+  'start.project.optional': 'Ces informations sont facultatives et sont conservées avec le projet.',
+  'start.template': 'Template',
+  'start.template.inUse': 'Cette analyse a été commencée à partir d’un template.',
+  'start.template.remove': 'Retirer le template',
   'start.modules': 'Modules supplémentaires',
   'start.modules.about': 'les modules supplémentaires',
   'start.modules.info':
@@ -114,6 +128,7 @@ export const smallSteps: Partial<Record<keyof typeof en, string>> = {
   'start.modules.trust': 'Un module est un programme qui s’exécute dans cette page. Ne chargez que des fichiers provenant de personnes de confiance.',
   'start.modules.module': 'Module',
   'start.modules.kind': 'Type',
+  'start.modules.block': 'Bloc',
   'start.modules.file': 'Fichier',
   'start.modules.translations': 'Traductions de modules ({languages})',
 };

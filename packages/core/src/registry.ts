@@ -1,3 +1,4 @@
+import { blockKey, isBlock, type BlockDefinition } from './blocks';
 import { LocalisedError, msg } from './i18n';
 import { MODULE_API_VERSION, moduleKey, SLOTS, type ModuleDefinition, type ModuleTranslations, type Slot } from './module-api';
 import type { Catalog, Source } from './i18n';
@@ -14,6 +15,7 @@ export class ModuleRegistry {
   private modules = new Map<string, ModuleDefinition>();
   /** Text by language and then by the full key of the string (see `moduleKey`). */
   private text = new Map<string, Map<string, string>>();
+  private blockList: BlockDefinition[] = [];
 
   constructor(modules: ModuleDefinition[] = []) {
     for (const module of modules) this.register(module);
@@ -34,6 +36,31 @@ export class ModuleRegistry {
     }
     this.modules.set(module.id, module);
     this.addModuleTranslations(module.id, module.translations ?? {});
+  }
+
+  /** Add a block: a ready-made part of an analysis, offered with those of its category. */
+  addBlock(block: BlockDefinition): void {
+    if (!isBlock(block)) throw new LocalisedError(msg('registry.notBlock'));
+    if (this.blockList.some((other) => other.id === block.id)) throw new LocalisedError(msg('registry.duplicateBlock', { id: block.id }));
+    this.blockList.push(block);
+    this.addBlockTranslations(Object.fromEntries(Object.entries(block.translations ?? {}).map(([locale, text]) => [locale, { [block.id]: text }])));
+  }
+
+  /** Add translations of the titles and descriptions of blocks, by language and then by the id of the block. */
+  addBlockTranslations(translations: Record<string, Record<string, { title?: string; description?: string }>>): void {
+    for (const [locale, byBlock] of Object.entries(translations)) {
+      let text = this.text.get(locale);
+      if (!text) this.text.set(locale, (text = new Map()));
+      for (const [id, parts] of Object.entries(byBlock)) {
+        if (parts.title !== undefined) text.set(blockKey(id, 'title'), parts.title);
+        if (parts.description !== undefined) text.set(blockKey(id, 'description'), parts.description);
+      }
+    }
+  }
+
+  /** The blocks, in the order they were added. */
+  get blocks(): BlockDefinition[] {
+    return [...this.blockList];
   }
 
   private addModuleTranslations(moduleId: string, translations: ModuleTranslations): void {
@@ -83,20 +110,23 @@ export class ModuleRegistry {
 export interface ModuleFile {
   modules: ModuleDefinition[];
   translations: TranslationPack[];
+  blocks: BlockDefinition[];
 }
 
 /**
  * The contents of a loaded ES module. Its default export is a module
- * definition, a translation file (`{ translations: { fr: { '<module id>': {…} } } }`),
- * or an array of either. Throws if it is none of these.
+ * definition, a block, a translation file (`{ translations: { fr: { '<module id>': {…} } } }`),
+ * or an array of any of these. Throws if it is none of these.
  */
 export function readModuleFile(exports: unknown): ModuleFile {
   const value = (exports as { default?: unknown } | null)?.default;
   const items = (Array.isArray(value) ? value : [value]) as unknown[];
-  const file: ModuleFile = { modules: [], translations: [] };
+  const file: ModuleFile = { modules: [], translations: [], blocks: [] };
   for (const item of items) {
     const candidate = item as (Partial<ModuleDefinition> & { translations?: unknown }) | null;
-    if (candidate && typeof candidate === 'object' && typeof candidate.id === 'string') {
+    if (isBlock(item)) {
+      file.blocks.push(item);
+    } else if (candidate && typeof candidate === 'object' && typeof candidate.id === 'string') {
       file.modules.push(candidate as ModuleDefinition);
     } else if (candidate && typeof candidate === 'object' && candidate.translations !== undefined) {
       const pack = candidate.translations as unknown as TranslationPack;
@@ -116,7 +146,7 @@ export function readModuleFile(exports: unknown): ModuleFile {
  * one module or an array of them. Throws if there is none.
  */
 export function modulesFromExports(exports: unknown): ModuleDefinition[] {
-  const { modules, translations } = readModuleFile(exports);
-  if (modules.length === 0 || translations.length > 0) throw new LocalisedError(msg('registry.notFile'));
+  const { modules, translations, blocks } = readModuleFile(exports);
+  if (modules.length === 0 || translations.length > 0 || blocks.length > 0) throw new LocalisedError(msg('registry.notFile'));
   return modules;
 }

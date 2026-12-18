@@ -31,6 +31,7 @@ import {
   templateRequirements,
   BEAUTIQUE_VERSION,
   TIME_UNITS,
+  fileStemOf,
   type AnalysisDocument,
   type ModuleDefinition,
   type ModuleRegistry,
@@ -440,7 +441,7 @@ async function main(argv: string[]): Promise<number> {
   }
   if (result.xml === undefined) return 1;
 
-  const output = values.output ?? `${doc.name}.xml`;
+  const output = values.output ?? `${fileStemOf(doc)}.xml`;
   await writeFile(output, result.xml);
   const dated = result.taxa.filter((t) => t.date !== undefined);
   const dates = dated.map((t) => t.date as number);

@@ -2,9 +2,37 @@
   import { tick } from 'svelte';
   import NumberInput from '../lib/NumberInput.svelte';
   import Field from '../lib/Field.svelte';
-  import { issueText, localiseSchema, type OperatorOverride, type ResolvedOperator } from '@beautique/core';
+  import {
+    issueText,
+    localisedMcmcSchema,
+    localiseModule,
+    localiseSchema,
+    usedInstanceIds,
+    type OperatorOverride,
+    type OptionValues,
+    type ResolvedOperator,
+  } from '@beautique/core';
   import { t } from '../lib/i18n.svelte';
-  import { app, LONG_TABLE } from '../lib/state.svelte';
+  import { app, LONG_TABLE, registry } from '../lib/state.svelte';
+  import SchemaForm from '../lib/SchemaForm.svelte';
+
+  /** Which operators are used: the standard ones, or gradient-based ones for the models that have them. */
+  const strategySchema = $derived({ operatorStrategy: localisedMcmcSchema(t.translator).operatorStrategy });
+  /** The models in use that have gradient-based operators, and the operators of that kind now in the analysis. */
+  const hmcModels = $derived.by(() => {
+    const used = usedInstanceIds(app.doc);
+    const labels = app.doc.components
+      .filter((c) => used.has(c.id))
+      .flatMap((c) => {
+        const module = registry.get(c.module);
+        return module?.supportsHmc ? [localiseModule(module, t.translator).label] : [];
+      });
+    return [...new Set(labels)];
+  });
+  const hmcOperators = $derived(
+    app.preview.operators.filter((o) => o.decl.element === 'hamiltonianMonteCarloOperator' && !o.disabled),
+  );
+
   import Info from '../lib/Info.svelte';
 
   const operators = $derived(app.preview.operators);
@@ -65,6 +93,20 @@
     app.overrideOperator(o.key, Object.fromEntries(settings.map((name) => [name, undefined])));
   }
 </script>
+
+<section class="card wide">
+  <SchemaForm schema={strategySchema} values={app.doc.mcmc as OptionValues} prefix="mcmc-" />
+  {#if hmcOperators.length > 0}
+    <p>{t('mcmc.hmc.inUse')}</p>
+    <ul class="plain">
+      {#each hmcOperators as operator (operator.key)}<li>{operator.label} <span class="help">{t.text(operator.ownerText)}</span></li>{/each}
+    </ul>
+  {:else if hmcModels.length > 0}
+    <p class="help">{t('mcmc.hmc.available', { models: hmcModels })}</p>
+  {:else}
+    <p class="help">{t('mcmc.hmc.none')}</p>
+  {/if}
+</section>
 
 <section class="card wide fill" class:long={operators.length > LONG_TABLE}>
   <Info corner about={t('operators.about')}>{t('operators.info')}</Info>

@@ -234,7 +234,7 @@ test('partition, choose models, edit priors and operators, then save and reopen 
 
   await go(page, 'MCMC');
   await page.getByLabel('Chain length').fill('2000');
-  await page.getByLabel('Analysis name').fill('YFV_full');
+  await page.getByLabel('Output filename stem').fill('YFV_full');
 
   await go(page, 'Generate');
   const first = 'out/e2e-full.xml';
@@ -247,7 +247,38 @@ test('partition, choose models, edit priors and operators, then save and reopen 
   await page.getByRole('button', { name: 'New', exact: true }).click();
   await expect(preview).toHaveCount(0);
   await page.locator('header input[type=file]').setInputFiles(project);
-  await expect(page.locator('.doc-name')).toHaveText('YFV_full');
+  // the header has the name of the analysis; the stem of the file names, which was typed, is kept with the project
+  await expect(page.locator('.doc-name')).toHaveText('YFV');
+  await go(page, 'MCMC');
+  await expect(page.getByLabel('Output filename stem')).toHaveValue('YFV_full');
+  // the stem is made a safe file name, and follows the name of the analysis when it is cleared
+  await page.getByLabel('Output filename stem').fill('my run: 2 (final)');
+  await page.getByLabel('Output filename stem').blur();
+  await expect(page.getByLabel('Output filename stem')).toHaveValue('my_run_2_final');
+  await expect(preview).toContainText('fileName="my_run_2_final.log"');
+  // typed a key at a time, a space is an underscore at once and what follows it is kept
+  await page.getByLabel('Output filename stem').fill('');
+  await page.getByLabel('Output filename stem').pressSequentially('run 2');
+  await expect(page.getByLabel('Output filename stem')).toHaveValue('run_2');
+  await page.getByLabel('Output filename stem').fill('');
+  await page.getByLabel('Output filename stem').blur();
+  await expect(page.getByLabel('Output filename stem')).toHaveValue('YFV');
+  await go(page, 'Project');
+  await page.getByLabel('Analysis name').fill('Yellow fever (all)');
+  await page.getByLabel('Analysis name').blur();
+  await go(page, 'MCMC');
+  await expect(page.getByLabel('Output filename stem')).toHaveValue('Yellow_fever_all');
+  // the name, the authors and the description are in a comment at the top of the BEAST file
+  await go(page, 'Project');
+  await page.getByLabel('Authors').fill('A. Author');
+  await page.getByLabel('Description').fill('A first look');
+  await expect(preview).toContainText('<!--\n  Analysis: Yellow fever (all)\n  Authors: A. Author\n  Description: A first look\n-->');
+  await page.getByLabel('Authors').fill('');
+  await page.getByLabel('Description').fill('');
+  await page.getByLabel('Analysis name').fill('YFV');
+  await go(page, 'MCMC');
+  await page.getByLabel('Output filename stem').fill('YFV_full');
+  await page.getByLabel('Output filename stem').blur();
   await go(page, 'Partitions');
   // the reopened project has the partition split as it was, with what its codon positions share
   await expect(main.getByRole('row', { name: /^YFV/ })).toContainText('(1 + 2), 3');
@@ -545,7 +576,7 @@ test('design taxon sets and a timeline, and use them in a local clock and a birt
 
   await go(page, 'MCMC');
   await page.getByLabel('Chain length').fill('2000');
-  await page.getByLabel('Analysis name').fill('YFV_m3');
+  await page.getByLabel('Output filename stem').fill('YFV_m3');
   await expect(page.getByRole('navigation').getByTitle('Problems to fix')).toHaveCount(0);
 
   // the saved project gives the same XML from the command line

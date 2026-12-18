@@ -69,7 +69,7 @@ export const en = {
 
   // ---- settings that are not a module's ---------------------------------------
   'setting.options.name.label': 'Analysis name',
-  'setting.options.name.help': 'Used as the stem of the output file names.',
+  'setting.options.name.help': 'The names of the output files are made from it.',
   'setting.group.analysis': 'Analysis',
   'setting.group.mcmc': 'MCMC',
   'setting.group.model': '{slot}: {model}',
@@ -233,6 +233,8 @@ export const en = {
   'registry.apiVersion': 'Module "{id}" targets module API {version}; this version of BEAUtique supports API {supported}',
   'registry.slot': 'Module "{id}" has unknown slot "{slot}"',
   'registry.duplicate': 'A module with id "{id}" is already registered',
+  'registry.notBlock': 'Not a BEAUtique block: expected an object with an id, a category and apply() and isOn() functions',
+  'registry.duplicateBlock': 'A block with id "{id}" is already registered',
   'registry.notFile': 'Not a BEAUtique module file: its default export should be a module definition, or an array of them',
   'registry.notTranslations': 'Not a translation file: "translations" should give, for each language, the text of each module by its id',
 

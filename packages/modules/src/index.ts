@@ -1,5 +1,6 @@
 import { DOCUMENT_FORMAT, DOCUMENT_FORMAT_VERSION, ModuleRegistry } from '@beautique/core';
 import type { AnalysisDocument, Catalog, ModuleDefinition } from '@beautique/core';
+import { builtinBlocks } from './blocks';
 
 /**
  * Built-in modules are discovered at build time: any file under this folder
@@ -20,6 +21,8 @@ export interface BuiltinTranslations {
   modules?: Record<string, Catalog>;
   /** The title and description of each built-in template by its id. */
   templates?: Record<string, { title?: string; description?: string }>;
+  /** The title and description of each built-in block by its id. */
+  blocks?: Record<string, { title?: string; description?: string }>;
 }
 
 const translated = import.meta.glob<BuiltinTranslations>('./locales/*.ts', { eager: true, import: 'default' });
@@ -34,6 +37,7 @@ export const builtinTranslations: Record<string, BuiltinTranslations> = Object.f
  */
 export function createRegistry(extra: ModuleDefinition[] = []): ModuleRegistry {
   const registry = new ModuleRegistry([...builtinModules, ...extra]);
+  for (const block of builtinBlocks) registry.addBlock(block);
   addBuiltinTranslations(registry);
   return registry;
 }
@@ -41,6 +45,7 @@ export function createRegistry(extra: ModuleDefinition[] = []): ModuleRegistry {
 export function addBuiltinTranslations(registry: ModuleRegistry): void {
   for (const [locale, translations] of Object.entries(builtinTranslations)) {
     registry.addTranslations({ [locale]: translations.modules ?? {} });
+    registry.addBlockTranslations({ [locale]: translations.blocks ?? {} });
   }
 }
 
@@ -98,3 +103,4 @@ export function defaultTemplate(): AnalysisDocument {
 }
 
 export * from './templates';
+export * from './blocks';

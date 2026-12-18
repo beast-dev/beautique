@@ -26,39 +26,44 @@ async function saveDownload(page: Page, button: string, path: string): Promise<v
   await (await downloading).saveAs(path);
 }
 
-test('start from a built-in template and answer only what it asks for', async ({ page }) => {
+test('build an analysis from blocks, one of each kind, keeping the data and the rest of the design', async ({ page }) => {
   const problems = watchConsole(page);
   const main = page.getByRole('main');
   const steps = page.getByRole('navigation').getByRole('listitem');
   const preview = page.getByLabel('XML preview').locator('pre');
   const dir = mkdtempSync(join(tmpdir(), 'beautique-e2e-'));
+  const block = (name: RegExp) => main.getByRole('button', { name });
+  const pressed = main.locator('ul.templates button[aria-pressed="true"] strong');
 
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Template', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Project', level: 1 })).toBeVisible();
   await expect(steps).toHaveCount(14);
-  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'template-chooser.png') });
+  // the blocks are listed by kind, and those the analysis is made of are shown pressed
+  await expect(main.getByRole('heading', { level: 3 })).toHaveText(['Substitution process', 'Molecular clock', 'Tree model', 'Trait evolution']);
+  await expect(pressed).toHaveText(['HKY + gamma', 'Strict clock', 'Constant population']);
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'template-chooser.png'), fullPage: true });
 
-  // choosing a template leaves four steps, and says what the template is
-  await main.getByRole('button', { name: /^Population history \(skygrid\)/ }).click();
-  await expect(page.getByRole('heading', { name: 'Data', level: 1 })).toBeVisible();
-  await expect(steps).toHaveText([/^Template/, /^Data/, /^Settings/, /^Generate/]);
-  await expect(main.getByText(/uncorrelated lognormal relaxed clock and a Bayesian skygrid/)).toBeVisible();
+  // a block of each kind: each takes the place of the one of its kind, every step stays, and the page stays where it is
+  await block(/^GTR \+ gamma/).click();
+  await block(/^Relaxed clock/).click();
+  await block(/^Skygrid/).click();
+  await expect(pressed).toHaveText(['GTR + gamma', 'Relaxed clock', 'Skygrid']);
+  await expect(page.getByRole('heading', { name: 'Project', level: 1 })).toBeVisible();
+  await expect(steps).toHaveCount(14);
+
+  await go(page, 'Data');
   await page.locator('.dropzone input[type=file]').setInputFiles(FASTA);
   await expect(page.getByText('71 taxa in total')).toBeVisible();
   await expect(page.locator('.doc-name')).toHaveText('YFV');
 
-  // the settings it asks for, and no others
-  await go(page, 'Settings');
-  await expect(main.locator('.field > label')).toHaveText([
-    'Analysis name',
-    'Number of population sizes',
-    'Time of the last grid point',
-    'Chain length',
-  ]);
-  await page.getByLabel('Number of population sizes').fill('1');
-  await expect(page.getByRole('navigation').getByRole('button', { name: /^Settings/ }).getByTitle('Problems to fix')).toHaveText('1');
+  // what the blocks set is in the steps, to see and change
+  await go(page, 'Clock');
+  await expect(page.getByLabel('Model', { exact: true })).toHaveValue('clock.uncorrelated');
+  await go(page, 'Tree prior');
   await page.getByLabel('Number of population sizes').fill('20');
+  await go(page, 'MCMC');
   await page.getByLabel('Chain length').fill('2000');
+  await go(page, 'Project');
   await page.getByLabel('Analysis name').fill('YFV_skygrid');
   await expect(page.getByRole('navigation').getByTitle('Problems to fix')).toHaveCount(0);
   await expect(preview).toContainText('<gtrModel id="gtr">');
@@ -66,7 +71,7 @@ test('start from a built-in template and answer only what it asks for', async ({
   await expect(preview).toContainText('<parameter id="skygrid.logPopSize" dimension="20"');
   if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'template-settings.png') });
 
-  // the same template and answers on the command line give the same file
+  // the built-in template of the same design, with the same answers on the command line, gives the same file
   await go(page, 'Generate');
   const fromApp = join(dir, 'app.xml');
   const fromCli = join(dir, 'cli.xml');
@@ -78,28 +83,33 @@ test('start from a built-in template and answer only what it asks for', async ({
   );
   expect(readFileSync(fromCli, 'utf8')).toBe(readFileSync(fromApp, 'utf8'));
 
-  // everything the template decided can still be seen and changed
-  await page.getByRole('button', { name: 'Show all steps' }).click();
-  await expect(steps).toHaveCount(14);
-  await go(page, 'Clock');
-  await expect(page.getByLabel('Model', { exact: true })).toHaveValue('clock.uncorrelated');
-
-  // another template takes over the data that is loaded
-  await go(page, 'Template');
-  await main.getByRole('button', { name: /^Outbreak growth rate/ }).click();
-  await expect(page.getByText('71 taxa in total')).toBeVisible();
+  // another block of a kind takes over, with the data that is loaded and the rest as it was
+  await go(page, 'Project');
+  await block(/^Exponential growth/).click();
+  await expect(pressed).toHaveText(['GTR + gamma', 'Relaxed clock', 'Exponential growth']);
   await expect(preview).toContainText('<exponentialGrowth id="exponential"');
   await expect(preview).not.toContainText('gmrfSkyGridLikelihood');
+  await expect(preview).toContainText('<gtrModel id="gtr">');
+  await expect(preview).toContainText('ntax=71');
 
-  // a problem with something the template fixed leads to the step where it can be put right
-  await main.getByRole('button', { name: 'show all steps' }).click();
-  await go(page, 'Template');
-  await main.getByRole('button', { name: /^Discrete phylogeography/ }).click();
-  await expect(main.getByText('Trait "location" (discrete) from field 2 of the taxon labels, split on "|"')).toBeVisible();
-  await go(page, 'Generate');
-  await main.getByRole('button', { name: /^No date could be read from 71 of 71 taxon labels/ }).click();
-  await expect(page.getByRole('heading', { name: 'Tip dates', level: 1 })).toBeVisible();
-  await expect(steps).toHaveCount(14);
+  // a block that adds something is taken out by choosing it again
+  await block(/^Codon positions/).click();
+  await expect(preview).toContainText('<gtrModel id="CP1+2.gtr">');
+  await block(/^Discrete phylogeography/).click();
+  await expect(pressed).toHaveText(['GTR + gamma', 'Codon positions (1+2), 3', 'Relaxed clock', 'Exponential growth', 'Discrete phylogeography']);
+  await go(page, 'Traits');
+  await expect(main.getByRole('cell', { name: 'location' }).first()).toBeVisible();
+  await go(page, 'Project');
+  await block(/^Discrete phylogeography/).click();
+  await block(/^Codon positions/).click();
+  await expect(pressed).toHaveText(['GTR + gamma', 'Relaxed clock', 'Exponential growth']);
+  await expect(preview).toContainText('<gtrModel id="gtr">');
+  await expect(preview).not.toContainText('location');
+  // changing the design in its own step changes which blocks it is made of
+  await go(page, 'Clock');
+  await page.getByLabel('Model', { exact: true }).selectOption('clock.strict');
+  await go(page, 'Project');
+  await expect(pressed).toHaveText(['GTR + gamma', 'Strict clock', 'Exponential growth']);
 
   expect(problems).toEqual([]);
 });
@@ -122,7 +132,14 @@ test('load a module file, save the design as a template and use the template', a
   await expect(main.getByRole('row', { name: /TN93 substitution\.tn93 Substitution model tn93\.module\.js/ })).toBeVisible();
   await expect(main.getByRole('alert')).toHaveCount(0);
 
-  await main.getByRole('button', { name: 'Design the analysis step by step' }).click();
+  // a module file can offer a block, which is listed with those of its kind and uses the module
+  await page.getByLabel('Load module files').setInputFiles('examples/modules/tn93-block.module.js');
+  await expect(main.getByRole('row', { name: /TN93 substitution\.tn93 Block tn93-block\.module\.js/ })).toBeVisible();
+  await main.getByRole('button', { name: /^TN93 Two rates of transition/ }).click();
+  await expect(main.locator('ul.templates button[aria-pressed="true"] strong')).toHaveText(['TN93', 'Strict clock', 'Constant population']);
+  await main.getByRole('button', { name: /^HKY \+ gamma/ }).click();
+
+  await go(page, 'Data');
   await page.locator('.dropzone input[type=file]').setInputFiles(FASTA);
   await expect(page.getByText('71 taxa in total')).toBeVisible();
   await go(page, 'Partitions');
@@ -154,8 +171,13 @@ test('load a module file, save the design as a template and use the template', a
   // used again: it asks for those three settings and keeps the rest
   page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: 'New', exact: true }).click();
-  await page.getByLabel('Open a template file').setInputFiles(template);
+  await page.locator('.dropzone input[type=file]').setInputFiles(template);
   await expect(main.getByText('TN93 with a strict clock, for testing.')).toBeVisible();
+  // the Project step says a template is in use, and is where it is taken away
+  await go(page, 'Project');
+  await expect(main.getByRole('heading', { name: 'Template', level: 2 })).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Remove template' })).toBeVisible();
+  await go(page, 'Data');
   await page.locator('.dropzone input[type=file]').setInputFiles(FASTA);
   await go(page, 'Settings');
   await expect(main.locator('.field > label')).toHaveText(['Analysis name', 'Base frequencies', 'Chain length']);

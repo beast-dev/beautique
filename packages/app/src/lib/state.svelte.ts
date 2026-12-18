@@ -4,6 +4,9 @@ import {
   attachAlignment,
   detachAlignment,
   detectDateSpec,
+  toggleBlock,
+  type BlockDefinition,
+  fileStemOf,
   generate,
   looksLikeTable,
   makeTemplate,
@@ -33,7 +36,8 @@ import {
   type TranslationPack,
   type Slot,
 } from '@beautique/core';
-import { addBuiltinTranslations, builtinModules, defaultTemplate, findTemplate, templateTitle } from '@beautique/modules';
+import { addBuiltinTranslations, builtinBlocks,
+  builtinModules, defaultTemplate, findTemplate, templateTitle } from '@beautique/modules';
 
 /** A registry that the interface follows: what is drawn from it is redrawn when a module is added. */
 class ReactiveRegistry extends ModuleRegistry {
@@ -59,6 +63,16 @@ class ReactiveRegistry extends ModuleRegistry {
     this.version++;
   }
 
+  override addBlock(block: BlockDefinition): void {
+    super.addBlock(block);
+    this.version++;
+  }
+
+  override get blocks(): BlockDefinition[] {
+    void this.version;
+    return super.blocks;
+  }
+
   /** Changes whenever a module or a translation is added: what is made from the registry is then made again. */
   get revision(): number {
     return this.version;
@@ -67,6 +81,7 @@ class ReactiveRegistry extends ModuleRegistry {
 
 export const registry = new ReactiveRegistry();
 for (const module of builtinModules) registry.register(module);
+for (const block of builtinBlocks) registry.addBlock(block);
 addBuiltinTranslations(registry);
 
 /**
@@ -119,6 +134,8 @@ export const STEPS: { id: StepId; guided?: 'also' | 'only' }[] = [
 export interface LoadedModuleFile {
   file: string;
   modules: { id: string; slot: Slot }[];
+  /** The ids of the blocks it offers. */
+  blocks: string[];
   languages: string[];
 }
 
@@ -177,6 +194,8 @@ class AppState {
   private current = $state<StepId>('start');
   /** True while a template is in use and only the settings it asks for are shown. */
   guided = $state(false);
+  /** Whether the analysis was started from a template, whether or not all the steps are shown since. */
+  templated = $state(false);
   /** The title of the built-in template in use, if the analysis started from one. */
   /** The id of the built-in template in use, if the analysis started from one. */
   templateId = $state<string | null>(null);
@@ -201,6 +220,14 @@ class AppState {
     const info = STEPS.find((s) => s.id === step);
     if (this.guided ? !info?.guided : info?.guided === 'only') this.guided = !this.guided;
     this.current = step;
+  }
+
+  /**
+   * Put a block into the analysis as it stands, or take it out if it is in and can be taken out (see
+   * `toggleBlock`). The data that is loaded is kept, and so is the rest of the design.
+   */
+  toggleBlock(block: BlockDefinition): void {
+    toggleBlock(block, registry.blocks, this.doc, { alignments: this.alignments, tables: this.tables });
   }
 
   /** Leave the guided view: show every step, with the settings the template fixed. */
@@ -305,7 +332,7 @@ class AppState {
   }
 
   get fileStem(): string {
-    return this.doc.name || 'analysis';
+    return fileStemOf(this.doc);
   }
 
   private newAlignmentId(): string {
@@ -402,6 +429,7 @@ class AppState {
     this.doc = emptyLists(parsed);
     this.templateId = null;
     this.guided = false;
+    this.templated = false;
     this.step = 'data';
     this.markSaved();
   }
@@ -423,6 +451,7 @@ class AppState {
     if (this.alignments.length > 0 && doc.data.dates.mode === 'auto') this.detectDates();
     this.templateId = id;
     this.guided = guided;
+    this.templated = guided || id !== null;
     this.current = 'data';
     // choosing a template to start from is not work to lose
     if (this.alignments.length === 0 && this.tables.length === 0) this.markSaved();
@@ -447,11 +476,12 @@ class AppState {
     for (const file of [...files]) {
       const url = URL.createObjectURL(new Blob([await file.text()], { type: 'text/javascript' }));
       try {
-        const { modules, translations } = readModuleFile(await import(/* @vite-ignore */ url));
+        const { modules, translations, blocks } = readModuleFile(await import(/* @vite-ignore */ url));
         for (const module of modules) registry.register(module);
+        for (const block of blocks) registry.addBlock(block);
         for (const pack of translations) registry.addTranslations(pack);
         const languages = [...new Set([...modules.flatMap((m) => Object.keys(m.translations ?? {})), ...translations.flatMap((p) => Object.keys(p))])];
-        this.moduleFiles.push({ file: file.name, modules: modules.map(({ id, slot }) => ({ id, slot })), languages });
+        this.moduleFiles.push({ file: file.name, modules: modules.map(({ id, slot }) => ({ id, slot })), blocks: blocks.map(({ id }) => id), languages });
       } catch (e) {
         this.moduleError = { file: file.name, text: errorText(e) };
       } finally {
@@ -513,6 +543,7 @@ class AppState {
   stepOf(issue: Issue): StepId {
     const path = issue.path ?? '';
     if (this.guided && this.template.ask.includes(path)) return 'settings';
+    if (path === 'mcmc.operatorStrategy') return 'operators';
     if (path.startsWith('mcmc.') || path === 'name') return 'mcmc';
     if (path.startsWith('parameters.')) return 'priors';
     if (path.startsWith('operators.')) return 'operators';
@@ -529,6 +560,7 @@ class AppState {
     this.tables = [];
     this.templateId = null;
     this.guided = false;
+    this.templated = false;
     this.current = 'start';
     this.importError = null;
     this.markSaved();

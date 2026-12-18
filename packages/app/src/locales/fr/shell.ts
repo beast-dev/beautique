@@ -26,7 +26,7 @@ export const shell: Partial<Record<keyof typeof en, string>> = {
   'error.dismiss': 'Fermer ce message',
   'error.dismiss.short': 'Fermer',
   'error.inFile': '{file} : {error}',
-  'error.moduleDropped': '{file} semble être un module : les modules se chargent à l’étape Template',
+  'error.moduleDropped': '{file} semble être un module : les modules se chargent à l’étape Project',
 
   'model.model': 'Modèle',
   'model.unavailable': '{module} (non disponible)',

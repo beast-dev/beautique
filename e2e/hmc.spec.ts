@@ -29,7 +29,7 @@ test('switch on Hamiltonian Monte Carlo operators for the models that have them'
   await expect(page.getByText('71 taxa in total')).toBeVisible();
 
   // nothing in the default analysis has gradient-based operators
-  await go(page, 'MCMC');
+  await go(page, 'Operators');
   await expect(main.getByText('No model in this analysis has gradient-based operators.')).toBeVisible();
 
   await go(page, 'Clock');
@@ -42,12 +42,15 @@ test('switch on Hamiltonian Monte Carlo operators for the models that have them'
     .selectOption('treePrior.skygrid');
   await page.getByLabel('Number of population sizes').fill('20');
 
+  // which operators are used is chosen in the Operators step, and not in the MCMC step
   await go(page, 'MCMC');
+  await expect(main.getByLabel('Operators', { exact: true })).toHaveCount(0);
+  await go(page, 'Operators');
   await expect(main.getByText(/Models in this analysis with gradient-based operators: .*Uncorrelated relaxed clock/)).toBeVisible();
   await expect(preview).toContainText('<discretizedBranchRates id="branchRates">');
-  await page.getByLabel('Operators').selectOption('hmc');
-  await expect(main.getByText('HMC(branchRates.rates)')).toBeVisible();
-  await expect(main.getByText('HMC(skygrid.logPopSize, skygrid.precision)')).toBeVisible();
+  await main.getByLabel('Operators', { exact: true }).selectOption('hmc');
+  await expect(main.getByRole('listitem').filter({ hasText: 'HMC(branchRates.rates)' })).toBeVisible();
+  await expect(main.getByRole('listitem').filter({ hasText: 'HMC(skygrid.logPopSize, skygrid.precision)' })).toBeVisible();
   await expect(preview).toContainText('<arbitraryBranchRates id="branchRates" centerAtOne="false">');
   await expect(preview).toContainText('usePreOrder="true"');
   await expect(preview).toContainText('<gammaPrior id="skygrid.precision.prior"');
@@ -73,7 +76,7 @@ test('switch on Hamiltonian Monte Carlo operators for the models that have them'
 
   await go(page, 'MCMC');
   await page.getByLabel('Chain length').fill('2000');
-  await page.getByLabel('Analysis name').fill('YFV_hmc');
+  await page.getByLabel('Output filename stem').fill('YFV_hmc');
   await expect(page.getByRole('navigation').getByTitle('Problems to fix')).toHaveCount(0);
 
   await go(page, 'Generate');

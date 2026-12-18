@@ -83,7 +83,7 @@ test('load metadata, take dates from it, and add discrete and continuous traits'
   await expect(main.getByText('country.clock.rate')).toBeVisible();
   await go(page, 'MCMC');
   await page.getByLabel('Chain length').fill('2000');
-  await page.getByLabel('Analysis name').fill('YFV_m4');
+  await page.getByLabel('Output filename stem').fill('YFV_m4');
   await expect(page.getByRole('navigation').getByTitle('Problems to fix')).toHaveCount(0);
 
   // the project keeps the metadata: the CLI and a reopened project give the same XML

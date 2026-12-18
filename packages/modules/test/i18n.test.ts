@@ -162,9 +162,9 @@ describe('translations that come apart from a module', () => {
 
   it('are read from a file of modules, of translations, or of both', () => {
     const pack = { translations: { fr: { 'substitution.test': { label: 'X' } } } };
-    expect(readModuleFile({ default: jc })).toEqual({ modules: [jc], translations: [] });
-    expect(readModuleFile({ default: pack })).toEqual({ modules: [], translations: [pack.translations] });
-    expect(readModuleFile({ default: [jc, pack] })).toEqual({ modules: [jc], translations: [pack.translations] });
+    expect(readModuleFile({ default: jc })).toEqual({ modules: [jc], translations: [], blocks: [] });
+    expect(readModuleFile({ default: pack })).toEqual({ modules: [], translations: [pack.translations], blocks: [] });
+    expect(readModuleFile({ default: [jc, pack] })).toEqual({ modules: [jc], translations: [pack.translations], blocks: [] });
     expect(() => readModuleFile({ default: { translations: { fr: 'no' } } })).toThrow('Not a translation file');
     expect(() => readModuleFile({ default: { translations: { fr: { 'substitution.test': 'no' } } } })).toThrow('Not a translation file');
     expect(() => readModuleFile({})).toThrow('Not a BEAUtique module file');

@@ -10,8 +10,10 @@ export const smallSteps = {
   'generate.priors.description': 'Description',
   'generate.priors.change': 'Change these in the <step>Priors</step> step.',
 
-  'mcmc.analysis': 'Analysis',
-  'mcmc.name.help': 'BEAST will write {stem}.log, {stem}.trees, {stem}.ops and {stem}.chkpt',
+  'mcmc.analysis': 'Output files',
+  'mcmc.stem.label': 'Output filename stem',
+  'mcmc.stem.help': 'BEAST will write {stem}.log, {stem}.trees, {stem}.ops and {stem}.chkpt. It is made from the analysis name of the Project step unless another is typed here.',
+  'start.name.help': 'The files that are saved and those BEAST writes are named after it: {stem}.xml, {stem}.log and so on.',
   'mcmc.hmc.inUse': 'Hamiltonian Monte Carlo operators in this analysis:',
   'mcmc.hmc.available':
     'Models in this analysis with gradient-based operators: {models}. Some use them only with particular settings; the Operators step shows what is in use.',
@@ -99,13 +101,25 @@ export const smallSteps = {
   'saveTemplate.yes': 'Yes',
   'saveTemplate.no': 'No',
 
-  'start.about': 'templates',
-  'start.info':
-    'A template is a ready-made design for an analysis. It asks for a few settings and takes care of the rest; you can still see and change everything by showing all the steps. Any analysis can be saved as a template of your own, in the Save as template step when all steps are shown.',
-  'start.choose': 'Choose a design for the analysis.',
-  'start.dataKept': 'The data you have loaded are kept.',
-  'start.openFile': 'Open a template file',
-  'start.stepByStep': 'Design the analysis step by step',
+  'start.blocks': 'Blocks',
+  'start.blocks.about': 'blocks',
+  'start.blocks.info':
+    'A block is a ready-made part of an analysis. Choosing one sets that part of the design, keeps the rest and keeps the data you have loaded; everything it sets can be seen and changed in the other steps. A block that is in the analysis is shown pressed. Some are taken out by choosing another of their kind; those that add something, such as a trait, are taken out by pressing them again. Modules that are loaded can offer blocks of their own.',
+  'start.blocks.intro': 'Build the analysis by choosing blocks: one of each kind, in any combination.',
+  'start.blocks.conflict': 'Cannot be used with {blocks}',
+  'start.blocks.category.substitution': 'Substitution process',
+  'start.blocks.category.clock': 'Molecular clock',
+  'start.blocks.category.tree': 'Tree model',
+  'start.blocks.category.traits': 'Trait evolution',
+  'start.drop': '<strong>Open a project file</strong> or drop it here',
+  'start.drop.help': 'A project saved from BEAUtique, with its data and settings.',
+  'start.project': 'Project',
+  'start.project.authors': 'Authors',
+  'start.project.description': 'Description',
+  'start.project.optional': 'These are optional, and are kept with the project.',
+  'start.template': 'Template',
+  'start.template.inUse': 'This analysis was started from a template.',
+  'start.template.remove': 'Remove template',
   'start.modules': 'Extra modules',
   'start.modules.about': 'extra modules',
   'start.modules.info':
@@ -114,6 +128,7 @@ export const smallSteps = {
   'start.modules.trust': 'A module is a program that runs in this page. Load only files from people you trust.',
   'start.modules.module': 'Module',
   'start.modules.kind': 'Kind',
+  'start.modules.block': 'Block',
   'start.modules.file': 'File',
   'start.modules.translations': 'Translations of modules ({languages})',
 } satisfies Record<string, string>;

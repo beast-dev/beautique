@@ -703,6 +703,14 @@ ul.templates {
   gap: 0.6rem;
 }
 
+/* the heading of a category of blocks */
+.card h3 + ul.templates {
+  margin-top: 0.3rem;
+}
+ul.templates button:disabled span {
+  color: inherit;
+}
+
 ul.templates button {
   display: flex;
   flex-direction: column;
@@ -1547,4 +1555,16 @@ main > .card.fill.taxa.headed {
 }
 .field span.label {
   font-weight: 600;
+}
+
+/* the authors of a project: a line as wide as the description under it */
+#project-authors {
+  width: 100%;
+  max-width: 40rem;
+}
+
+/* the name of the analysis and the stem of the output file names: the width of the card, as names can be long */
+.field input#field-name,
+.field input#field-file-stem {
+  width: 100%;
 }
