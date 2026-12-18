@@ -1,7 +1,7 @@
 <script lang="ts" module>
   import type { Taxon } from '@beautique/core';
 
-  /** A column of the table of taxa, between the taxon's name and its status. */
+  /** A column of the table of taxa, between the taxon's label (or its key) and its status. */
   export interface TaxaColumn {
     id: string;
     /** The heading. */
@@ -22,6 +22,49 @@
     search?: boolean;
     /** A long value is cut short, with the whole of it in its tooltip. */
     truncate?: boolean;
+    /** How it is listed among the columns to select by, where that says more than the heading, and under what. */
+    menuLabel?: string;
+    group?: string;
+  }
+
+  /** The ways a taxon's value in a column is compared with what is typed, to select taxa. */
+  const OPERATORS = ['contains', 'notContains', 'is', 'isNot', 'startsWith', 'endsWith', 'lessThan', 'greaterThan', 'empty', 'notEmpty'] as const;
+  type Operator = (typeof OPERATORS)[number];
+  /** Those that need nothing typed. */
+  const UNARY: Operator[] = ['empty', 'notEmpty'];
+
+  /** Less than zero when a value comes before another: as numbers when both are, otherwise as text. */
+  function order(a: string, b: string): number {
+    const [x, y] = [Number(a), Number(b)];
+    if (Number.isFinite(x) && Number.isFinite(y)) return x - y;
+    return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+  }
+
+  /** Whether any of a taxon's values meets the comparison; the negative ones, whether none meets its opposite. */
+  function meets(values: string[], operator: Operator, text: string): boolean {
+    const some = (test: (value: string) => boolean): boolean => values.some((value) => test(value.trim().toLowerCase()));
+    switch (operator) {
+      case 'contains':
+        return some((value) => value.includes(text));
+      case 'notContains':
+        return !some((value) => value.includes(text));
+      case 'is':
+        return some((value) => value === text);
+      case 'isNot':
+        return !some((value) => value === text);
+      case 'startsWith':
+        return some((value) => value.startsWith(text));
+      case 'endsWith':
+        return some((value) => value.endsWith(text));
+      case 'lessThan':
+        return some((value) => value !== '' && order(value, text) < 0);
+      case 'greaterThan':
+        return some((value) => value !== '' && order(value, text) > 0);
+      case 'empty':
+        return !some((value) => value !== '');
+      case 'notEmpty':
+        return some((value) => value !== '');
+    }
   }
 </script>
 
@@ -37,12 +80,14 @@
     columns: TaxaColumn[];
     /** The explanation behind the (i) button of the bar. */
     info: string;
+    /** The columns taxa can be selected by, whether shown or not: those of the table, unless given. */
+    fields?: TaxaColumn[];
     /** More controls for the bar, before the buttons that exclude and include. */
     tools?: Snippet;
     /** Whether the number of taxa is given under the table. */
     total?: boolean;
   }
-  let { columns, info, tools, total = true }: Props = $props();
+  let { columns, info, fields, tools, total = true }: Props = $props();
 
   /** The room the name of a taxon is given, in rem, before the table scrolls sideways. */
   const NAME_WIDTH = 12;
@@ -50,6 +95,14 @@
 
   let sort = $state<{ column: string; descending: boolean } | null>(null);
   let filter = $state('');
+  /** What taxa are selected by: the id of a column, `label` for the first column, or nothing for any column. */
+  let chosenField = $state('');
+  let operator = $state<Operator>('contains');
+  const selectable = $derived(fields ?? columns);
+  const groups = $derived([...new Set(selectable.map((column) => column.group ?? ''))]);
+  /** The column selected by, while it is still there. */
+  const field = $derived(chosenField === 'label' ? 'label' : (selectable.find((column) => column.id === chosenField) ?? null));
+  const unary = $derived(UNARY.includes(operator));
   /** The keys of the selected rows. */
   const picked = new SvelteSet<string>();
   /** Where a run selected with shift or by dragging starts. */
@@ -58,6 +111,8 @@
   let drag: { from: number; base: string[] } | null = null;
   let pressed = false;
 
+  /** Whether the taxa go by their keys alone in the BEAST file, and so here; otherwise by their labels. */
+  const byKey = $derived(app.doc.data.taxonIdStyle === 'key');
   const excludedKeys = $derived(new Set(app.preview.excluded.map((taxon) => taxon.key)));
   /** All the taxa, whether in the analysis or excluded from it, in the order of the data or as sorted. */
   const rows = $derived.by(() => {
@@ -91,18 +146,22 @@
   const sorted = (column: string): 'ascending' | 'descending' | 'none' =>
     sort?.column === column ? (sort.descending ? 'descending' : 'ascending') : 'none';
 
-  /** Select the taxa whose labels, or whose values in the columns that are searched, contain the text. */
+  /**
+   * Select the taxa whose value in the chosen column meets the comparison with the text. With no column
+   * chosen, their labels and their values in the columns that are searched are all looked at.
+   */
   function pickMatching(): void {
     const text = filter.trim().toLowerCase();
     picked.clear();
     anchor = null;
-    if (text === '') return;
+    // nothing typed selects nothing, unless the comparison needs nothing; nor is everything "empty" in any column
+    if (unary ? field === null : text === '') return;
     const searched = columns.filter((column) => column.search);
-    for (const taxon of rows) {
-      if (taxon.label.toLowerCase().includes(text) || searched.some((column) => column.text(taxon).toLowerCase().includes(text))) {
-        picked.add(taxon.key);
-      }
-    }
+    const values = (taxon: Taxon): string[] =>
+      field === null
+        ? [taxon.label, taxon.id, ...searched.map((column) => column.text(taxon))]
+        : [field === 'label' ? taxon.id : field.text(taxon)];
+    for (const taxon of rows) if (meets(values(taxon), operator, text)) picked.add(taxon.key);
   }
 
   function pickRange(from: number, to: number, base: string[]): void {
@@ -157,16 +216,41 @@
 <svelte:window onpointerup={() => (drag = null)} onpointercancel={() => (drag = null)} />
 
 <div class="control toolbar">
-  <label for="taxa-filter">{t('taxa.select.label')}</label>
-  <input
-    id="taxa-filter"
-    type="search"
-    aria-label={t('taxa.select.containing')}
-    bind:value={filter}
-    oninput={pickMatching}
-    placeholder={t('taxa.select.placeholder')}
-  />
-  <span class="help" aria-live="polite">{t('taxa.select.count', { n: picked.size })}</span>
+  <span class="select-by">
+    <label for="taxa-filter">{t('taxa.select.label')}</label>
+    <select aria-label={t('taxa.select.column')} bind:value={chosenField} onchange={pickMatching}>
+      <option value="">{t('taxa.select.any')}</option>
+      <option value="label">{t(byKey ? 'taxa.column.key' : 'taxa.column.label')}</option>
+      {#each groups as group (group)}
+        {#if group === ''}
+          {#each selectable.filter((column) => !column.group) as column (column.id)}
+            <option value={column.id}>{column.menuLabel ?? column.label}</option>
+          {/each}
+        {:else}
+          <optgroup label={group}>
+            {#each selectable.filter((column) => column.group === group) as column (column.id)}
+              <option value={column.id}>{column.menuLabel ?? column.label}</option>
+            {/each}
+          </optgroup>
+        {/if}
+      {/each}
+    </select>
+    <select aria-label={t('taxa.select.operator')} bind:value={operator} onchange={pickMatching}>
+      {#each OPERATORS as value (value)}
+        <option {value} disabled={field === null && UNARY.includes(value)}>{t(`taxa.select.op.${value}`)}</option>
+      {/each}
+    </select>
+    <input
+      id="taxa-filter"
+      type="search"
+      aria-label={t('taxa.select.containing')}
+      bind:value={filter}
+      oninput={pickMatching}
+      disabled={unary}
+      placeholder={field === null ? t('taxa.select.placeholder') : t('taxa.select.value')}
+    />
+    <span class="help" aria-live="polite">{t('taxa.select.count', { n: picked.size })}</span>
+  </span>
   <span class="spacer"></span>
   {@render tools?.()}
   <button onclick={() => setExcluded(toExclude, true)} disabled={toExclude.length === 0} title={t('taxa.exclude.title')}>
@@ -182,8 +266,8 @@
     <thead>
       <tr>
         <th aria-sort={sorted('taxon')}>
-          <button class="sort" onclick={() => sortBy('taxon')} title={t('taxa.sort.taxon')}>
-            {t('taxa.column.taxon')}<span class="arrow" aria-hidden="true">{arrow('taxon')}</span>
+          <button class="sort" onclick={() => sortBy('taxon')} title={t(byKey ? 'taxa.sort.key' : 'taxa.sort.label')}>
+            {t(byKey ? 'taxa.column.key' : 'taxa.column.label')}<span class="arrow" aria-hidden="true">{arrow('taxon')}</span>
           </button>
         </th>
         {#each columns as column (column.id)}

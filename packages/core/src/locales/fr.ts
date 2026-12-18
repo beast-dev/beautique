@@ -187,6 +187,7 @@ export const fr: CoreCatalog = {
   'data.rowsAdded': '{n} lignes de « {table} » concernent des taxons sans séquence ; ces taxons sont ajoutés à l’analyse',
   'data.taxonId': 'L’identifiant de taxon « {id} » n’est pas unique',
   'data.dateColumn': 'Choisir la colonne de métadonnées qui contient les dates d’échantillonnage',
+  'data.labelColumn': 'Les étiquettes des taxons sont composées avec la colonne de métadonnées {column}, absente des données',
   'data.undated': 'Aucune date n’a pu être lue pour {n} des {total} taxons ({examples})',
   'data.undatedLabels': 'Aucune date n’a pu être lue dans {n} des {total} étiquettes de taxon ({examples})',
   'data.noSequence': '{n} taxons n’ont pas de séquence dans « {alignment} » et seront écrits comme données manquantes',

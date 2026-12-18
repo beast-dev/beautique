@@ -202,6 +202,7 @@ export const en = {
   'data.rowsAdded': '{n} rows of "{table}" are for taxa with no sequence; they are added to the analysis',
   'data.taxonId': 'Taxon id "{id}" is not unique',
   'data.dateColumn': 'Choose the metadata column that holds the sampling dates',
+  'data.labelColumn': 'The taxon labels are made with the metadata column {column}, which is not in the data',
   'data.undated': 'No date could be read for {n} of {total} taxa ({examples})',
   'data.undatedLabels': 'No date could be read from {n} of {total} taxon labels ({examples})',
   'data.noSequence': '{n} taxa have no sequence in "{alignment}" and will be written as missing data',

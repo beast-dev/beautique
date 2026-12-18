@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { formatCalendarDate, splitLabel, valueReader, type AlignmentData, type MetadataTable, type Taxon } from '@beautique/core';
+  import { formatCalendarDate, splitLabel, valueReader, type AlignmentData, type LabelField, type MetadataTable, type Taxon } from '@beautique/core';
   import ColumnMenu, { type ColumnOption } from '../lib/ColumnMenu.svelte';
   import TaxaTable, { type TaxaColumn } from '../lib/TaxaTable.svelte';
   import { app } from '../lib/state.svelte';
@@ -71,9 +71,11 @@
   /** Every column that can be shown, with how it is listed in the menu. */
   const available = $derived.by((): (TaxaColumn & ColumnOption)[] => {
     const taxon = t('data.taxa.group.taxon');
-    const all: (TaxaColumn & ColumnOption)[] = [
-      { id: 'key', label: t('data.taxa.column.key'), group: taxon, text: (x) => x.key, width: 9, search: true, truncate: true },
-    ];
+    const all: (TaxaColumn & ColumnOption)[] = [];
+    // the key is the first column when the taxa go by it
+    if (app.doc.data.taxonIdStyle !== 'key') {
+      all.push({ id: 'key', label: t('data.taxa.column.key'), group: taxon, text: (x) => x.key, width: 9, search: true, truncate: true });
+    }
     if ([...app.preview.taxa, ...app.preview.excluded].some((x) => x.date !== undefined)) {
       all.push({
         id: 'date',
@@ -121,6 +123,27 @@
     return (metadata.length > 0 ? metadata : ids.filter((id) => id.startsWith('field:'))).slice(0, SHOWN_AT_FIRST);
   });
   const columns = $derived(available.filter((column) => shown.includes(column.id)));
+
+  // ---- the label: as in the sequence file, or the taxon key and then metadata columns ----
+  const labelFields = $derived(app.doc.data.labelFields ?? []);
+  const sameField = (a: LabelField, b: LabelField): boolean => a.table === b.table && a.column === b.column;
+  /** The metadata columns that can still be added to the label. */
+  const fieldOptions = $derived(
+    app.tables.flatMap((table) =>
+      table.columns
+        .filter((_, i) => i !== table.keyColumn)
+        .map((column): LabelField => ({ table: table.id, column }))
+        .filter((field) => !labelFields.some((other) => sameField(other, field)))
+        .map((field) => ({ field, group: table.name })),
+    ),
+  );
+  function addLabelField(field: LabelField): void {
+    app.doc.data.labelFields = [...labelFields, field];
+  }
+  function removeLabelField(field: LabelField): void {
+    const left = labelFields.filter((other) => !sameField(other, field));
+    app.doc.data.labelFields = left.length > 0 ? left : undefined;
+  }
 </script>
 
 {#if app.guided}<TemplateNeeds />{/if}
@@ -259,7 +282,57 @@
         </select>
       </div>
     </div>
-    <TaxaTable {columns} info={t('taxa.excluding.info') + ' ' + t('data.taxa.columns.info')} total={false}>
+    {#if app.doc.data.taxonIdStyle === 'label' && (app.tables.length > 0 || labelFields.length > 0)}
+      <div class="field">
+        <span class="label" id="label-fields">{t('data.taxa.label')}</span>
+        <Info about={t('data.taxa.label.about')}>{t('data.taxa.label.info')}</Info>
+        <div class="control label-builder" role="group" aria-labelledby="label-fields">
+          <span class="chip fixed">{t('data.taxa.label.key')}</span>
+          {#each labelFields as field (field.table + '\n' + field.column)}
+            <span class="delimiter mono" aria-hidden="true">|</span>
+            <span class="chip">
+              {field.column}
+              <button class="remove" aria-label={t('data.taxa.label.remove', { column: field.column })} onclick={() => removeLabelField(field)}
+                >×</button
+              >
+            </span>
+          {/each}
+          {#if fieldOptions.length > 0}
+            <span class="delimiter mono" aria-hidden="true">|</span>
+            <select
+              aria-label={t('data.taxa.label.adding')}
+              value=""
+              onchange={(e) => {
+                const option = fieldOptions[Number(e.currentTarget.value)];
+                e.currentTarget.value = '';
+                if (option) addLabelField(option.field);
+              }}
+            >
+              <option value="">{t('data.taxa.label.add')}</option>
+              {#each app.tables as table (table.id)}
+                {#if app.tables.length > 1}
+                  <optgroup label={table.name}>
+                    {#each fieldOptions as option, i (i)}
+                      {#if option.field.table === table.id}<option value={String(i)}>{option.field.column}</option>{/if}
+                    {/each}
+                  </optgroup>
+                {:else}
+                  {#each fieldOptions as option, i (i)}<option value={String(i)}>{option.field.column}</option>{/each}
+                {/if}
+              {/each}
+            </select>
+          {/if}
+        </div>
+        <p class="help">
+          {#if labelFields.length === 0}
+            {t('data.taxa.label.file')}
+          {:else if app.preview.taxa.length > 0}
+            <T key="data.taxa.label.example" params={{ example: app.preview.taxa[0].id }} />
+          {/if}
+        </p>
+      </div>
+    {/if}
+    <TaxaTable {columns} fields={available} info={t('taxa.excluding.info') + ' ' + t('data.taxa.columns.info')} total={false}>
       {#snippet tools()}
         <ColumnMenu options={available} chosen={shown} onchange={(chosen) => (app.taxaColumns = chosen)} />
       {/snippet}

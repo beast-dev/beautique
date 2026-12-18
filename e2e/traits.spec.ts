@@ -126,7 +126,7 @@ test('the table of taxa of the Data step shows chosen metadata columns, and excl
   // with sequences alone, the fields of the labels are the columns
   await page.locator('.dropzone input[type=file]').setInputFiles(FASTA);
   await expect(rows).toHaveCount(71);
-  await expect(headings).toHaveText(['Taxon', 'Field 1', 'Field 2', 'Field 3', 'Field 4', 'Status']);
+  await expect(headings).toHaveText(['Label', 'Field 1', 'Field 2', 'Field 3', 'Field 4', 'Status']);
   // with metadata, its first columns are
   await page.locator('.dropzone input[type=file]').setInputFiles(METADATA);
   await expect(headings).toHaveCount(6);
@@ -136,10 +136,10 @@ test('the table of taxa of the Data step shows chosen metadata columns, and excl
   await main.getByRole('button', { name: 'Columns' }).click();
   const list = page.getByRole('group', { name: 'Columns to show' });
   await list.getByRole('button', { name: 'Show none' }).click();
-  await expect(headings).toHaveText(['Taxon', 'Status']);
+  await expect(headings).toHaveText(['Label', 'Status']);
   await list.getByLabel('Taxon key').check();
   await list.getByLabel('country').check();
-  await expect(headings).toHaveText(['Taxon', 'Taxon key', 'country', 'Status']);
+  await expect(headings).toHaveText(['Label', 'Taxon key', 'country', 'Status']);
   if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'data-taxa-columns.png') });
   await page.keyboard.press('Escape');
   await expect(list).toHaveCount(0);
@@ -158,9 +158,60 @@ test('the table of taxa of the Data step shows chosen metadata columns, and excl
   await go(page, 'Taxa and dates');
   await expect(main.getByText('69 taxa in the analysis, 2 excluded.')).toBeVisible();
   await go(page, 'Data');
-  await expect(headings).toHaveText(['Taxon', 'Taxon key', 'country', 'Status']);
+  await expect(headings).toHaveText(['Label', 'Taxon key', 'country', 'Status']);
   await page.getByLabel('Select taxa containing').fill('uganda');
   await page.getByRole('button', { name: 'Include 2' }).click();
   await expect(page.getByText('71 taxa in total')).toBeVisible();
+
+  // taxa are selected by what a column holds, whether the column is shown or not
+  const by = page.getByLabel('Column to select taxa by');
+  const how = page.getByLabel('How the column is compared');
+  const typed = page.getByLabel('Select taxa containing');
+  const selected = main.locator('table.rows tbody tr.selected');
+  await typed.fill('');
+  await by.selectOption({ label: 'country' });
+  await how.selectOption({ label: 'is' });
+  await typed.fill('brazil');
+  await expect(selected).toHaveCount(21);
+  await how.selectOption({ label: 'is not' });
+  await expect(selected).toHaveCount(50);
+  await how.selectOption({ label: 'starts with' });
+  await typed.fill('u');
+  await expect(selected).toHaveCount(2);
+  // numbers are compared as numbers
+  await by.selectOption({ label: 'year' });
+  await how.selectOption({ label: 'is less than' });
+  await typed.fill('1950');
+  await expect(selected).toHaveCount(3);
+  await expect(main.getByText('3 selected')).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'data-select.png') });
+  await how.selectOption({ label: 'is empty' });
+  await expect(typed).toBeDisabled();
+  await expect(selected).toHaveCount(0);
+  await how.selectOption({ label: 'is not empty' });
+  await expect(selected).toHaveCount(71);
+  // with any column, what is typed is looked for in the label and in the columns shown
+  await by.selectOption({ label: 'Any column' });
+  await expect(how).toHaveValue('notEmpty');
+  await how.selectOption({ label: 'contains' });
+  await typed.fill('');
+
+  // the label is as in the file, or made of the taxon key and metadata columns
+  await main.getByRole('button', { name: 'Label', exact: true }).click();
+  await expect(rows.first().getByRole('cell').first()).toHaveText('1940_AF369693_M112_4_Sudan');
+  const builder = main.getByRole('group', { name: 'Label' });
+  await builder.getByLabel('Add a metadata column to the label').selectOption({ label: 'country' });
+  await builder.getByLabel('Add a metadata column to the label').selectOption({ label: 'year' });
+  await expect(rows.first().getByRole('cell').first()).toHaveText('1940_AF369693_M112_4_Sudan|Sudan|1940');
+  await expect(main.getByText('For example: 2009_TVP11767_Trinidad|Trinidad|2009')).toBeVisible();
+  await expect(preview).toContainText('<taxon id="2009_TVP11767_Trinidad|Trinidad|2009">');
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'data-label.png') });
+  await builder.getByRole('button', { name: 'Remove country from the label' }).click();
+  await expect(preview).toContainText('<taxon id="2009_TVP11767_Trinidad|2009">');
+  // with the key alone, the first column is the key and there is no label to build
+  await page.getByLabel('Taxon names in the BEAST file').selectOption('key');
+  await expect(headings).toHaveText(['Taxon key▲', 'country', 'Status']);
+  await expect(builder).toHaveCount(0);
+  await expect(preview).toContainText('<taxon id="2009_TVP11767_Trinidad">');
   expect(problems).toEqual([]);
 });

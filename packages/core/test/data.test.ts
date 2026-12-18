@@ -74,6 +74,27 @@ describe('taxa', () => {
     expect(issues.map((i) => i.severity)).toEqual(['warning', 'warning']);
   });
 
+  it('makes labels from the taxon key and metadata columns, and still reads dates from the labels of the file', () => {
+    const data = {
+      alignments: [alignment('s1', ['A|2001', 'B|2002'])],
+      tables: [{ id: 't1', name: 't1', columns: ['id', 'country', 'host'], rows: [['A', 'Peru', 'human'], ['B', 'Chile', '']], keyColumn: 0 }],
+      dates: { mode: 'labelField' as const, delimiter: '|', field: 1 },
+      taxonIdStyle: 'label' as const,
+      labelFields: [{ table: 't1', column: 'host' }, { table: 't1', column: 'country' }],
+    };
+    const { taxa, issues } = deriveTaxa(data);
+    expect(taxa.map((t) => [t.id, t.label, t.date])).toEqual([
+      ['A|human|Peru', 'A|2001', 2001],
+      ['B||Chile', 'B|2002', 2002],
+    ]);
+    expect(issues).toEqual([]);
+    // the fields are for the full label only, and a column that is not in the data is an error
+    expect(deriveTaxa({ ...data, taxonIdStyle: 'key' }).taxa.map((t) => t.id)).toEqual(['A', 'B']);
+    expect(deriveTaxa({ ...data, labelFields: [{ table: 't1', column: 'gone' }] }).issues.map((i) => i.message)).toEqual([
+      'The taxon labels are made with the metadata column gone, which is not in the data',
+    ]);
+  });
+
   it('reports duplicate taxa and unreadable dates as errors', () => {
     const { issues } = deriveTaxa({
       alignments: [alignment('s1', ['A|2001', 'A|2001', 'B|unknown'])],

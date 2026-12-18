@@ -349,6 +349,9 @@ class AppState {
 
   removeTable(id: string): void {
     this.tables = this.tables.filter((t) => t.id !== id);
+    // labels are no longer made from its columns
+    const fields = this.doc.data.labelFields?.filter((field) => field.table !== id);
+    this.doc.data.labelFields = fields && fields.length > 0 ? fields : undefined;
     if (this.doc.data.dates.mode === 'column' && this.doc.data.dates.table === id) this.detectDates();
   }
 

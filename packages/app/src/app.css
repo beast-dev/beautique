@@ -1023,15 +1023,40 @@ main > .card.fill.taxa .scroller thead th {
 .toolbar {
   margin-bottom: 0.5rem;
 }
-/* the bar stays on one line: the box that is typed in gives way to the buttons */
+/*
+ * What selects the taxa stays together on a line: the box that is typed in gives way to the menus. The
+ * buttons follow on the same line where there is room, and otherwise at the right of a line of their own.
+ */
 .toolbar {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
+  row-gap: 0.4rem;
   white-space: nowrap;
+}
+.toolbar .select-by {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.toolbar .select-by select {
+  flex: 0 1 auto;
+  min-width: 4.5rem;
+  max-width: 8rem;
+  text-overflow: ellipsis;
+}
+/* the comparison is read in full: the name of the column is what gives way */
+.toolbar .select-by select + select {
+  flex: none;
+  max-width: none;
 }
 .toolbar input[type='search'] {
   flex: 0 1 12rem;
   min-width: 5rem;
   width: 12rem;
+}
+.toolbar .spacer {
+  flex: 1 0 0;
 }
 /* rows that are selected by clicking and dragging */
 table.rows {
@@ -1451,4 +1476,44 @@ main > .card.fill.taxa.headed {
   margin: 0.45rem 0 0;
   padding-top: 0.35rem;
   border-top: 1px solid var(--border);
+}
+
+/* The label made of fields: the taxon key, then each metadata column added, with the delimiter between. */
+.label-builder {
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.label-builder .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.12rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  font-size: 0.85rem;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.label-builder .chip.fixed {
+  background: var(--code-bg);
+  color: var(--muted);
+}
+.label-builder .chip button.remove {
+  padding: 0 0.15rem;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1;
+}
+.label-builder .chip button.remove:not(.link):not(.primary):not(.info-button):hover:not(:disabled) {
+  background: none;
+  color: var(--error);
+}
+.label-builder .delimiter {
+  color: var(--muted);
+}
+.field span.label {
+  font-weight: 600;
 }

@@ -91,13 +91,27 @@ export interface DateSpec {
 
 export type TaxonIdStyle = 'label' | 'key';
 
+/** A column of a metadata table that gives a field of the taxon labels. */
+export interface LabelField {
+  table: string;
+  column: string;
+}
+
+/** What stands between the fields of a label made from metadata. */
+export const LABEL_FIELD_DELIMITER = '|';
+
 export interface DataSection {
   alignments: AlignmentData[];
   /** Metadata tables. Their taxa are added to those of the alignments. */
   tables?: MetadataTable[];
   dates: DateSpec;
-  /** Whether XML taxon ids are the full original label or only the key. */
+  /** Whether XML taxon ids are the full label or only the key. */
   taxonIdStyle: TaxonIdStyle;
+  /**
+   * For the full label: metadata columns to make it from, in place of the label of the sequence file.
+   * The label is then the taxon key followed by the taxon's value in each, with `|` between them.
+   */
+  labelFields?: LabelField[];
   /** Keys of the taxa left out of the analysis: they and their data are not written to the BEAST file. */
   excluded?: string[];
 }
@@ -358,6 +372,20 @@ export function deriveTaxa(data: DataSection): DerivedTaxa {
     }
     if (unmatched > 0 && data.alignments.length > 0) {
       issues.push(issue('warning', msg(table.addsTaxa === false ? 'data.rowsIgnored' : 'data.rowsAdded', { n: unmatched, table: table.name })));
+    }
+  }
+
+  // A label made from metadata: the key, then the value in each column (nothing where there is none).
+  if (data.taxonIdStyle === 'label' && data.labelFields && data.labelFields.length > 0) {
+    const sources = data.labelFields.map((f): ValueSource => ({ kind: 'column', table: f.table, column: f.column }));
+    for (const source of sources) {
+      if (!sourceExists(data, source) && source.kind === 'column') {
+        issues.push(issue('error', msg('data.labelColumn', { column: source.column })));
+      }
+    }
+    const read = valueReader(data);
+    for (const taxon of byKey.values()) {
+      taxon.id = [taxon.key, ...sources.map((source) => read(taxon, source) ?? '')].join(LABEL_FIELD_DELIMITER);
     }
   }
 
