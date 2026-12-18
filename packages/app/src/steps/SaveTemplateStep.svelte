@@ -23,6 +23,48 @@
     (app.doc.template ??= { ask: [] }).description = text;
   }
 
+  /** A word of a command as a shell takes it: in single quotes when it has anything a shell would read. */
+  const quote = (word: string): string => (/^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`);
+
+  /** A setting's value as `--set` takes it: the names of taxon sets and timelines, not their ids. */
+  function argument({ field, value }: SettingInfo): string {
+    const given = value ?? ('default' in field ? field.default : undefined);
+    if (field.type === 'taxonSetRef' || field.type === 'timelineRef') {
+      const items = field.type === 'taxonSetRef' ? app.refs.taxonSets : app.refs.timelines;
+      return (Array.isArray(given) ? given : given === undefined || given === null ? [] : [given]).map((id) => items.find((i) => i.id === id)?.name ?? String(id)).join(',');
+    }
+    return given === undefined || given === null ? '' : String(given);
+  }
+
+  /**
+   * A command that uses the template as it would be saved now: the data it needs, and each setting it
+   * asks for, with the value the setting has here to be changed for another.
+   */
+  const command = $derived.by(() => {
+    const template = makeTemplate($state.snapshot(app.doc) as AnalysisDocument);
+    const usesTable =
+      template.data.dates.mode === 'column' || (template.traits ?? []).some((trait) => trait.sources.some((source) => source.kind === 'column'));
+    const settings = groups.flatMap(([, list]) => list).filter((setting) => setting.ask);
+    const lines = [
+      'beautique generate',
+      ...app.moduleFiles.filter((file) => file.modules.length > 0).map((file) => `--module ${quote(file.file)}`),
+      `--template ${quote(`${app.fileStem}.template.json`)}`,
+      `--data ${t('saveTemplate.command.sequences')}`,
+      ...(usesTable ? [`--metadata ${t('saveTemplate.command.metadata')}`] : []),
+      ...settings.map((setting) =>
+        setting.path === 'name' ? `--name ${quote(argument(setting) || 'analysis')}` : `--set ${quote(`${setting.path}=${argument(setting)}`)}`,
+      ),
+      `--output ${quote(`${app.fileStem}.xml`)}`,
+    ];
+    return lines.join(' \\\n  ');
+  });
+  let copied = $state(false);
+  async function copy(): Promise<void> {
+    await navigator.clipboard.writeText(command);
+    copied = true;
+    setTimeout(() => (copied = false), 1500);
+  }
+
   /** A setting's value in words. */
   function show({ field, value }: SettingInfo): string {
     if (value === undefined || value === null || value === '') return '';
@@ -55,6 +97,17 @@
     </ul>
   {/if}
   <button class="primary" onclick={() => app.saveTemplate()}>{t('saveTemplate.download', { file: `${app.fileStem}.template.json` })}</button>
+</section>
+
+<section class="card">
+  <h2>
+    {t('saveTemplate.command')}
+    <Info about={t('saveTemplate.command.about')}>{t('saveTemplate.command.info')}</Info>
+  </h2>
+  <pre class="command">{command}</pre>
+  <div class="control">
+    <button onclick={copy}>{t(copied ? 'saveTemplate.command.copied' : 'saveTemplate.command.copy')}</button>
+  </div>
 </section>
 
 <section class="card fill" class:long={groups.reduce((rows, [, settings]) => rows + 1 + settings.length, 0) > LONG_TABLE}>

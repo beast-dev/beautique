@@ -1568,3 +1568,16 @@ main > .card.fill.taxa.headed {
 .field input#field-file-stem {
   width: 100%;
 }
+
+/* a command to copy: as typed, a line for each option */
+pre.command {
+  margin: 0.3rem 0 0.6rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--code-bg);
+  font-size: 0.82rem;
+  overflow-x: auto;
+  user-select: text;
+  -webkit-user-select: text;
+}

@@ -156,6 +156,16 @@ test('load a module file, save the design as a template and use the template', a
   await page.getByLabel('What the template is for').fill('TN93 with a strict clock, for testing.');
   await expect(page.getByLabel('Ask for Analysis name')).toBeChecked();
   await page.getByLabel('Ask for Base frequencies').check();
+  // the command that uses the template: the module it needs, the data, and each setting that is asked for
+  const command = main.locator('pre.command');
+  await expect(command).toContainText('beautique generate \\\n  --module tn93.module.js \\\n  --template YFV.template.json \\\n  --data <sequences.fasta> \\\n  --name YFV');
+  await expect(command).toContainText('--set models.substitution.frequencies=estimated');
+  await expect(command).toContainText('--set mcmc.chainLength=2000');
+  await expect(command).toContainText('--output YFV.xml');
+  await expect(command).not.toContainText('--metadata');
+  await page.getByLabel('Ask for Base frequencies').uncheck();
+  await expect(command).not.toContainText('frequencies');
+  await page.getByLabel('Ask for Base frequencies').check();
   if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'template-save.png') });
   await saveDownload(page, 'Download YFV.template.json', template);
   const saved = JSON.parse(readFileSync(template, 'utf8'));
