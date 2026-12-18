@@ -281,9 +281,10 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
   }
 
   // ---- the origin of the time scale --------------------------------------------
-  // A date that stands as the present. It is used only when the tips are dated and it is not before the most recent of them.
+  // A date that stands as the present. It is used only when the tips are dated and it is not before the most recent of them;
+  // and not with times before present, which are counted back from the most recent sample.
   let origin: TimeOrigin | undefined;
-  const readOrigin = parseOrigin(doc.timeOrigin, msg('subject.originDate'));
+  const readOrigin = timeScaleOf(doc) === 'age' ? {} : parseOrigin(doc.timeOrigin, msg('subject.originDate'));
   if (readOrigin.problem) error(readOrigin.problem, 'dates');
   else if (readOrigin.origin && hasData) {
     if (data.dateRange === undefined) {

@@ -49,9 +49,12 @@ export const timelineSteps: Partial<Record<keyof typeof en, string>> = {
 
   // ---- Timelines: the table of epochs
   'timelines.table.epoch': 'Époque',
-  'timelines.table.covers': 'Période couverte',
-  'timelines.table.from': 'De (années en arrière)',
-  'timelines.table.to': 'À (années en arrière)',
+  'timelines.table.from': 'De',
+  'timelines.table.from.year': 'De (année décimale)',
+  'timelines.table.from.ago': 'De (années en arrière)',
+  'timelines.table.to': 'À',
+  'timelines.table.to.year': 'À (année décimale)',
+  'timelines.table.to.ago': 'À (années en arrière)',
   'timelines.after':
     '{n, plural, one {Une transition se situe} other {# transitions se situent}} après le tip le plus récent, là où il n’y a pas d’arbre. {n, plural, one {Elle est représentée en pointillés et exclue} other {Elles sont représentées en pointillés et exclues}} de l’analyse ; l’époque 1 est donc l’époque la plus récente que l’arbre atteint.',
   'timelines.showingFirst': 'Affichage des {shown} premières sur {n, plural, one {# époque} other {# époques}}.',
@@ -59,6 +62,7 @@ export const timelineSteps: Partial<Record<keyof typeof en, string>> = {
   // ---- The picture of a timeline
   'chart.label': 'Timeline à {n, plural, one {# époque} other {# époques}}',
   'chart.mostRecent': 'Le tip le plus récent',
+  'chart.present': '{from, select, origin {L’origine} other {Le tip le plus récent}} : {date}',
   'chart.transition': 'Transition à {date}',
   'chart.transition.unused': 'Transition à {date} : postérieure au tip le plus récent, donc non utilisée',
   'chart.yearsBefore': 'années avant {from, select, origin {l’origine} other {le tip le plus récent}}',

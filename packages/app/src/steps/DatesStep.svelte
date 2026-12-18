@@ -192,6 +192,7 @@
           </select>
         </div>
       </div>
+      {#if scale !== 'age'}
       <div class="field" class:invalid={originProblem !== null}>
         <label for="time-origin">{t('dates.origin.label')}</label>
         <Info about={t('dates.origin.about')}>{t('dates.origin.info')}</Info>
@@ -210,6 +211,7 @@
         </div>
         {#if originProblem}<p class="message">{originProblem}</p>{/if}
       </div>
+      {/if}
     {/if}
   </section>
 

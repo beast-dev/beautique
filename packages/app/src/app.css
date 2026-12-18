@@ -656,6 +656,14 @@ tr.selected td:not(.action) {
 .timeline-chart .axis.minor {
   stroke-width: 0.75;
 }
+/* the present, at the end of the axis, and its date */
+.timeline-chart .axis.present {
+  stroke-dasharray: 2 3;
+}
+.timeline-chart .present-date {
+  fill: var(--scarpa-flow);
+  font-weight: 600;
+}
 .timeline-chart .tick {
   fill: var(--scarpa-flow);
 }
@@ -676,7 +684,8 @@ tr.selected td:not(.action) {
   .timeline-chart .axis {
     stroke: var(--spring-rain);
   }
-  .timeline-chart .tick {
+  .timeline-chart .tick,
+  .timeline-chart .present-date {
     fill: var(--spring-rain);
   }
 }

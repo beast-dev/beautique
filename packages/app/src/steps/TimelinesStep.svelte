@@ -1,6 +1,7 @@
 <script lang="ts">
   import NumberInput from '../lib/NumberInput.svelte';
   import {
+    formatCalendarDate,
     nameProblem,
     newTimeline,
     problemSentence,
@@ -60,6 +61,26 @@
     }
     return counts;
   });
+
+  /**
+   * How the start and the end of each epoch are given in the table: as calendar dates and decimal years, as
+   * decimal years alone, or as years before the present where that is the time scale or the tips have no dates.
+   */
+  const bounds = $derived<('calendar' | 'decimal' | 'ago')[]>(
+    mostRecent === undefined || scale === 'age' ? ['ago'] : scale === 'calendar' ? ['calendar', 'decimal'] : ['decimal'],
+  );
+  /** A time, given as years before the most recent sample, in one of those forms; nothing for a time there is none of. */
+  function bound(height: number | undefined, form: 'calendar' | 'decimal' | 'ago'): string {
+    if (height === undefined) return '';
+    if (form === 'ago' || mostRecent === undefined) return String(Number(height.toFixed(4)));
+    const date = mostRecent - height;
+    return form === 'calendar' ? formatCalendarDate(date, true) : String(Number(date.toFixed(4)));
+  }
+  /** The start and end of an epoch, as years before the most recent sample: the oldest has no start, and the most recent ends at the present. */
+  function span(heights: number[], i: number): { older: number | undefined; younger: number } {
+    const present = mostRecent === undefined ? 0 : mostRecent - (app.present ?? mostRecent);
+    return { older: heights[i], younger: i === 0 ? present : heights[i - 1] };
+  }
 
   /** The sampling dates of the tips, for the picture. */
   const sampleDates = $derived(mostRecent === undefined ? [] : app.preview.taxa.map((t) => t.date as number));
@@ -205,14 +226,30 @@
       {@const resolved = resolution.timeline}
       <div class="scroller">
         <table>
-          <thead><tr><th class="num">{t('timelines.table.epoch')}</th><th>{t('timelines.table.covers')}</th><th class="num">{t('timelines.table.from')}</th><th class="num">{t('timelines.table.to')}</th><th class="num">{t('timelines.table.tips')}</th></tr></thead>
+          <thead>
+            <tr>
+              <th class="num">{t('timelines.table.epoch')}</th>
+              {#each bounds as form, n (form)}
+                <th class="num">{t(form === 'ago' ? 'timelines.table.from.ago' : n === 0 ? 'timelines.table.from' : 'timelines.table.from.year')}</th>
+                <th class="num">{t(form === 'ago' ? 'timelines.table.to.ago' : n === 0 ? 'timelines.table.to' : 'timelines.table.to.year')}</th>
+              {/each}
+              <th class="num">{t('timelines.table.tips')}</th>
+            </tr>
+          </thead>
           <tbody>
-            {#each resolved.epochs.slice(0, 50) as label, i (i)}
+            {#each resolved.epochs.slice(0, 50) as _, i (i)}
+              {@const { older, younger } = span(resolved.heights, i)}
               <tr>
                 <td class="num">{i + 1}</td>
-                <td>{t.text(label)}</td>
-                <td class="num">{i === 0 ? 0 : Number(resolved.heights[i - 1].toFixed(4))}</td>
-                <td class="num">{i < resolved.heights.length ? Number(resolved.heights[i].toFixed(4)) : '∞'}</td>
+                {#each bounds as form (form)}
+                  {#if form === 'ago'}
+                    <td class="num">{bound(younger, form)}</td>
+                    <td class="num">{bound(older, form) || '∞'}</td>
+                  {:else}
+                    <td class="num">{bound(older, form)}</td>
+                    <td class="num">{bound(younger, form)}</td>
+                  {/if}
+                {/each}
                 <td class="num">{tipCounts[i] ?? 0}</td>
               </tr>
             {/each}

@@ -47,9 +47,12 @@ export const timelineSteps = {
 
   // ---- Timelines: the table of epochs
   'timelines.table.epoch': 'Epoch',
-  'timelines.table.covers': 'Covers',
-  'timelines.table.from': 'From (years ago)',
-  'timelines.table.to': 'To (years ago)',
+  'timelines.table.from': 'From',
+  'timelines.table.from.year': 'From (decimal year)',
+  'timelines.table.from.ago': 'From (years ago)',
+  'timelines.table.to': 'To',
+  'timelines.table.to.year': 'To (decimal year)',
+  'timelines.table.to.ago': 'To (years ago)',
   'timelines.table.tips': 'Tips',
   'timelines.after':
     '{n, plural, one {One transition is} other {# transitions are}} after the most recent tip, where there is no tree. {n, plural, one {It is} other {They are}} shown dashed and left out of the analysis, so epoch 1 is the most recent epoch that the tree reaches.',
@@ -60,6 +63,7 @@ export const timelineSteps = {
   'chart.label.none': 'Timeline',
   'chart.tips': '{n, plural, one {# tip} other {# tips}}',
   'chart.mostRecent': 'The most recent tip',
+  'chart.present': '{from, select, origin {The origin} other {The most recent tip}}: {date}',
   'chart.transition': 'Transition at {date}',
   'chart.transition.unused': 'Transition at {date}: after the most recent tip, so not used',
   'chart.yearsBefore': 'years before {from, select, origin {the origin} other {the most recent tip}}',

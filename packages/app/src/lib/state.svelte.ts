@@ -260,6 +260,8 @@ class AppState {
    * it is not before the most recent of them.
    */
   get origin(): number | undefined {
+    // times before present are counted back from the most recent sample
+    if (this.timeScale === 'age') return undefined;
     const origin = parseOrigin(this.doc.timeOrigin).origin;
     const mostRecent = this.mostRecent;
     return origin && mostRecent !== undefined && origin.value >= mostRecent ? origin.value : undefined;

@@ -677,16 +677,17 @@ describe('the origin of the time scale', () => {
     expect(heights).toEqual([0.25 - 40 / 365, 0.5 - 40 / 365].map((h) => Number(h.toFixed(5))));
   });
 
-  it('is the present for times before present', () => {
+  it('is not used with times before present, which are counted back from the most recent sample', () => {
     const doc = withOrigin('2015.2');
     doc.timeScale = 'age';
-    const xml = xmlOf(doc);
-    expect(xml).toContain('<date id="origin" value="0" direction="backwards" units="years"/>');
-    // the most recent sample, 2015-01-20, is 0.14795 years before 2015.2
-    expect(xml).toMatch(/<taxon id="D\|Liberia\|2015-01-20">\s*<date value="0.14795" direction="backwards" units="years"\/>/);
-    expect(xml).toContain('<epochs id="ago.epochs" transitionTimes="0.25 0.5" units="years" origin="0">');
-    // a date in a timeline is written as a time before the origin
-    expect(xml).toContain('<epochs id="eras.epochs" transitionTimes="0.28493 0.70411" units="years" origin="0">');
+    const { xml, issues } = generate(doc, registry);
+    expect(issues.filter((issue) => issue.severity === 'error')).toEqual([]);
+    expect(xml).not.toContain('origin');
+    expect(xml).toMatch(/<taxon id="D\|Liberia\|2015-01-20">\s*<date value="0" direction="backwards" units="years"\/>/);
+    expect(xml).toContain('<epochs id="ago.epochs" transitionTimes="0.25 0.5" units="years">');
+    // an origin that could not be used otherwise is no error either
+    doc.timeOrigin = '2014-12-25';
+    expect(generate(doc, registry).issues.filter((issue) => issue.severity === 'error')).toEqual([]);
   });
 
   it('is written as a decimal year with decimal years', () => {

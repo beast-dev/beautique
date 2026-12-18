@@ -310,6 +310,13 @@ test('design taxon sets and a timeline, and use them in a local clock and a birt
   await expect(main.getByText('The origin cannot be before the most recent sample')).toHaveCount(0);
   await expect(rows.first().getByRole('cell').nth(3)).toHaveText('70');
   await expect(preview).toContainText('<date id="origin" value="2010-01-01"/>');
+  // times before present have no origin: they are counted back from the most recent sample
+  await page.getByLabel('Dates specified as').selectOption('age');
+  await expect(page.getByLabel('Origin')).toHaveCount(0);
+  await expect(rows.first().getByRole('cell').nth(3)).toHaveText('69');
+  await expect(preview).not.toContainText('id="origin"');
+  await page.getByLabel('Dates specified as').selectOption('calendar');
+  await expect(preview).toContainText('<date id="origin" value="2010-01-01"/>');
   await page.getByLabel('Origin').fill('');
   await expect(main.getByText('2009, the most recent sample')).toBeVisible();
   await expect(rows.first().getByRole('cell').nth(3)).toHaveText('69');
@@ -453,12 +460,20 @@ test('design taxon sets and a timeline, and use them in a local clock and a birt
   await page.getByRole('textbox', { name: 'Transition date 2' }).fill('2010-01-01');
   await expect(main.getByText('2010-01-01 is not before the most recent sample')).toBeVisible();
   await page.getByRole('textbox', { name: 'Transition date 2' }).fill('1980-01-01');
-  await expect(main.getByRole('cell', { name: '1980-01-01 to 1995-06-15' })).toBeVisible();
+  await expect(main.locator('.card.stack tbody tr').nth(1).getByRole('cell')).toContainText(['2', '1980-01-01', '1995-06-15']);
   // the table counts the tips in each epoch: all 71 between them
   const epochTips = main.locator('.card.stack tbody tr td:last-child');
   await expect(epochTips).toHaveCount(3);
   expect((await epochTips.allTextContents()).map(Number).reduce((a, b) => a + b, 0)).toBe(71);
   await expect(main.getByRole('img', { name: 'Timeline with 3 epochs' })).toBeVisible();
+  // the epochs run from one date to another, as calendar dates and as decimal years; the present has its date in the picture
+  const epochs = main.locator('.scroller table');
+  await expect(epochs.locator('thead th')).toHaveText(['Epoch', 'From', 'To', 'From (decimal year)', 'To (decimal year)', 'Tips']);
+  await expect(epochs.locator('tbody tr').nth(0).getByRole('cell').nth(1)).toHaveText('1995-06-15');
+  await expect(epochs.locator('tbody tr').nth(0).getByRole('cell').nth(2)).toHaveText('2009-01-01');
+  await expect(epochs.locator('tbody tr').nth(2).getByRole('cell').nth(1)).toHaveText('');
+  await expect(epochs.locator('tbody tr').nth(2).getByRole('cell').nth(4)).toHaveText('1980');
+  await expect(main.locator('.timeline-chart .present-date')).toContainText('2009-01-01');
   await shot('timelines');
 
   // clicking anywhere on a row selects it; the Remove button is beside the row, not part of it
@@ -484,6 +499,7 @@ test('design taxon sets and a timeline, and use them in a local clock and a birt
   await go(page, 'Timelines');
   await expect(page.getByLabel('Epochs are given as')).toHaveValue('heights');
   await expect(page.getByRole('textbox', { name: 'Transition time 1' })).toHaveValue('13.54795');
+  await expect(main.locator('.scroller table thead th')).toHaveText(['Epoch', 'From (years ago)', 'To (years ago)', 'Tips']);
   await expect(main.getByRole('img', { name: 'Timeline with 3 epochs' })).toBeVisible();
   await go(page, 'Tip dates');
   await page.getByLabel('Dates specified as').selectOption('decimal');

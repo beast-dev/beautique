@@ -104,11 +104,23 @@
   }
 
   /**
+   * The date of the present, the right-hand end of the axis, to go above it: the origin, or the most recent
+   * tip. It is a calendar date unless the time scale is decimal years.
+   */
+  const present = $derived.by(() => {
+    if (!hasDates) return null;
+    const text = scale === 'decimal' ? String(Number(end.toFixed(4))) : formatCalendarDate(end, true);
+    const half = (text.length * CHARACTER) / 2 + 3;
+    return { text, half, centre: Math.min(width - 4 - half, x(end)) };
+  });
+
+  /**
    * The date of each transition, to go at the top of its line: in the first row, or in the second where
    * it would run into its neighbour, and left out only if there is no room in either.
    */
   const labels = $derived.by(() => {
-    const rows = [Infinity, Infinity];
+    // the date of the present is at the right of the first row
+    const rows = [present ? present.centre - present.half : Infinity, Infinity];
     // from the most recent, at the right
     return transitions.map((date) => {
       const at = x(date);
@@ -167,6 +179,15 @@
         <text class="transition-date" x={label.centre} y={(label.row === 0 ? 1 : 2) * LABEL_ROW - 2} text-anchor="middle">{label.text}</text>
       {/if}
     {/each}
+
+    <!-- the present, at the end of the axis: the origin or the most recent tip, with its date -->
+    {#if present}
+      <line class="axis present" x1={x(end)} y1={LABEL_ROW + 2} x2={x(end)} y2={AXIS} />
+      <text class="present-date" x={present.centre} y={LABEL_ROW - 2} text-anchor="middle">
+        {present.text}
+        <title>{t('chart.present', { from: origin !== undefined ? 'origin' : 'tip', date: present.text })}</title>
+      </text>
+    {/if}
 
     <!-- the time axis -->
     <line class="axis" x1={LEFT} y1={AXIS} x2={LEFT + plot} y2={AXIS} />
