@@ -60,8 +60,15 @@ test('load metadata, take dates from it, and add discrete and continuous traits'
   await expect(preview).toContainText('<parameter id="country.rates" dimension="153" value="1" lower="0"/>');
   await page.getByLabel('Rates between states').selectOption('asymmetric');
   await expect(preview).toContainText('<parameter id="country.rates" dimension="306" value="1" lower="0"/>');
+  // the likelihood is the standard one until the states of ancestors, or the changes of state, are asked for
+  await expect(preview).toContainText('<treeDataLikelihood id="country.treeLikelihood"');
+  await expect(preview).not.toContainText('<trait name="country.states"');
+  await page.getByLabel('Reconstruct the states of ancestors').check();
+  await expect(preview).toContainText('<ancestralTreeLikelihood id="country.treeLikelihood"');
+  await expect(preview).toContainText('<trait name="country.states" tag="country">');
   await page.getByLabel('Count the changes of state').check();
   await expect(preview).toContainText('<markovJumpsTreeLikelihood id="country.treeLikelihood"');
+  await expect(preview).toContainText('<trait name="country.states" tag="country">');
   await shot('trait-discrete');
 
   // a continuous trait: choosing numbers makes it continuous, and a second value can be added

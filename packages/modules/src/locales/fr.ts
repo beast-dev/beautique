@@ -173,13 +173,16 @@ const fr: BuiltinTranslations = {
     // traits
     'trait.discrete': {
       description:
-        'Le trait change le long des branches de l’arbre selon une chaîne de Markov en temps continu entre ses états, et les états des ancêtres sont reconstruits. Pour des lieux, il s’agit de phylogéographie discrète.',
+        'Le trait change le long des branches de l’arbre selon une chaîne de Markov en temps continu entre ses états, et les états des ancêtres peuvent être reconstruits. Pour des lieux, il s’agit de phylogéographie discrète.',
       'options.structure.label': 'Taux entre états',
       'options.structure.choices.symmetric': 'Symétrique : le même taux dans les deux sens',
       'options.structure.choices.asymmetric': 'Asymétrique : un taux pour chaque sens',
       'options.bssvs.label': 'Trouver les taux nécessaires (BSSVS)',
       'options.bssvs.help':
         'Bayesian stochastic search variable selection : chaque taux peut être désactivé, avec un prior qui favorise un petit nombre de taux.',
+      'options.ancestralStates.label': 'Reconstruire les états des ancêtres',
+      'options.ancestralStates.help':
+        'Enregistre l’état reconstruit à chaque nœud des arbres. Sans cette option, les arbres ne comportent pas les états des ancêtres.',
       'options.markovJumps.label': 'Compter les changements d’état (Markov jumps)',
       'options.markovJumps.help': 'Enregistre le nombre attendu de changements d’état sur l’arbre.',
       'parameters.indicators': 'Taux activés (1) ou désactivés (0)',

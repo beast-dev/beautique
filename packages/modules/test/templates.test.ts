@@ -84,7 +84,11 @@ describe('the built-in templates', () => {
     const coding = make('coding-skygrid');
     expect(coding).toContain('id="CP1+2.hky"');
     expect(coding).toContain('id="CP3.hky"');
-    expect(make('discrete-phylogeography')).toMatch(/<attr name="location">\s*Liberia/);
+    const discrete = make('discrete-phylogeography');
+    expect(discrete).toMatch(/<attr name="location">\s*Liberia/);
+    // the places of ancestors are reconstructed, and are in the trees
+    expect(discrete).toContain('<ancestralTreeLikelihood id="location.treeLikelihood" stateTagName="location.states"');
+    expect(discrete).toMatch(/<trait name="location.states" tag="location">\s*<ancestralTreeLikelihood idref="location.treeLikelihood"\/>/);
     expect(make('continuous-phylogeography')).toMatch(/<attr name="location">\s*9\.5 -13\.7/);
     expect(make('birth-death-epochs')).toContain('Birth-death-sampling model with 12 epochs');
   });

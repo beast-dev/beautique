@@ -1,4 +1,4 @@
-import { defineModule, type ModuleContext } from '@beautique/core';
+                            import { defineModule, type ModuleContext } from '@beautique/core';
 
 /** One rate parameter for each epoch of the timeline, most recent first. */
 const rateNames = (ctx: ModuleContext): string[] =>
@@ -23,7 +23,7 @@ export default defineModule({
     ctx.data.hasDates
       ? []
       : [
-          {
+          {       
             severity: 'error',
             message: ctx.msg('needsDates', 'Local clocks in epochs need dated tips, so that the epochs and the rates are on a scale of time'),
           },

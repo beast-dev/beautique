@@ -10,8 +10,15 @@ const rateCount = (ctx: ModuleContext): number => {
   const k = traitOf(ctx).states.length;
   return symmetric(ctx) ? (k * (k - 1)) / 2 : k * (k - 1);
 };
+const ancestralStates = (ctx: ModuleContext): boolean => ctx.options.ancestralStates === true;
+const markovJumps = (ctx: ModuleContext): boolean => ctx.options.markovJumps === true;
+/**
+ * The likelihood of the trait on the tree is BEAST's standard one, as for the sequences, unless more is asked
+ * of it: the standard one neither reconstructs the states of ancestors nor counts the changes of state. The
+ * ancestral likelihood does the first, and the Markov jumps likelihood does both.
+ */
 const likelihoodName = (ctx: ModuleContext): string =>
-  ctx.options.markovJumps === true ? 'markovJumpsTreeLikelihood' : 'ancestralTreeLikelihood';
+  markovJumps(ctx) ? 'markovJumpsTreeLikelihood' : ancestralStates(ctx) ? 'ancestralTreeLikelihood' : 'treeDataLikelihood';
 
 export default defineModule({
   apiVersion: 1,
@@ -20,7 +27,7 @@ export default defineModule({
   traitType: 'discrete',
   label: 'Discrete phylogeography',
   description:
-    'The trait changes along the branches of the tree as a continuous-time Markov chain between its states, and the states of ancestors are reconstructed. For locations, this is discrete phylogeography.',
+    'The trait changes along the branches of the tree as a continuous-time Markov chain between its states, and the states of ancestors can be reconstructed. For locations, this is discrete phylogeography.',
   citation: 'Lemey, Rambaut, Drummond & Suchard (2009) PLoS Comput Biol 5:e1000520',
   options: {
     structure: {
@@ -37,6 +44,12 @@ export default defineModule({
       label: 'Find the rates that are needed (BSSVS)',
       help: 'Bayesian stochastic search variable selection: each rate can be switched off, with a prior that favours few rates.',
       default: true,
+    },
+    ancestralStates: {
+      type: 'boolean',
+      label: 'Reconstruct the states of ancestors',
+      help: 'Logs the reconstructed state at each node of the trees. Without it the trees do not have the states of ancestors.',
+      default: false,
     },
     markovJumps: {
       type: 'boolean',
@@ -154,25 +167,31 @@ export default defineModule({
           : [],
         el('siteModel', { id: id('siteModel') }, [el('substitutionModel', {}, [model])]),
         comment(`Likelihood of the tree given the values of "${trait.name}" at the tips`),
-        el(
-          likelihoodName(ctx),
-          {
-            id: id('treeLikelihood'),
-            stateTagName: `${trait.name}.states`,
-            useUniformization: true,
-            saveCompleteHistory: false,
-            logCompleteHistory: false,
-          },
-          [
-            ref('attributePatterns', id('pattern')),
-            ctx.ref('treeModel'),
-            ref('siteModel', id('siteModel')),
-            model,
-            model,
-            branchRates,
-            ctx.options.markovJumps === true ? el('parameter', { id: id('count'), value: allChanges }) : [],
-          ],
-        ),
+        likelihoodName(ctx) === 'treeDataLikelihood'
+          ? el('treeDataLikelihood', { id: id('treeLikelihood'), useAmbiguities: false, usePreOrder: false }, [
+              el('partition', {}, [ref('attributePatterns', id('pattern')), ref('siteModel', id('siteModel'))]),
+              ctx.ref('treeModel'),
+              branchRates,
+            ])
+          : el(
+              likelihoodName(ctx),
+              {
+                id: id('treeLikelihood'),
+                stateTagName: `${trait.name}.states`,
+                useUniformization: true,
+                saveCompleteHistory: false,
+                logCompleteHistory: false,
+              },
+              [
+                ref('attributePatterns', id('pattern')),
+                ctx.ref('treeModel'),
+                ref('siteModel', id('siteModel')),
+                model,
+                model,
+                branchRates,
+                markovJumps(ctx) ? el('parameter', { id: id('count'), value: allChanges }) : [],
+              ],
+            ),
       ],
       prior: [
         bssvs
@@ -189,7 +208,7 @@ export default defineModule({
       fileLogLikelihoods: [likelihood],
       treeLog: [
         el('trait', { name: 'rate', tag: id('rate') }, [branchRates]),
-        el('trait', { name: `${trait.name}.states`, tag: trait.name }, [likelihood]),
+        ancestralStates(ctx) ? el('trait', { name: `${trait.name}.states`, tag: trait.name }, [likelihood]) : [],
       ],
     };
   },

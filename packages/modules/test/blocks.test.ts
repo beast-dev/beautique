@@ -85,6 +85,8 @@ describe('the built-in blocks', () => {
     expect(xml).toContain('<discretizedBranchRates id="branchRates">');
     expect(xml).toContain('<gmrfSkyGridLikelihood id="skygrid">');
     expect(xml).toContain('id="location.');
+    // discrete phylogeography reconstructs the places of ancestors, for the trees to have them
+    expect(xml).toMatch(/<trait name="location.states" tag="location">\s*<ancestralTreeLikelihood idref="location.treeLikelihood"\/>/);
     // another of a kind takes the place of the one that was in
     toggleBlock(block('tree.exponential'), builtinBlocks, doc, data);
     expect(on(doc)).toContain('tree.exponential');

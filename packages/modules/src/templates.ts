@@ -75,7 +75,7 @@ export const builtinTemplates: BuiltinTemplate[] = [
     title: 'Discrete phylogeography',
     make: build(
       'Where lineages moved between a set of places. Taxon labels are fields separated by "|", with the place in the second field and the date in the last: name|place|date. HKY + gamma, strict clock, skygrid, and a symmetric model of movement with BSSVS.',
-      ['models.trait-location.structure', 'models.trait-location.markovJumps', 'models.treePrior.cutOff'],
+      ['models.trait-location.structure', 'models.trait-location.ancestralStates', 'models.trait-location.markovJumps', 'models.treePrior.cutOff'],
       (doc) => {
         setInstanceModule(doc, 'treePrior', 'treePrior.skygrid');
         doc.data.dates = { mode: 'labelField', delimiter: '|', field: -1 };
@@ -85,6 +85,8 @@ export const builtinTemplates: BuiltinTemplate[] = [
           sources: [{ kind: 'labelField', delimiter: '|', field: 1 }],
           module: 'trait.discrete',
         });
+        // where the lineages were is the point of this template, so the trees are to have the places of ancestors
+        option(doc, 'trait-location', { ancestralStates: true });
       },
     ),
   },

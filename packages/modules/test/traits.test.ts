@@ -220,14 +220,36 @@ describe('discrete phylogeography', () => {
     expect(xml).toMatch(/<poissonPrior mean="0.6931471805599453" offset="2">\s*<statistic idref="country.nonZeroRates"\/>/);
     expect(xml).toMatch(/<gammaPrior shape="1" scale="1" offset="0">\s*<parameter idref="country.rates"\/>/);
     expect(xml).toMatch(/<ctmcScalePrior>\s*<ctmcScale>\s*<parameter idref="country.clock.rate"\/>/);
-    expect(xml).toMatch(/<ancestralTreeLikelihood id="country.treeLikelihood" stateTagName="country.states"/);
-    expect(xml).toMatch(/<likelihood id="likelihood">\s*<treeDataLikelihood idref="treeLikelihood"\/>\s*<ancestralTreeLikelihood idref="country.treeLikelihood"\/>/);
+    // the likelihood of the trait is the standard one, as for the sequences: its model comes by its site model
+    expect(xml).toMatch(
+      /<treeDataLikelihood id="country.treeLikelihood" useAmbiguities="false" usePreOrder="false">\s*<partition>\s*<attributePatterns idref="country.pattern"\/>\s*<siteModel idref="country.siteModel"\/>\s*<\/partition>\s*<treeModel idref="treeModel"\/>\s*<strictClockBranchRates idref="country.branchRates"\/>\s*<\/treeDataLikelihood>/,
+    );
+    expect(xml).toMatch(/<likelihood id="likelihood">\s*<treeDataLikelihood idref="treeLikelihood"\/>\s*<treeDataLikelihood idref="country.treeLikelihood"\/>/);
+    expect(xml).not.toMatch(/ancestralTreeLikelihood|markovJumpsTreeLikelihood/);
     expect(xml).toMatch(/<bitFlipOperator weight="7">\s*<parameter idref="country.indicators"\/>/);
-    expect(xml).toMatch(/<trait name="country.states" tag="country">\s*<ancestralTreeLikelihood idref="country.treeLikelihood"\/>/);
+    // which does not reconstruct the states of ancestors: unless they are asked for, the trees have the rate of the trait but not its states
+    expect(xml).toMatch(/<trait name="rate" tag="country.rate">\s*<strictClockBranchRates idref="country.branchRates"\/>/);
+    expect(xml).not.toContain('country.states');
     // the trait model comes after the likelihood of the sequence data
     expect(xml.indexOf('<generalSubstitutionModel id="country.model"')).toBeGreaterThan(xml.indexOf('<treeDataLikelihood id="treeLikelihood"'));
     // the sequence models keep their plain ids
     expect(xml).toContain('<parameter id="clock.rate"');
+  });
+
+  it('reconstructs the states of ancestors when asked, with the likelihood that can', () => {
+    const xml = xmlOf(withCountry({ ancestralStates: 'true' }));
+    expect(xml).toMatch(
+      /<ancestralTreeLikelihood id="country.treeLikelihood" stateTagName="country.states" useUniformization="true" saveCompleteHistory="false" logCompleteHistory="false">\s*<attributePatterns idref="country.pattern"\/>\s*<treeModel idref="treeModel"\/>\s*<siteModel idref="country.siteModel"\/>\s*<generalSubstitutionModel idref="country.model"\/>\s*<generalSubstitutionModel idref="country.model"\/>\s*<strictClockBranchRates idref="country.branchRates"\/>\s*<\/ancestralTreeLikelihood>/,
+    );
+    expect(xml).toMatch(/<likelihood id="likelihood">\s*<treeDataLikelihood idref="treeLikelihood"\/>\s*<ancestralTreeLikelihood idref="country.treeLikelihood"\/>/);
+    expect(xml).toMatch(/<trait name="country.states" tag="country">\s*<ancestralTreeLikelihood idref="country.treeLikelihood"\/>/);
+    expect(xml).not.toContain('<treeDataLikelihood id="country.treeLikelihood"');
+    expect(xml).not.toContain('country.count');
+    // with the changes of state counted as well, the one likelihood does both
+    const both = xmlOf(withCountry({ ancestralStates: 'true', markovJumps: 'true' }));
+    expect(both).toMatch(/<trait name="country.states" tag="country">\s*<markovJumpsTreeLikelihood idref="country.treeLikelihood"\/>/);
+    expect(both).toContain('<parameter id="country.count"');
+    expect(both).not.toContain('ancestralTreeLikelihood');
   });
 
   it('writes asymmetric rates, no BSSVS and Markov jumps when asked', () => {
@@ -236,7 +258,11 @@ describe('discrete phylogeography', () => {
     expect(xml).toMatch(/<rates>\s*<parameter id="country.rates" dimension="6" value="1" lower="0"\/>/);
     expect(xml).not.toContain('indicators');
     expect(xml).not.toContain('poissonPrior');
-    expect(xml).toMatch(/<markovJumpsTreeLikelihood id="country.treeLikelihood"[^>]*>[\s\S]*?<parameter id="country.count" value="0 1 1 1 0 1 1 1 0"\/>\s*<\/markovJumpsTreeLikelihood>/);
+    // counting the changes of state takes its own likelihood; the trees have the states of ancestors only if those are asked for
+    expect(xml).toMatch(/<markovJumpsTreeLikelihood id="country.treeLikelihood" stateTagName="country.states"[^>]*>[\s\S]*?<parameter id="country.count" value="0 1 1 1 0 1 1 1 0"\/>\s*<\/markovJumpsTreeLikelihood>/);
+    expect(xml).toMatch(/<likelihood id="likelihood">\s*<treeDataLikelihood idref="treeLikelihood"\/>\s*<markovJumpsTreeLikelihood idref="country.treeLikelihood"\/>/);
+    expect(xml).not.toContain('<trait name="country.states"');
+    expect(xml).not.toContain('<treeDataLikelihood id="country.treeLikelihood"');
     expect(xmlOf(withCountry({ structure: 'asymmetric' }))).toContain('<poissonPrior mean="2" offset="0">');
   });
 

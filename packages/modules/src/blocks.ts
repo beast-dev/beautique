@@ -129,12 +129,15 @@ export const builtinBlocks: BlockDefinition[] = [
     title: 'Discrete phylogeography',
     description: 'Where lineages moved between a set of places: a discrete trait, read to start with from the second field of the taxon labels, split on "|".',
     apply(doc) {
-      addTrait(doc, {
+      const trait = addTrait(doc, {
         name: traitName(doc, 'location'),
         type: 'discrete',
         sources: [{ kind: 'labelField', delimiter: '|', field: 1 }],
         module: 'trait.discrete',
       });
+      // where the lineages were is the point of this block, so the trees are to have the places of ancestors
+      const instance = doc.components.find((c) => c.id === trait.model);
+      if (instance) instance.options = { ...instance.options, ancestralStates: true };
     },
     isOn: (doc) => traitsWith(doc, 'trait.discrete').length > 0,
     remove(doc) {
