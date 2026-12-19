@@ -14,7 +14,7 @@ export const timelineSteps: Partial<Record<keyof typeof en, string>> = {
     '{n, plural, one {# époque} other {# époques}}{unused, plural, =0 {} one { (# transition postérieure au tip le plus récent, non utilisée)} other { (# transitions postérieures au tip le plus récent, non utilisées)}}',
   'timelines.remove.of': 'Supprimer {name}',
   'timelines.add': 'Ajouter une timeline',
-  'timelines.timesGiven': 'Les temps sont exprimés en {scale} ; ce choix se fait à l’étape <step>Tip dates</step>.',
+  'timelines.timesGiven': 'Les temps sont exprimés en {scale} ; ce choix se fait à l’étape <step>Dates des tips</step>.',
   // the names of the time scales as they are written inside a sentence
   'timelines.scale.calendar': 'dates calendaires',
   'timelines.scale.decimal': 'années décimales',
@@ -33,7 +33,7 @@ export const timelineSteps: Partial<Record<keyof typeof en, string>> = {
   'timelines.duration': 'Durée de chaque époque',
   'timelines.duration.about': 'la durée',
   'timelines.duration.info':
-    'Les époques sont comptées en remontant depuis l’origine de l’échelle de temps si elle est définie à l’étape Tip dates, sinon depuis l’échantillon le plus récent.',
+    'Les époques sont comptées en remontant depuis l’origine de l’échelle de temps si elle est définie à l’étape Dates des tips, sinon depuis l’échantillon le plus récent.',
   'timelines.duration.units': 'Unité de la durée',
   'timelines.dates': 'Dates des transitions',
   'timelines.dates.about': 'les dates des transitions',
@@ -71,7 +71,7 @@ export const timelineSteps: Partial<Record<keyof typeof en, string>> = {
   'traits.noData': 'Chargez d’abord des données de séquences.',
   'traits.about': 'les traits',
   'traits.info':
-    'Un trait est une valeur attribuée à chaque taxon, par exemple le lieu où il a été échantillonné, qui est analysée avec les séquences. Les valeurs proviennent des étiquettes de taxons ou d’une table de métadonnées chargée à l’étape Data.',
+    'Un trait est une valeur attribuée à chaque taxon, par exemple le lieu où il a été échantillonné, qui est analysée avec les séquences. Les valeurs proviennent des étiquettes de taxons ou d’une table de métadonnées chargée à l’étape Données.',
   'traits.name': 'Nom',
   'traits.type': 'Type',
   'traits.model': 'Modèle',

@@ -100,7 +100,7 @@ node packages/cli/dist/beautique.js --help
 
 ## Languages
 
-[docs/translating.md](docs/translating.md) explains how text is translated, what is always English, and how to add a language. In short: all text is in catalogs keyed by name, English being the source; core and modules pass the interface messages (a key and values) and never finished sentences; and `?lang=en-XA` shows a pseudo-language in which any text that has not been through a catalog stands out.
+[docs/translating.md](docs/translating.md) explains how text is translated, what is always English, and how to add a language. In short: all text is in catalogs keyed by name, English being the source; core and modules pass the interface messages (a key and values) and never finished sentences; and `?lang=en-XA` shows a pseudo-language in which any text that has not been through a catalog stands out. French is the one other language so far; it has not yet been checked by a native speaker, so the app does not offer it, and it is shown by adding `?lang=fr` to the address.
 
 ## Writing a module
 

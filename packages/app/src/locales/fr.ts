@@ -11,6 +11,8 @@ import { timelineSteps } from './fr/timelines';
 
 const fr: AppLanguage = {
   name: 'Français',
+  // not yet checked by a native speaker, so it is not in the language menu: it is shown with ?lang=fr
+  checked: false,
   messages: { ...shell, ...smallSteps, ...dataSteps, ...partitionSteps, ...timelineSteps },
 };
 

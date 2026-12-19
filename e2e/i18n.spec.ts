@@ -111,29 +111,78 @@ test('the language is chosen from the menu and remembered', async ({ page }) => 
   await expect(page.getByRole('navigation').getByRole('button').first()).toHaveText('⟦Þŕöĵéçţ⟧');
 });
 
+test.describe('in a browser set to French', () => {
+  test.use({ locale: 'fr-FR' });
+
+  // French has not been checked by a native speaker (`checked` in locales/fr.ts). When it has been, it is on
+  // offer like any language, and this test is to say so instead.
+  test('a language that has not been checked is shown only when asked for', async ({ page }) => {
+    const menu = page.locator('header select.language');
+    const firstStep = page.getByRole('navigation').getByRole('button').first();
+
+    // it is not taken from the browser, and with English alone there is no menu
+    await page.goto('/');
+    await expect(firstStep).toHaveText('Project');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(menu).toHaveCount(0);
+
+    // nor is it remembered from when it was in the menu
+    await page.evaluate(() => localStorage.setItem('beautique.language', 'fr'));
+    await page.reload();
+    await expect(firstStep).toHaveText('Project');
+    await expect(menu).toHaveCount(0);
+
+    // asked for in the address, it is shown, with the menu to leave it by
+    await page.goto('/?lang=fr');
+    await expect(firstStep).toHaveText('Projet');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+    await expect(menu).toHaveValue('fr');
+    await menu.selectOption('en');
+    await expect(firstStep).toHaveText('Project');
+  });
+});
+
 test('the app in French gives the same BEAST file as in English', async ({ page }) => {
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(e.message));
   const steps = page.getByRole('navigation').getByRole('listitem').getByRole('button');
   const preview = page.locator('aside pre');
 
-  await page.goto('/');
+  // French is asked for in the address, which puts it in the menu whether or not it is on offer
+  await page.goto('/?lang=fr');
+  await page.locator('header select.language').selectOption('en');
   await steps.nth(1).click();
   await page.locator('.dropzone input[type=file]').setInputFiles(FASTA);
   await expect(preview).toContainText('<taxa id="taxa">');
   const english = await preview.innerText();
 
-  // French is offered by its own name; the page says what language it is in
+  // French is in the menu by its own name; the page says what language it is in
   await page.locator('header select.language').selectOption({ label: 'Français' });
   await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
   await expect(page.getByRole('button', { name: 'Nouveau', exact: true })).toBeVisible();
-  // the French keeps the names of the steps, and other terms of BEAST and the literature, in English
-  await expect(steps).toContainText(['Project', 'Data', 'Tip dates', 'Taxon sets', 'Timelines']);
+  // the steps are named in French; a step named for a term the French keeps in English (taxon set, timeline, prior) keeps it
+  await expect(steps).toHaveText([
+    'Projet',
+    'Données',
+    'Dates des tips',
+    'Taxon sets',
+    'Timelines',
+    'Traits',
+    'Partitions',
+    'Horloge',
+    'Tree prior',
+    'Priors',
+    'Opérateurs',
+    'MCMC',
+    /^Générer/,
+    'Enregistrer comme template',
+  ]);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Données');
   expect(await preview.innerText()).toBe(english);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/fr-data.png` });
 
   // a built-in module's settings, and a problem with one of them, are in French; the parameter's name is not
-  await steps.filter({ hasText: 'Clock' }).click();
+  await steps.filter({ hasText: 'Horloge' }).click();
   const main = page.getByRole('main');
   await expect(main.getByLabel('Modèle', { exact: true })).toContainText('Strict clock');
   await expect(main.getByLabel('Taux de l’horloge')).toBeVisible();
@@ -144,7 +193,7 @@ test('the app in French gives the same BEAST file as in English', async ({ page 
   await main.getByRole('row').filter({ hasText: 'ucld.stdev' }).click();
   await expect(main.locator('.prior-stats')).toContainText('Médiane');
   await main.locator('.card.detail input').nth(1).fill('-1');
-  await steps.filter({ hasText: 'Generate' }).click();
+  await steps.filter({ hasText: 'Générer' }).click();
   await expect(main.locator('.issues .error')).toContainText(['ucld.stdev']);
   await expect(main.locator('.issues .error').first()).not.toContainText('must be');
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/fr-generate.png` });

@@ -31,6 +31,12 @@ export type Key = keyof typeof en | CoreKey;
 export interface AppLanguage {
   /** The name of the language in the language itself. */
   name: string;
+  /**
+   * Whether a native speaker has checked the translation. Until one has, the language is not on offer: it is
+   * not in the menu, and is not chosen from the browser's languages or remembered from last time. It is shown
+   * when asked for in the address (`?lang=fr`), which is how it is checked.
+   */
+  checked?: boolean;
   /** Any of the keys of English. What is left out is shown in English. */
   messages: Partial<Record<keyof typeof en, string>>;
 }
@@ -50,30 +56,51 @@ function stored(): string | null {
   }
 }
 
-/** The language asked for in the address (`?lang=fr`), remembered from last time, or the first of the browser's that there is. */
+/** A language there is: English, the pseudo-language, or one with a file, checked or not. */
+const known = (code: string): boolean => code === 'en' || code === PSEUDO_LOCALE || code in languages;
+
+/** A language that is on offer without being asked for: English, or one a native speaker has checked. */
+const offered = (code: string): boolean => code === 'en' || languages[code]?.checked === true;
+
+/**
+ * The language asked for in the address (`?lang=fr`); failing that the one remembered from last time, or the
+ * first of the browser's, if it is on offer. So a language that has not been checked is shown only to those
+ * who ask for it, and nobody is left in it with no menu to leave it by.
+ */
 function initial(): string {
-  const known = (code: string | null | undefined): boolean => !!code && (code === 'en' || code === PSEUDO_LOCALE || code in languages);
   const asked = new URLSearchParams(location.search).get('lang');
   if (asked && known(asked)) return asked;
   const last = stored();
-  if (last && known(last)) return last;
+  if (last && (offered(last) || last === PSEUDO_LOCALE)) return last;
   for (const preferred of navigator.languages ?? []) {
-    if (known(preferred)) return preferred;
+    if (offered(preferred)) return preferred;
     const language = preferred.split('-')[0];
-    if (known(language)) return language;
+    if (offered(language)) return language;
   }
   return 'en';
 }
 
-class Language {
-  private code = $state(initial());
+const first = initial();
 
-  /** The languages on offer, each by its own name. The pseudo-language is offered while developing, or once it has been asked for. */
-  readonly available: { code: string; name: string }[] = [
-    { code: 'en', name: 'English' },
-    ...Object.entries(languages).map(([code, language]) => ({ code, name: language.name })),
-    ...(import.meta.env.DEV || initial() === PSEUDO_LOCALE ? [{ code: PSEUDO_LOCALE, name: '⟦Pseudo⟧' }] : []),
-  ];
+/**
+ * The languages of the menu, each by its own name: English and those that are on offer. A language that has
+ * not been checked is in it once it has been asked for, and so is the pseudo-language, which is also there
+ * while developing whenever there is a menu. With English alone there is no menu.
+ */
+function menu(): { code: string; name: string }[] {
+  const list = [{ code: 'en', name: 'English' }];
+  for (const [code, language] of Object.entries(languages)) {
+    if (language.checked || code === first) list.push({ code, name: language.name });
+  }
+  if (first === PSEUDO_LOCALE || (import.meta.env.DEV && list.length > 1)) list.push({ code: PSEUDO_LOCALE, name: '⟦Pseudo⟧' });
+  return list;
+}
+
+class Language {
+  private code = $state(first);
+
+  /** The languages to choose from. The menu is shown when there is more than one. */
+  readonly available: { code: string; name: string }[] = menu();
 
   get locale(): string {
     return this.code;

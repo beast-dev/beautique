@@ -23,6 +23,14 @@ describe('the app’s catalogs', () => {
     for (const [path, language] of Object.entries(languages)) expect(language.name, path).toBeTruthy();
   });
 
+  it('name every step, so that the list of steps is in the language chosen', () => {
+    const steps = Object.keys(en).filter((key) => key.startsWith('step.')) as (keyof typeof en)[];
+    expect(steps.length).toBeGreaterThan(0);
+    for (const [path, language] of Object.entries(languages)) {
+      expect(steps.filter((key) => !language.messages[key]), path).toEqual([]);
+    }
+  });
+
   it('have no text that nothing uses', () => {
     const code = sources(join(__dirname, '../src')).join('\n');
     // a key is used by name, or made from its start: t(`step.${id}`)

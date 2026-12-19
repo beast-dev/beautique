@@ -24,7 +24,7 @@ export const dataSteps: Partial<Record<keyof typeof en, string>> = {
   'data.metadata.title': 'Métadonnées',
   'data.metadata.about': 'les métadonnées',
   'data.metadata.info':
-    'La colonne des taxons contient la clé de taxon ou l’étiquette de taxon entière : une ligne est associée au taxon ayant exactement cette clé ou, à défaut, au taxon ayant exactement cette étiquette entière. Les autres colonnes peuvent servir aux dates d’échantillonnage (étape Tip dates) et aux traits (étape Traits).',
+    'La colonne des taxons contient la clé de taxon ou l’étiquette de taxon entière : une ligne est associée au taxon ayant exactement cette clé ou, à défaut, au taxon ayant exactement cette étiquette entière. Les autres colonnes peuvent servir aux dates d’échantillonnage (étape Dates des tips) et aux traits (étape Traits).',
   'data.metadata.name': 'Nom',
   'data.metadata.rows': 'Lignes',
   'data.metadata.matches': 'Correspondances',

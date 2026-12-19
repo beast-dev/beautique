@@ -15,6 +15,23 @@ export const shell: Partial<Record<keyof typeof en, string>> = {
   'app.problems': 'Problèmes à corriger',
   'app.guided': 'Seul ce que demande le template est affiché. <all>Afficher toutes les étapes</all>',
 
+  // the names of the steps, in the words the rest of the French uses: a step named for a term that is kept in English keeps it
+  'step.start': 'Projet',
+  'step.data': 'Données',
+  'step.settings': 'Réglages',
+  'step.dates': 'Dates des tips',
+  'step.taxonSets': 'Taxon sets',
+  'step.timelines': 'Timelines',
+  'step.traits': 'Traits',
+  'step.partitions': 'Partitions',
+  'step.clock': 'Horloge',
+  'step.tree': 'Tree prior',
+  'step.priors': 'Priors',
+  'step.operators': 'Opérateurs',
+  'step.mcmc': 'MCMC',
+  'step.generate': 'Générer',
+  'step.saveTemplate': 'Enregistrer comme template',
+
   'common.none': 'Aucun',
   'common.choose': 'Choisir…',
   'common.reset': 'Réinitialiser',
@@ -26,7 +43,7 @@ export const shell: Partial<Record<keyof typeof en, string>> = {
   'error.dismiss': 'Fermer ce message',
   'error.dismiss.short': 'Fermer',
   'error.inFile': '{file} : {error}',
-  'error.moduleDropped': '{file} semble être un module : les modules se chargent à l’étape Project',
+  'error.moduleDropped': '{file} semble être un module : les modules se chargent à l’étape Projet',
 
   'model.model': 'Modèle',
   'model.unavailable': '{module} (non disponible)',

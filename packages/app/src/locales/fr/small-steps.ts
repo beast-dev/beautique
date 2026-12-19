@@ -13,15 +13,15 @@ export const smallSteps: Partial<Record<keyof typeof en, string>> = {
 
   'mcmc.analysis': 'Fichiers de sortie',
   'mcmc.stem.label': 'Radical des noms des fichiers de sortie',
-  'mcmc.stem.help': 'BEAST écrira {stem}.log, {stem}.trees, {stem}.ops et {stem}.chkpt. Il est tiré du nom de l’analyse de l’étape Project, sauf si un autre est saisi ici.',
+  'mcmc.stem.help': 'BEAST écrira {stem}.log, {stem}.trees, {stem}.ops et {stem}.chkpt. Il est tiré du nom de l’analyse de l’étape Projet, sauf si un autre est saisi ici.',
   'start.name.help': 'Les fichiers enregistrés et ceux qu’écrit BEAST portent ce nom : {stem}.xml, {stem}.log, etc.',
   'mcmc.hmc.inUse': 'Opérateurs Hamiltonian Monte Carlo dans cette analyse :',
   'mcmc.hmc.available':
-    'Modèles de cette analyse disposant d’opérateurs fondés sur le gradient : {models}. Certains ne les emploient qu’avec des réglages particuliers ; l’étape Operators montre ce qui est utilisé.',
+    'Modèles de cette analyse disposant d’opérateurs fondés sur le gradient : {models}. Certains ne les emploient qu’avec des réglages particuliers ; l’étape Opérateurs montre ce qui est utilisé.',
   'mcmc.hmc.none': 'Aucun modèle de cette analyse ne dispose d’opérateurs fondés sur le gradient.',
 
   'settings.nothing': 'Ce template ne demande rien : il est prêt à être généré dès qu’il a des données.',
-  'settings.rest': 'Le template décide de tout le reste. <all>Affichez toutes les étapes</all> pour le voir ou le modifier, ou passez à <generate>Generate</generate>.',
+  'settings.rest': 'Le template décide de tout le reste. <all>Affichez toutes les étapes</all> pour le voir ou le modifier, ou passez à <generate>Générer</generate>.',
 
   'operators.about': 'les opérateurs',
   'operators.info':

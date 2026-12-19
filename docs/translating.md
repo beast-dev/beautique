@@ -21,9 +21,11 @@ A string with no translation is shown in English. A language can therefore be ad
 Some words are better left as they are, and which ones is the translator's choice; nothing checks it.
 
 - **Terms of the literature and of BEAST.** BEAST itself, its log files and most of what is written about it are in English. A user who meets "prior", "tree prior", "tip dates", "strict clock", "relaxed clock", "skygrid" or "Markov jumps" in a paper or in BEAST's output should find the same words here. The names of models (the labels of modules) and of kinds of prior are the plainest case.
-- **The parts of BEAUtique.** The names of the steps and of the things the app is built around ("Template", "Taxon sets", "Timelines") are how people will refer to the app when they ask each other for help, so they may be kept as names.
+- **The parts of BEAUtique.** The names of the things the app is built around ("Template", "Taxon sets", "Timelines") are how people will refer to the app when they ask each other for help, so they may be kept as names.
 
-To leave a string in English, leave its key out: text with no translation is shown in English. To keep a term inside a translated sentence, write it as it is in English. The French translation does both: the steps, "template", "taxon set", "timeline", "prior", "tree prior" and "tip", and the names of models, are English, in French sentences.
+To leave a string in English, leave its key out: text with no translation is shown in English. To keep a term inside a translated sentence, write it as it is in English. The French translation does both: "template", "taxon set", "timeline", "prior", "tree prior" and "tip", and the names of models, are English, in French sentences.
+
+The names of the steps, listed down the left of the page, are the exception: every `step.*` key must have a translation, so that the list is in the language chosen, and the tests check that it does. Name each step in the words the rest of the translation uses for the same thing. A step named for a term that is kept in English keeps that term: the French steps are "Projet", "Données", "Horloge", "Opérateurs", and also "Taxon sets", "Timelines" and "Priors". A sentence that names a step ("this is chosen in the Tip dates step") names it as the list does.
 
 ## How it works
 
@@ -65,6 +67,7 @@ Where the English says `{subject} needs a name`, the subject is itself a message
      name: 'Français',          // the language's name in the language itself
      messages: {
        'app.new': 'Nouveau',
+       'step.data': 'Données',    // … and the rest of the steps, which every language names
        'common.taxa': '{n, plural, one {# taxon} other {# taxons}}',
        // … any of the keys of locales/en
      },
@@ -72,7 +75,7 @@ Where the English says `{subject} needs a name`, the subject is itself a message
    export default fr;
    ```
 
-   The file is found when the app is built, and the language appears in the menu at the top of the page. French keeps its text in `locales/fr/`, one file for each file of `locales/en/`, and joins them in `locales/fr.ts`; that is a convenience for a full translation, not a requirement.
+   The file is found when the app is built. The language is not yet in the menu at the top of the page: it is shown by adding `?lang=fr` to the address, until a native speaker has checked it (see [below](#checking-a-language)). French keeps its text in `locales/fr/`, one file for each file of `locales/en/`, and joins them in `locales/fr.ts`; that is a convenience for a full translation, not a requirement.
 
 2. **Core.** Create `packages/core/src/locales/fr.ts` exporting a `CoreCatalog`, and add it to `coreCatalogs` in `packages/core/src/locales/index.ts`.
 
@@ -100,11 +103,33 @@ Where the English says `{subject} needs a name`, the subject is itself a message
 
    The keys of a module are listed in [writing-modules.md](writing-modules.md#translations).
 
-4. Run `npm test`. The tests check every language against its English: that each key exists, that each pattern can be read, and that it uses the same values and spans.
+4. Run `npm test`. The tests check every language against its English: that each key exists, that each pattern can be read, and that it uses the same values and spans. They also check that the app's language names every step.
+
+## Checking a language
+
+A translation is not offered to users until a native speaker has checked it. Until then the app behaves as if the language were not there, except for those who ask for it:
+
+- it is not in the language menu, and with English alone there is no menu at all;
+- it is not chosen because it is the language of the browser, or because it was chosen on an earlier visit;
+- adding `?lang=fr` to the address shows it, and puts the menu back, with the language in it, to go between it and English. That is the link to give to whoever checks it.
+
+When it has been checked, set `checked: true` in `packages/app/src/locales/<code>.ts`:
+
+```ts
+const fr: AppLanguage = {
+  name: 'Français',
+  checked: true,
+  messages: { … },
+};
+```
+
+The language is then in the menu, is chosen for a browser that prefers it, and is remembered. French has not been checked yet. (`e2e/i18n.spec.ts` has a test of that, to be changed when it has.)
+
+This is about the app only: `--lang` on the command line gives any language there is, since there it is always asked for.
 
 ## The pseudo-language
 
-`en-XA` is not a language but a test of the others: it is the English with its letters accented and in brackets, `⟦Ţáẋöñ šéţš⟧`. Any text on the page that is not in brackets has been written into a component instead of a catalog. It is in the language menu while developing (`npm run dev`), and can be asked for anywhere with `?lang=en-XA` in the address. `e2e/i18n.spec.ts` walks every step in it and fails on text that is not marked.
+`en-XA` is not a language but a test of the others: it is the English with its letters accented and in brackets, `⟦Ţáẋöñ šéţš⟧`. Any text on the page that is not in brackets has been written into a component instead of a catalog. It can be asked for anywhere with `?lang=en-XA` in the address, and while developing (`npm run dev`) it is in the language menu whenever there is one. `e2e/i18n.spec.ts` walks every step in it and fails on text that is not marked.
 
 ## Writing text for the app
 

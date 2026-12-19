@@ -6,7 +6,7 @@ export const partitionSteps: Partial<Record<keyof typeof en, string>> = {
   'partitions.noData': 'Chargez d’abord des données de séquences.',
   'partitions.about': 'les partitions',
   'partitions.info':
-    'Il y a une partition pour chaque fichier de séquences et pour chaque ensemble de caractères d’un fichier NEXUS. Sélectionnez-en une pour choisir son modèle de substitution ci-dessous. Les partitions qui partagent un modèle de substitution en estiment un seul jeu de paramètres ; choisissez « Copie séparée » pour donner à une partition le sien. L’horloge se choisit à l’étape Clock.',
+    'Il y a une partition pour chaque fichier de séquences et pour chaque ensemble de caractères d’un fichier NEXUS. Sélectionnez-en une pour choisir son modèle de substitution ci-dessous. Les partitions qui partagent un modèle de substitution en estiment un seul jeu de paramètres ; choisissez « Copie séparée » pour donner à une partition le sien. L’horloge se choisit à l’étape Horloge.',
   'partitions.column.partition': 'Partition',
   'partitions.column.sites': 'Sites',
   'partitions.column.codonPositions': 'Positions de codon',
@@ -49,7 +49,7 @@ export const partitionSteps: Partial<Record<keyof typeof en, string>> = {
   'taxonSets.noData': 'Chargez d’abord des données de séquences.',
   'taxonSets.about': 'les taxon sets',
   'taxonSets.info':
-    'Un taxon set est un groupe nommé de taxons. Pour chaque taxon set, la date de l’ancêtre commun le plus récent est enregistrée dans le journal, et un taux d’horloge propre peut lui être attribué à l’étape Clock.',
+    'Un taxon set est un groupe nommé de taxons. Pour chaque taxon set, la date de l’ancêtre commun le plus récent est enregistrée dans le journal, et un taux d’horloge propre peut lui être attribué à l’étape Horloge.',
   'taxonSets.column.name': 'Nom',
   'taxonSets.column.taxa': 'Taxons',
   'taxonSets.column.clade': 'Clade',
