@@ -4,6 +4,7 @@ export default defineModule({
   apiVersion: 1,
   id: 'treePrior.constant',
   slot: 'treePrior',
+  order: 1,
   label: 'Coalescent: constant size',
   description: 'A coalescent tree prior with a population of constant effective size.',
   citation: 'Kingman (1982) Stoch Proc Appl 13:235-248',

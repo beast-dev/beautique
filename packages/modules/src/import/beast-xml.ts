@@ -867,6 +867,9 @@ class Importer {
       const model = xml.inside(likelihood, 'model');
       if (model?.name === 'constantSize') return choose('treePrior.constant', likelihood, model);
       if (model?.name === 'exponentialGrowth' && elementsOf(model, 'growthRate').length > 0) return choose('treePrior.exponential', likelihood, model);
+      if (model?.name === 'logisticGrowth' && elementsOf(model, 'growthRate').length > 0 && elementsOf(model, 't50').length > 0) {
+        return choose('treePrior.logistic', likelihood, model);
+      }
       if (model) return this.unknown('treePrior', model, instance.module);
     }
     for (const likelihood of xml.all('speciationLikelihood')) {

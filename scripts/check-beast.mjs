@@ -38,6 +38,8 @@ const cases = {
   'ucgd-constant': [...M('clock', 'clock.uncorrelated'), ...S('models.clock.distribution', 'gamma')],
   'uced-constant': [...M('clock', 'clock.uncorrelated'), ...S('models.clock.distribution', 'exponential')],
   'strict-exponential': [...M('treePrior', 'treePrior.exponential')],
+  'strict-logistic': [...M('treePrior', 'treePrior.logistic')],
+  'undated-logistic': ['--no-dates', ...M('treePrior', 'treePrior.logistic')],
   'strict-skygrid': [...M('treePrior', 'treePrior.skygrid')],
   'strict-skygrid-own-timeline': ['--timeline', 'decades=8x10years', ...M('treePrior', 'treePrior.skygrid'), ...S('models.treePrior.timeline', 'decades')],
   'skygrid-timeline-of-dates': ['--timeline', 'eras=1960-01-01,1980-01-01,1995-06-15', ...M('treePrior', 'treePrior.skygrid'), ...S('models.treePrior.timeline', 'eras')],

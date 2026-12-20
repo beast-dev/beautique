@@ -22,6 +22,7 @@ export default defineModule({
   apiVersion: 1,
   id: 'treePrior.episodicBirthDeathSampling',
   slot: 'treePrior',
+  order: 6,
   label: 'Birth-death-sampling in epochs',
   description:
     'A birth-death-sampling tree prior whose rates of birth, death and sampling each have a value in every epoch of a timeline. The effective reproductive number in each epoch is logged.',

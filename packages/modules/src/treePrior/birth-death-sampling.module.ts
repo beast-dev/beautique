@@ -5,6 +5,7 @@ export default defineModule({
   apiVersion: 1,
   id: 'treePrior.birthDeathSampling',
   slot: 'treePrior',
+  order: 5,
   label: 'Birth-death with serial sampling',
   description:
     'A birth-death tree prior with constant rates of birth, death and sampling through time. Suited to trees of an epidemic sampled over its course.',

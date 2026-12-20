@@ -4,6 +4,7 @@ export default defineModule({
   apiVersion: 1,
   id: 'treePrior.exponential',
   slot: 'treePrior',
+  order: 2,
   label: 'Coalescent: exponential growth',
   description: 'A coalescent tree prior with a population that grows (or declines) exponentially.',
   citation: 'Griffiths & Tavaré (1994) Phil Trans R Soc B 344:403-410',

@@ -182,6 +182,7 @@ describe('a file that BEAUtique wrote', () => {
     ['clock.uncorrelated', { distribution: 'exponential' }, 'treePrior.exponential'],
     ['clock.uncorrelated', { distribution: 'lognormal' }, 'treePrior.birthDeathSampling'],
     ['clock.strict', { rateMode: 'fixed', fixedRate: 0.002 }, 'treePrior.constant'],
+    ['clock.strict', {}, 'treePrior.logistic'],
   ])('keeps the clock %s %j and the tree prior %s', (clock, options, treePrior) => {
     const doc = project();
     setInstanceModule(doc, 'clock', clock);

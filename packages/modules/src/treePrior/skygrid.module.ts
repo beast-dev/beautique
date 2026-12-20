@@ -59,6 +59,7 @@ export default defineModule({
   apiVersion: 1,
   id: 'treePrior.skygrid',
   slot: 'treePrior',
+  order: 4,
   label: 'Coalescent: Bayesian skygrid',
   description:
     'A non-parametric coalescent prior: the effective population size changes at the transitions of a timeline, from one epoch to the next, smoothed by a Gaussian Markov random field. Further back than the last transition, the size is that of the last epoch.',

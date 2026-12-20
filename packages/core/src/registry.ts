@@ -97,8 +97,13 @@ export class ModuleRegistry {
     return this.modules.get(id);
   }
 
+  /** The modules of a slot, in their `order`, and those without in the order they were loaded. */
   bySlot(slot: Slot): ModuleDefinition[] {
-    return this.all().filter((m) => m.slot === slot);
+    return this.all()
+      .filter((m) => m.slot === slot)
+      .map((module, loaded) => ({ module, loaded }))
+      .sort((a, b) => (a.module.order ?? Infinity) - (b.module.order ?? Infinity) || a.loaded - b.loaded)
+      .map(({ module }) => module);
   }
 
   all(): ModuleDefinition[] {

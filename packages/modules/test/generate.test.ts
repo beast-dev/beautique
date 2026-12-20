@@ -88,8 +88,23 @@ describe('built-in modules', () => {
       'treePrior.constant',
       'treePrior.episodicBirthDeathSampling',
       'treePrior.exponential',
+      'treePrior.logistic',
       'treePrior.skygrid',
     ]);
+  });
+
+  it('are listed for a slot in their order: the tree priors, the coalescents and then the birth-death models', () => {
+    expect(registry.bySlot('treePrior').map((m) => m.id)).toEqual([
+      'treePrior.constant',
+      'treePrior.exponential',
+      'treePrior.logistic',
+      'treePrior.skygrid',
+      'treePrior.birthDeathSampling',
+      'treePrior.episodicBirthDeathSampling',
+    ]);
+    // a module of no order comes after those that have one
+    const extra = createRegistry([defineModule({ apiVersion: 1, id: 'treePrior.mine', slot: 'treePrior', label: 'Mine', generate: () => ({}) })]);
+    expect(extra.bySlot('treePrior').map((m) => m.id).at(-1)).toBe('treePrior.mine');
   });
 });
 
@@ -369,6 +384,21 @@ describe('models', () => {
     expect(xml).toContain('<exponentialGrowth id="exponential" units="years">');
     expect(xml).toMatch(/<laplacePrior mean="0" scale="100">\s*<parameter idref="exponential.growthRate"\/>/);
     expect(xml).toContain('<randomWalkOperator windowSize="1" weight="3">');
+  });
+
+  it('logistic growth coalescent', () => {
+    const xml = xmlOf(withModule('treePrior', 'treePrior.logistic'));
+    checkReferences(xml);
+    expect(xml).toMatch(
+      /<logisticGrowth id="logistic" units="years">\s*<populationSize>\s*<parameter id="logistic.popSize" value="1" lower="0"\/>\s*<\/populationSize>\s*<growthRate>\s*<parameter id="logistic.growthRate" value="([^"]+)"\/>\s*<\/growthRate>\s*<t50>\s*<parameter id="logistic.t50" value="([^"]+)" lower="0"\/>/,
+    );
+    // BEAST needs exp(growth rate x t50) above 2 for a logistic population
+    const [, rate, t50] = /id="logistic.growthRate" value="([^"]+)"[\s\S]*id="logistic.t50" value="([^"]+)"/.exec(xml) ?? [];
+    expect(Math.exp(Number(rate) * Number(t50))).toBeGreaterThan(2);
+    expect(xml).toMatch(/<coalescentLikelihood id="coalescent">\s*<model>\s*<logisticGrowth idref="logistic"\/>/);
+    expect(xml).toMatch(/<randomWalkOperator windowSize="1" weight="3">\s*<parameter idref="logistic.growthRate"\/>/);
+    expect(xml).toMatch(/<scaleOperator scaleFactor="0.75" weight="3">\s*<parameter idref="logistic.t50"\/>/);
+    expect(xml).toMatch(/<gammaPrior shape="0.001" scale="1000" offset="0">\s*<parameter idref="logistic.t50"\/>/);
   });
 
   it('Bayesian skygrid', () => {

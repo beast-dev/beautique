@@ -296,6 +296,11 @@ export interface ModuleDefinition {
   minBeast?: string;
   /** For a module in the `trait` slot: the type of trait it analyses. */
   traitType?: TraitType;
+  /**
+   * Where the module comes among those of its slot wherever they are listed to choose from: lower first.
+   * Modules without come after those with, in the order they were loaded.
+   */
+  order?: number;
   /** True when the module provides gradient-based operators for the `hmc` strategy. */
   supportsHmc?: boolean;
   options?: OptionsSchema;

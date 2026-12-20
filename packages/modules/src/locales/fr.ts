@@ -127,6 +127,13 @@ const fr: BuiltinTranslations = {
       'parameters.exponential.popSize': 'Taille efficace de population au moment de l’échantillon le plus récent',
       'parameters.exponential.growthRate': 'Taux de croissance exponentielle par an',
     },
+    'treePrior.logistic': {
+      description:
+        'Un tree prior coalescent, avec une population en croissance logistique : exponentielle d’abord, puis plus lente à l’approche de sa taille au moment de l’échantillon le plus récent. t50 est le temps avant l’échantillon le plus récent auquel la population avait la moitié de cette taille.',
+      'parameters.logistic.popSize': 'Taille efficace de population au moment de l’échantillon le plus récent',
+      'parameters.logistic.growthRate': 'Taux de croissance logistique par an',
+      'parameters.logistic.t50': 'Temps avant l’échantillon le plus récent auquel la population avait la moitié de sa taille d’alors',
+    },
     'treePrior.skygrid': {
       'messages.populationSizes': 'tailles de population',
       description:
