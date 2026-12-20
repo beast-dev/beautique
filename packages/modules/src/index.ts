@@ -105,3 +105,4 @@ export function defaultTemplate(): AnalysisDocument {
 export * from './templates';
 export * from './import/beast-xml';
 export * from './blocks';
+export * from './upgrade';

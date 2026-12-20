@@ -46,6 +46,20 @@ test('import a FASTA file, adjust settings and download the XML', async ({ page 
   await go(page, 'Tip dates');
   await expect(page.getByText('71 of 71 taxa dated, from 1940.000 to 2009.000')).toBeVisible();
 
+  // the clock rate is estimated or fixed: estimated by default when the tips are dated, and fixed when they are not
+  await go(page, 'Clock');
+  await expect(page.getByLabel('Clock rate').locator('option')).toHaveText(['Estimate', 'Fixed']);
+  await expect(page.getByLabel('Clock rate')).toHaveValue('estimate');
+  await go(page, 'Tip dates');
+  await page.getByLabel('Tip dates').selectOption('none');
+  await go(page, 'Clock');
+  await expect(page.getByLabel('Clock rate')).toHaveValue('fixed');
+  await expect(page.getByLabel('Fixed rate')).toHaveValue('');
+  await expect(page.getByLabel('XML preview').locator('pre')).toContainText('<parameter id="clock.rate" value="1" lower="0"/>');
+  await go(page, 'Tip dates');
+  await page.getByLabel('Tip dates').selectOption('labelField');
+  await expect(page.getByText('71 of 71 taxa dated, from 1940.000 to 2009.000')).toBeVisible();
+
   // a conditional field appears only when its condition holds, and is validated
   await go(page, 'Clock');
   await expect(page.getByLabel('Fixed rate')).toHaveCount(0);
@@ -53,7 +67,7 @@ test('import a FASTA file, adjust settings and download the XML', async ({ page 
   await page.getByLabel('Fixed rate').fill('0');
   await expect(page.getByRole('main').getByText('Fixed rate must be greater than 0')).toBeVisible();
   await expect(page.getByRole('navigation').getByTitle('Problems to fix')).toHaveText('1');
-  await page.getByLabel('Clock rate').selectOption('auto');
+  await page.getByLabel('Clock rate').selectOption('estimate');
   await expect(page.getByRole('navigation').getByTitle('Problems to fix')).toHaveCount(0);
 
   await go(page, 'MCMC');

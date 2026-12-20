@@ -84,6 +84,11 @@ export interface Choice {
 export interface ChoiceField extends FieldBase {
   type: 'choice';
   default?: string;
+  /**
+   * The default instead, when the taxa analysed are not all dated: to estimate a rate when the tips are dated,
+   * say, and to fix it when they are not. Before any data are loaded, `default` applies.
+   */
+  undatedDefault?: string;
   choices: Choice[];
 }
 
@@ -154,6 +159,19 @@ function fallback(field: FieldSchema): unknown {
     default:
       return undefined;
   }
+}
+
+/**
+ * The schema as it is for data whose tips are dated or not: a choice with a default of its own for undated
+ * tips has that as its default when they are not dated. The schema itself is given back when nothing changes.
+ */
+export function schemaForTips(schema: OptionsSchema, dated: boolean): OptionsSchema {
+  if (dated || !Object.values(schema).some((field) => field.type === 'choice' && field.undatedDefault !== undefined)) return schema;
+  return Object.fromEntries(
+    Object.entries(schema).map(([key, field]) =>
+      field.type === 'choice' && field.undatedDefault !== undefined ? [key, { ...field, default: field.undatedDefault }] : [key, field],
+    ),
+  );
 }
 
 /** Fill in defaults for every field that has no explicit value. Unknown keys are dropped. */

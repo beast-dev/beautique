@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { localiseModule, modelChoice, modelChoices, slotLabel, type Slot } from '@beautique/core';
+  import { localiseModule, modelChoice, modelChoices, schemaForTips, slotLabel, type Slot } from '@beautique/core';
   import type { Snippet } from 'svelte';
   import { app, registry } from './state.svelte';
   import { t } from './i18n.svelte';
@@ -50,6 +50,8 @@
   const module = $derived(instance ? registry.get(instance.module) : undefined);
   // the module's own text, in the language in use
   const local = $derived(module && localiseModule(module, t.translator));
+  /** Whether there are taxa and not all of them dated: some defaults are different then. */
+  const undated = $derived(app.preview.taxa.length > 0 && app.mostRecent === undefined);
   const selectId = $derived(`module-${kind}-${instanceId ?? 'none'}${qualifier}`);
   /** The models to choose from: the modules, and of a module that has variants, each of them. */
   const choices = $derived(modelChoices(modules, t.translator));
@@ -93,7 +95,7 @@
   </div>
   {@render inputs?.()}
   {#if instance && local?.options}
-    <SchemaForm schema={local.options} values={instance.options} prefix={`${instance.id}-`} owner={instance.id} omit={module?.variants} />
+    <SchemaForm schema={schemaForTips(local.options, !undated)} values={instance.options} prefix={`${instance.id}-`} owner={instance.id} omit={module?.variants} />
   {/if}
   {@render children?.()}
 </section>

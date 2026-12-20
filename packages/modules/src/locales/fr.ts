@@ -4,9 +4,8 @@ import type { BuiltinTranslations } from '../index';
 /** The options shared by the clock models (`clock/rate.ts`). */
 const rateOptions = {
   'options.rateMode.label': 'Taux de l’horloge',
-  'options.rateMode.choices.auto': 'Estimer si les tips sont datés, sinon fixer à 1',
   'options.rateMode.choices.estimate': 'Estimer',
-  'options.rateMode.choices.fixed': 'Fixer à une valeur',
+  'options.rateMode.choices.fixed': 'Fixe',
   'options.fixedRate.label': 'Taux fixé',
   'options.fixedRate.units': 'substitutions par site et par an',
 };

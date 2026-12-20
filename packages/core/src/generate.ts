@@ -41,7 +41,8 @@ import { codonFollowers } from './partitions';
 import { resolvePredictors } from './predictors';
 import { parameterDimension, priorElement, priorElementName, validatePrior } from './priors';
 import type { ModuleRegistry } from './registry';
-import { isVisible, resolveOptions, validateOptions, type FieldSchema, type OptionValues } from './schema';
+import { isVisible, resolveOptions,
+  schemaForTips, validateOptions, type FieldSchema, type OptionValues } from './schema';
 import { nameProblem, nestTaxonSets, subject, type TaxonSetInfo } from './taxonsets';
 import {
   epochsForm,
@@ -579,9 +580,11 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
     const qualifier = trait ? trait.name : inSlot > 1 ? instance.name : undefined;
     const text = qualifier === undefined ? moduleLabel : msg('owner.named', { model: moduleLabel, name: qualifier });
     const label = text.toString();
-    const resolved = resolveOptions(module.options ?? {}, source.options);
+    // a default can depend on whether the tips are dated
+    const schema = schemaForTips(module.options ?? {}, taxa.length === 0 || dated);
+    const resolved = resolveOptions(schema, source.options);
     const labelOf = (key: string, field: FieldSchema): Msg => optionLabel(moduleKey(module.id, ''), key, field);
-    for (const found of validateOptions(module.options ?? {}, resolved, refs, labelOf)) {
+    for (const found of validateOptions(schema, resolved, refs, labelOf)) {
       // reported once, for the model the options belong to
       if (source === instance) error(msg('validation.inModel', { model: text, problem: found.text }), `models.${instance.id}.${found.field}`);
     }

@@ -26,8 +26,9 @@ import {
   setSiteHeterogeneity,
   unlinkPartition,
   type AnalysisDocument,
+  type ModelInstance,
 } from '@beautique/core';
-import { builtinModules, createRegistry, defaultTemplate } from '../src/index';
+import { builtinModules, createRegistry, defaultTemplate, upgradeProject } from '../src/index';
 
 const registry = createRegistry();
 
@@ -114,6 +115,37 @@ describe('generate', () => {
     expect(undated).not.toContain('ctmcScalePrior');
     expect(undated).not.toContain('upDownOperator');
     expect(undated).not.toContain('age(root)');
+  });
+
+  it('has the clock rate estimated or fixed, by default as the tips are dated or not, and either when asked', () => {
+    const rateOf = (doc: AnalysisDocument) => listSettings(doc, registry).find((s) => s.path === 'models.clock.rateMode');
+    const field = rateOf(project())?.field;
+    expect(field?.type === 'choice' && field.choices.map((c) => [c.value, c.label])).toEqual([
+      ['estimate', 'Estimate'],
+      ['fixed', 'Fixed'],
+    ]);
+    expect(rateOf(project())?.value).toBe('estimate');
+    expect(rateOf(project(UNDATED))?.value).toBe('fixed');
+    // fixed, the rate can be set; with no data yet, the default is for dated tips
+    expect(listSettings(project(UNDATED), registry).map((s) => s.path)).toContain('models.clock.fixedRate');
+    expect(rateOf(defaultTemplate())?.value).toBe('estimate');
+
+    // asked for, a rate is estimated without dates, and fixed with them
+    const estimated = project(UNDATED);
+    setSetting(estimated, registry, 'models.clock.rateMode', 'estimate');
+    expect(xmlOf(estimated)).toContain('<parameter id="clock.rate" value="0.001" lower="0"/>');
+    const fixed = project();
+    setSetting(fixed, registry, 'models.clock.rateMode', 'fixed');
+    expect(xmlOf(fixed)).toContain('<parameter id="clock.rate" value="1" lower="0"/>');
+    expect(() => setSetting(fixed, registry, 'models.clock.rateMode', 'auto')).toThrow(/must be one of/);
+  });
+
+  it('brings a project saved by an earlier version up to date', () => {
+    const doc = project(UNDATED);
+    (doc.components.find((c) => c.id === 'clock') as ModelInstance).options.rateMode = 'auto';
+    upgradeProject(doc);
+    expect(doc.components.find((c) => c.id === 'clock')?.options).toEqual({});
+    expect(xmlOf(doc)).toContain('<parameter id="clock.rate" value="1" lower="0"/>');
   });
 
   it('follows module options and the optional site heterogeneity slot', () => {

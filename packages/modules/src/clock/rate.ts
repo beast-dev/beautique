@@ -5,11 +5,12 @@ export const rateOptions: OptionsSchema = {
   rateMode: {
     type: 'choice',
     label: 'Clock rate',
-    default: 'auto',
+    // estimated when the tips are dated, which is what tells the rate; fixed (at 1, unless set) when they are not
+    default: 'estimate',
+    undatedDefault: 'fixed',
     choices: [
-      { value: 'auto', label: 'Estimate if tips are dated, otherwise fix at 1' },
       { value: 'estimate', label: 'Estimate' },
-      { value: 'fixed', label: 'Fix to a value' },
+      { value: 'fixed', label: 'Fixed' },
     ],
   },
   fixedRate: {
@@ -23,10 +24,9 @@ export const rateOptions: OptionsSchema = {
   },
 };
 
-/** The rate is estimated when asked for, or by default whenever the tips are dated. */
+/** The rate is estimated when asked for, which by default it is when the tips are dated. */
 export function rateEstimated(ctx: ModuleContext): boolean {
-  const mode = ctx.options.rateMode;
-  return mode === 'estimate' || (mode === 'auto' && ctx.data.hasDates);
+  return ctx.options.rateMode === 'estimate';
 }
 
 /** The declaration of the overall rate parameter under the given name. */

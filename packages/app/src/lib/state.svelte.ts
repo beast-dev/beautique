@@ -40,7 +40,7 @@ import {
   type Slot,
 } from '@beautique/core';
 import { addBuiltinTranslations, builtinBlocks,
-  builtinModules, defaultTemplate, addBeastData, findTemplate, importBeastXml, templateTitle, type ImportResult } from '@beautique/modules';
+  builtinModules, defaultTemplate, addBeastData, findTemplate, importBeastXml, templateTitle, upgradeProject, type ImportResult } from '@beautique/modules';
 
 /** A registry that the interface follows: what is drawn from it is redrawn when a module is added. */
 class ReactiveRegistry extends ModuleRegistry {
@@ -479,6 +479,7 @@ class AppState {
   open(json: string): void {
     const parsed: unknown = JSON.parse(json);
     assertDocument(parsed);
+    upgradeProject(parsed);
     if (parsed.kind === 'template' && parsed.data.alignments.length === 0) {
       this.useTemplate(parsed, null);
       return;

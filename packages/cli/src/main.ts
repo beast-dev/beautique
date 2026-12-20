@@ -62,6 +62,7 @@ import {
   templateDescription,
   templateSource,
   templateTitle,
+  upgradeProject,
 } from '@beautique/modules';
 
 const USAGE = `BEAUtique v${BEAUTIQUE_VERSION}: generate BEAST X analysis files
@@ -195,7 +196,7 @@ async function loadDocument(path: string | undefined): Promise<AnalysisDocument>
   }
   const parsed: unknown = JSON.parse(await readFile(path, 'utf8'));
   assertDocument(parsed);
-  return parsed;
+  return upgradeProject(parsed);
 }
 
 /** What was made of a BEAST file, as lines of text: the notes are in the language asked for. */

@@ -14,7 +14,8 @@ import { slotLabel, type Slot } from './module-api';
 import { isPredictorList } from './predictors';
 import { codonFollowers, setInstanceModule, usedInstanceIds } from './partitions';
 import type { ModuleRegistry } from './registry';
-import { coerceValue, isVisible, resolveOptions, validateField, type FieldSchema } from './schema';
+import { deriveTaxa } from './data';
+import { coerceValue, isVisible, resolveOptions, schemaForTips, validateField, type FieldSchema } from './schema';
 
 export interface SettingInfo {
   path: string;
@@ -73,6 +74,9 @@ export function listSettings(doc: AnalysisDocument, registry: ModuleRegistry, t:
   ]);
   // the models of the later classes of codon positions have the settings of the first class
   const followers = codonFollowers(doc);
+  // some defaults depend on whether the tips are dated; with no data yet, they are taken to be
+  const { taxa } = deriveTaxa(doc.data);
+  const dated = taxa.length === 0 || taxa.every((taxon) => taxon.date !== undefined);
   for (const instance of doc.components) {
     if (!used.has(instance.id) || followers.has(instance.id)) continue;
     const module = registry.get(instance.module);
@@ -88,8 +92,9 @@ export function listSettings(doc: AnalysisDocument, registry: ModuleRegistry, t:
       ask: ask.has(modulePath),
     });
     if (!module?.options || !local?.options) continue;
-    const resolved = resolveOptions(module.options, instance.options);
-    for (const [key, field] of Object.entries(local.options)) {
+    const options = schemaForTips(module.options, dated);
+    const resolved = resolveOptions(options, instance.options);
+    for (const [key, field] of Object.entries(schemaForTips(local.options, dated))) {
       if (!isVisible(field, resolved)) continue;
       const path = `models.${instance.id}.${key}`;
       settings.push({

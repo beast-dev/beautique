@@ -27,7 +27,7 @@ import {
   type Trait,
   dateColumns,
 } from '@beautique/core';
-import { createRegistry, defaultTemplate } from '../src/index';
+import { createRegistry, defaultTemplate, upgradeProject } from '../src/index';
 
 const registry = createRegistry();
 
@@ -548,6 +548,17 @@ describe('continuous phylogeography', () => {
     expect(errorsOf(withLocation({ space: 'planar' }, ['lat', 'long', 'lat']))).toEqual([
       'Trait "location" needs two values, its two coordinates, for a spatial model',
     ]);
+  });
+
+  it('of a project saved before the values could be said to be other than a place, is what the box said', () => {
+    const old = (latLong: boolean, sources?: string[]): unknown => {
+      const doc = withLocation({}, sources);
+      doc.components.find((c) => c.id === 'trait-location')!.options.latLong = latLong;
+      return upgradeProject(doc).components.find((c) => c.id === 'trait-location')?.options;
+    };
+    expect(old(true)).toEqual({ space: 'latLong' });
+    expect(old(false)).toEqual({ space: 'planar' });
+    expect(old(false, ['lat'])).toEqual({ space: 'multivariate' });
   });
 
   it('can be combined with a discrete trait, and survives a round trip through JSON', () => {
