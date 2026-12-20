@@ -2,18 +2,18 @@
   import {
     addTrait,
     describeValueSource,
-    guessTraitType,
-    localiseModule,
+    modelChoice,
     nameProblem,
     removeTrait,
     resolveTrait,
     setInstanceModule,
-    setTraitType,
     subject,
+    traitValueNames,
     type TraitType,
     type ValueSource,
   } from '@beautique/core';
   import InstanceCard from '../lib/InstanceCard.svelte';
+  import TraitPlot from '../lib/TraitPlot.svelte';
   import { app, registry } from '../lib/state.svelte';
   import { t } from '../lib/i18n.svelte';
   import Info from '../lib/Info.svelte';
@@ -70,15 +70,12 @@
     return registry.bySlot('trait').find((m) => m.traitType === type)?.id ?? '';
   }
 
-  function add(): void {
+  /** A new trait of one kind or the other, which it stays: with no values yet, and the model new traits of its kind have. */
+  function add(type: TraitType): void {
     let n = 1;
     while (traits.some((t) => t.name === `trait${n}`)) n++;
-    const trait = addTrait(app.doc, { name: `trait${n}`, type: 'discrete', sources: [], module: defaultModule('discrete') });
+    const trait = addTrait(app.doc, { name: `trait${n}`, type, sources: [], module: defaultModule(type) });
     selectedId = trait.id;
-  }
-
-  function setType(type: TraitType): void {
-    if (selected) setTraitType(app.doc, selected.id, type, defaultModule(type));
   }
 
   function setSource(index: number, key: string): void {
@@ -86,18 +83,43 @@
     const choice = choices.find((c) => c.key === key);
     if (!choice) selected.sources.splice(index, 1);
     else selected.sources[index] = choice.source;
-    // the first choice of values settles what kind of trait it is
-    if (choice && index === 0 && selected.sources.length === 1) {
-      setType(guessTraitType(choice.source, data, taxa));
-    }
   }
 
-  const dimensionLabel = (i: number, count: number): string =>
-    count <= 2 && i === 0
-      ? t('traits.value.first')
-      : count <= 2 && i === 1
-        ? t('traits.value.second')
-        : t('traits.value.nth', { n: i + 1 });
+  const instance = $derived(selected && app.doc.components.find((c) => c.id === selected.model));
+  const module = $derived(instance && registry.get(instance.module));
+  /** The names of the values the model is of, when it is of a set number of them: a latitude and a longitude, say. */
+  const valueNames = $derived(
+    selected?.type === 'continuous' && instance && module ? traitValueNames(module, instance.options, t.translator) : undefined,
+  );
+  const named = $derived(valueNames?.map((value) => value.label));
+  /** How the values are drawn: on a map for a latitude and a longitude, as they are for other coordinates, or two at a time. */
+  const plotKind = $derived(
+    valueNames?.map((value) => value.key).join() === 'latitude,longitude' ? 'map' : valueNames ? 'plane' : 'values',
+  ) as 'map' | 'plane' | 'values';
+  const points = $derived(
+    resolved && selected?.type === 'continuous'
+      ? [...resolved.values].map(([taxon, text]) => ({ taxon, values: text.split(' ').map(Number) }))
+      : [],
+  );
+  /** The values there is a source to choose for: the one of a discrete trait, those the model names, or those chosen and one more. */
+  const slots = $derived(
+    !selected
+      ? []
+      : selected.type === 'discrete'
+        ? [0]
+        : named
+          ? [...Array(Math.max(named.length, selected.sources.length)).keys()]
+          : [...selected.sources.keys(), selected.sources.length],
+  );
+  const valueLabel = (i: number): string => named?.[i] ?? t('traits.value.nth', { n: i + 1 });
+
+  /** A model of a set number of values keeps that many of those chosen: the first of them. */
+  function fit(): void {
+    if (selected && named && selected.sources.length > named.length) selected.sources.splice(named.length);
+  }
+
+  /** A summary figure, to no more places than can be told apart on the page. */
+  const figure = (x: number): string => String(Number(x.toPrecision(6)));
 </script>
 
 {#if app.alignments.length === 0}
@@ -117,7 +139,7 @@
             <tr class:selected={trait === selected} onclick={() => (selectedId = trait.id)}>
               <td><button class="link" onclick={() => (selectedId = trait.id)}>{trait.name || t('traits.noName')}</button></td>
               <td>{t(`trait.type.${trait.type}`)}</td>
-              <td>{module ? localiseModule(module, t.translator).label : ''}</td>
+              <td>{instance && module ? modelChoice(module, instance.options, t.translator).label : ''}</td>
               <td class="action" onclick={(e) => e.stopPropagation()}>
                 <button onclick={() => (removeTrait(app.doc, trait.id), (selectedId = null))} aria-label={t('traits.remove.of', { name: trait.name })}>{t('common.remove')}</button>
               </td>
@@ -126,12 +148,14 @@
         </tbody>
       </table>
     {/if}
-    <p><button class="primary" onclick={add}>{t('traits.add')}</button></p>
+    <p class="control">
+      <button class="primary" onclick={() => add('discrete')}>{t('traits.add.discrete')}</button>
+      <button class="primary" onclick={() => add('continuous')}>{t('traits.add.continuous')}</button>
+    </p>
   </section>
 
-  {#if selected}
-    <section class="card wide fill long">
-      <!--><h2>Edit “{selected.name}”</h2><-->
+  {#snippet name()}
+    {#if selected}
       <div class="field" class:invalid={problem !== null}>
         <label for="trait-name">{t('traits.name')}</label>
         <div class="control">
@@ -139,39 +163,61 @@
         </div>
         {#if problem}<p class="message">{t(problem)}</p>{/if}
       </div>
-      <div class="field">
-        <label for="trait-type">{t('traits.type')}</label>
-        <div class="control">
-          <select id="trait-type" value={selected.type} onchange={(e) => setType(e.currentTarget.value as TraitType)}>
-            <option value="discrete">{t('traits.type.discrete')}</option>
-            <option value="continuous">{t('traits.type.continuous')}</option>
-          </select>
-        </div>
-      </div>
-      {#each selected.type === 'discrete' ? [0] : [...selected.sources.keys(), selected.sources.length] as i (i)}
-        {@const current = selected.sources[i]}
-        {#if i < 6}
-          <div class="field">
-            <label for={`trait-source-${i}`}>
-              {selected.type === 'discrete' ? t('traits.values') : dimensionLabel(i, Math.max(2, selected.sources.length))}
-            </label>
-            <div class="control">
-              <select
-                id={`trait-source-${i}`}
-                value={current ? JSON.stringify(current) : ''}
-                onchange={(e) => setSource(i, e.currentTarget.value)}
-              >
-                <option value="">{i === 0 ? t('common.choose') : i < selected.sources.length ? t('common.remove') : t('common.none')}</option>
-                {#if current && !choices.some((c) => c.key === JSON.stringify(current))}
-                  <option value={JSON.stringify(current)}>{t(describeValueSource(current, data))}</option>
-                {/if}
-                {#each choices as choice (choice.key)}<option value={choice.key}>{choice.label}</option>{/each}
-              </select>
-            </div>
-          </div>
-        {/if}
-      {/each}
+    {/if}
+  {/snippet}
 
+  <!-- where each value comes from; values are chosen in order, so one is offered once those before it are chosen, and only the last is taken away -->
+  {#snippet sources()}
+    {#if selected}
+      {#each slots as i (i)}
+        {@const current = selected.sources[i]}
+        {@const last = i >= selected.sources.length - 1}
+        <div class="field">
+          <label for={`trait-source-${i}`}>{selected.type === 'discrete' ? t('traits.values') : valueLabel(i)}</label>
+          <div class="control">
+            <select
+              id={`trait-source-${i}`}
+              value={current ? JSON.stringify(current) : ''}
+              disabled={i > selected.sources.length}
+              onchange={(e) => setSource(i, e.currentTarget.value)}
+            >
+              {#if !current}
+                <option value="">{named || i === 0 ? t('common.choose') : t('common.none')}</option>
+              {:else if selected.type === 'discrete'}
+                <option value="">{t('common.choose')}</option>
+              {:else if last || !named}
+                <option value="">{t('common.remove')}</option>
+              {/if}
+              {#if current && !choices.some((c) => c.key === JSON.stringify(current))}
+                <option value={JSON.stringify(current)}>{t(describeValueSource(current, data))}</option>
+              {/if}
+              {#each choices as choice (choice.key)}<option value={choice.key}>{choice.label}</option>{/each}
+            </select>
+          </div>
+        </div>
+      {/each}
+    {/if}
+  {/snippet}
+
+  {#if selected}
+    <!-- the analysis: what it is called, the model, the values the model is of, then the model's own settings -->
+    <InstanceCard
+      kind="trait"
+      instanceId={selected.model}
+      qualifier={selected.name}
+      traitType={selected.type}
+      titled={false}
+      lead={name}
+      inputs={sources}
+      onchosen={fit}
+      onmodule={(moduleId) => {
+        if (moduleId && selected.model) setInstanceModule(app.doc, selected.model, moduleId);
+      }}
+    />
+
+    <!-- what the values in use are like: the states and how many taxa have each, or the range of each value -->
+    <section class="card" class:wide={selected.type === 'discrete'} class:fill={selected.type === 'discrete'} class:long={selected.type === 'discrete'}>
+      <h2>{t('traits.summary')}</h2>
       {#if resolved && resolved.problems.length > 0}
         <ul class="issues">
           {#each resolved.problems as problem, i (i)}<li class="error">{t(problem)}</li>{/each}
@@ -194,24 +240,31 @@
           {t('traits.values.summary', { taxa: taxa.length - resolved.missing, missing: resolved.missing })}
         </p>
         <table>
-          <thead><tr><th>{t('traits.values.value')}</th><th class="num">{t('traits.values.lowest')}</th><th class="num">{t('traits.values.highest')}</th></tr></thead>
+          <thead>
+            <tr>
+              <th>{t('traits.values.value')}</th>
+              <th class="num">{t('traits.values.lowest')}</th>
+              <th class="num">{t('traits.values.highest')}</th>
+              <th class="num">{t('traits.values.mean')}</th>
+              <th class="num">{t('traits.values.stdev')}</th>
+            </tr>
+          </thead>
           <tbody>
             {#each resolved.ranges as range, i (i)}
-              <tr><td>{i + 1}</td><td class="num">{range.min}</td><td class="num">{range.max}</td></tr>
+              <tr>
+                <td>{valueLabel(i)}</td>
+                <td class="num">{range.min}</td>
+                <td class="num">{range.max}</td>
+                <td class="num">{figure(range.mean)}</td>
+                <td class="num">{figure(range.stdev)}</td>
+              </tr>
             {/each}
           </tbody>
         </table>
+        {#if points.length > 0}
+          <TraitPlot {points} kind={plotKind} names={resolved.ranges.map((_, i) => valueLabel(i))} />
+        {/if}
       {/if}
     </section>
-
-    <InstanceCard
-      kind="trait"
-      instanceId={selected.model}
-      qualifier={selected.name}
-      traitType={selected.type}
-      onmodule={(moduleId) => {
-        if (moduleId && selected.model) setInstanceModule(app.doc, selected.model, moduleId);
-      }}
-    />
   {/if}
 {/if}

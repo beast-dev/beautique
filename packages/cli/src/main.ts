@@ -87,7 +87,10 @@ Options for generate:
                             name of a metadata column, or field:N for the Nth field of the taxon
                             label (field:-1 for the last; field:N:_ to split on "_"); repeatable
       --continuous-trait <name=source,source>   Analyse a continuous trait, with a source for
-                            each dimension (latitude,longitude for coordinates); repeatable
+                            each of its values; repeatable. Two values are taken to be a latitude
+                            and a longitude (--set models.trait-<name>.space=planar for two
+                            coordinates on a plane, =multivariate for two values that are not a
+                            place); any other number are values that change together
       --predictors <trait=file>   Model the rates between the states of a discrete trait with a
                             GLM, with the predictors in the file: a matrix with the states along
                             the top and down the side, a table with a row for each state and a
@@ -299,12 +302,15 @@ function addTraitOption(doc: AnalysisDocument, option: string, text: string, typ
   const [name, sources] = splitAssignment(option, text);
   doc.traits = (doc.traits ?? []).filter((t) => t.name !== name);
   doc.components = doc.components.filter((c) => c.slot !== 'trait' || (doc.traits ?? []).some((t) => t.model === c.id));
-  addTrait(doc, {
+  const trait = addTrait(doc, {
     name,
     type,
     sources: (type === 'discrete' ? [sources] : sources.split(',')).map((s) => parseValueSource(s, doc.data)),
     module: type === 'discrete' ? 'trait.discrete' : 'trait.continuous',
   });
+  // two values are taken for the coordinates of a place, as the model has it unless it is set; any other number are not
+  const model = doc.components.find((c) => c.id === trait.model);
+  if (type === 'continuous' && trait.sources.length !== 2 && model) model.options.space = 'multivariate';
 }
 
 /** How the predictors of a list are used, in a few words each. */

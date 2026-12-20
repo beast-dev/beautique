@@ -36,10 +36,12 @@ export default defineModule({
   id: 'trait.discrete',
   slot: 'trait',
   traitType: 'discrete',
-  label: 'Discrete phylogeography',
+  label: 'Discrete trait model',
   description:
     'The trait changes along the branches of the tree as a continuous-time Markov chain between its states, and the states of ancestors can be reconstructed. For locations, this is discrete phylogeography.',
   citation: 'Lemey, Rambaut, Drummond & Suchard (2009) PLoS Comput Biol 5:e1000520',
+  // each way of having the rates is a model to choose: a trait is not a place only, and the model is not named for one
+  variants: 'structure',
   options: {
     structure: {
       type: 'choice',

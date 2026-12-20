@@ -34,14 +34,23 @@ export interface TraitInfo {
   missing: number;
 }
 
+/** What the values of one dimension of a continuous trait are like, over the taxa that have them. */
+export interface ValueRange {
+  min: number;
+  max: number;
+  mean: number;
+  /** The standard deviation of a sample: 0 for a single value. */
+  stdev: number;
+}
+
 export interface ResolvedTrait extends TraitInfo {
   id: string;
   /** The value written for each taxon key; taxa with no value are absent. */
   values: Map<string, string>;
   /** How many taxa have each state (discrete traits). */
   counts: Map<string, number>;
-  /** The lowest and highest value of each dimension (continuous traits). */
-  ranges: { min: number; max: number }[];
+  /** The lowest and highest value of each dimension, their mean and their standard deviation (continuous traits). */
+  ranges: ValueRange[];
   /** Reasons the trait cannot be used. */
   problems: Msg[];
 }
@@ -56,7 +65,9 @@ export function resolveTrait(trait: Trait, data: DataSection, taxa: Taxon[], abo
   const problems: Msg[] = [];
   const values = new Map<string, string>();
   const counts = new Map<string, number>();
-  const ranges: { min: number; max: number }[] = [];
+  const ranges: ValueRange[] = [];
+  /** For each dimension, as its values come: how many, their mean, and the sum of the squares of their distances from it. */
+  const sums: { n: number; mean: number; squares: number }[] = [];
   const read = valueReader(data);
 
   const sources = trait.sources;
@@ -87,7 +98,17 @@ export function resolveTrait(trait: Trait, data: DataSection, taxa: Taxon[], abo
           continue;
         }
         numbers.forEach((n, i) => {
-          ranges[i] = ranges[i] ? { min: Math.min(ranges[i].min, n), max: Math.max(ranges[i].max, n) } : { min: n, max: n };
+          const so = (sums[i] ??= { n: 0, mean: 0, squares: 0 });
+          const from = n - so.mean;
+          so.n++;
+          so.mean += from / so.n;
+          so.squares += from * (n - so.mean);
+          ranges[i] = {
+            min: Math.min(ranges[i]?.min ?? n, n),
+            max: Math.max(ranges[i]?.max ?? n, n),
+            mean: so.mean,
+            stdev: so.n > 1 ? Math.sqrt(so.squares / (so.n - 1)) : 0,
+          };
         });
         values.set(taxon.key, numbers.join(' '));
       }

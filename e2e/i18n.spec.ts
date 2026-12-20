@@ -83,7 +83,7 @@ test('nothing is shown that has not been through a catalog', async ({ page }) =>
   await main.getByRole('button').filter({ hasText: /^⟦Áđđ/ }).first().click();
   // the trait has its rates predicted by a GLM, so that the GLM designer is drawn, with predictors and one thing wrong
   await page.locator('#trait-source-0').selectOption(JSON.stringify({ kind: 'column', table: 'table-1', column: 'country' }));
-  await page.locator('#field-trait-trait1-structure').selectOption('glm');
+  await page.locator('#module-trait-trait-trait1trait1').selectOption(JSON.stringify(['trait.discrete', 'glm']));
   await main.locator('.predictors input[type=file]').setInputFiles(PREDICTORS);
   await expect(main.locator('.predictors tbody tr')).toHaveCount(4);
   await main.locator('.predictors tbody tr').last().locator('input[type=checkbox]').nth(1).check();

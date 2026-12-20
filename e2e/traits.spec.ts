@@ -48,9 +48,11 @@ test('load metadata, take dates from it, and add discrete and continuous traits'
   await page.getByLabel('Date column').selectOption({ label: 'year' });
   await expect(page.getByText('71 of 71 taxa dated, from 1940.000 to 2009.000')).toBeVisible();
 
-  // a discrete trait from a metadata column
+  // a discrete trait from a metadata column: what kind a trait is, is said when it is added, and not chosen afterwards
   await go(page, 'Traits');
-  await page.getByRole('button', { name: 'Add trait' }).click();
+  await page.getByRole('button', { name: 'Add discrete', exact: true }).click();
+  await expect(main.getByRole('row', { name: /^trait1 discrete / })).toBeVisible();
+  await expect(page.getByLabel('Type')).toHaveCount(0);
   await expect(main.getByText('The trait needs to be told where its values come from')).toBeVisible();
   await expect(page.getByRole('navigation').getByTitle('Problems to fix')).toHaveText('1');
   await page.getByLabel('Name').fill('country');
@@ -59,8 +61,28 @@ test('load metadata, take dates from it, and add discrete and continuous traits'
   await expect(main.getByRole('row', { name: 'Brazil 21' })).toBeVisible();
   await expect(preview).toContainText('<generalDataType id="country.dataType">');
   await expect(preview).toContainText('<parameter id="country.rates" dimension="153" value="1" lower="0"/>');
-  await page.getByLabel('Rates between states').selectOption('asymmetric');
+  // the model of a discrete trait is how it has its rates: it is not named for one use of it, such as places
+  const model = main.getByLabel('Model', { exact: true });
+  await expect(model.locator('option')).toHaveText([
+    'Symmetric: the same rate in both directions',
+    'Asymmetric: a rate for each direction',
+    'Predicted: a generalized linear model (GLM) of the rates',
+  ]);
+  await expect(model.locator('option:checked')).toHaveText('Symmetric: the same rate in both directions');
+  await expect(main.getByRole('row', { name: /^country discrete Symmetric: the same rate in both directions/ })).toBeVisible();
+  await expect(page.getByLabel('Rates between states')).toHaveCount(0);
+  await model.selectOption({ label: 'Asymmetric: a rate for each direction' });
+  await expect(main.getByRole('row', { name: /^country discrete Asymmetric: a rate for each direction/ })).toBeVisible();
   await expect(preview).toContainText('<parameter id="country.rates" dimension="306" value="1" lower="0"/>');
+  // the other settings of the model are kept from one way of having the rates to another
+  await page.getByLabel('Find the rates that are needed (BSSVS)').uncheck();
+  await expect(preview).not.toContainText('<parameter id="country.indicators"');
+  await model.selectOption({ label: 'Symmetric: the same rate in both directions' });
+  await expect(preview).toContainText('<parameter id="country.rates" dimension="153" value="1" lower="0"/>');
+  await expect(page.getByLabel('Find the rates that are needed (BSSVS)')).not.toBeChecked();
+  await page.getByLabel('Find the rates that are needed (BSSVS)').check();
+  await model.selectOption({ label: 'Asymmetric: a rate for each direction' });
+  await expect(preview).toContainText('<parameter id="country.indicators"');
   // the likelihood is the standard one until the states of ancestors, or the changes of state, are asked for
   await expect(preview).toContainText('<treeDataLikelihood id="country.treeLikelihood"');
   await expect(preview).not.toContainText('<trait name="country.states"');
@@ -72,16 +94,47 @@ test('load metadata, take dates from it, and add discrete and continuous traits'
   await expect(preview).toContainText('<trait name="country.states" tag="country">');
   await shot('trait-discrete');
 
-  // a continuous trait: choosing numbers makes it continuous, and a second value can be added
-  await page.getByRole('button', { name: 'Add trait' }).click();
+  // a continuous analysis: its name, its model, the values the model is of, then the model's settings; a summary of the values under it
+  await page.getByRole('button', { name: 'Add continuous', exact: true }).click();
+  await expect(main.getByRole('row', { name: /^trait1 continuous Spatial - Latitude\/Longitude/ })).toBeVisible();
   await page.getByLabel('Name').fill('country');
   await expect(main.getByText('The trait has the same name as another')).toBeVisible();
   await page.getByLabel('Name').fill('location');
-  await page.getByLabel('Values').selectOption({ label: 'latitude (YFV_metadata; e.g. 10.4)' });
-  await expect(page.getByLabel('Type')).toHaveValue('continuous');
-  await page.getByLabel('Second value (longitude)').selectOption({ label: 'longitude (YFV_metadata; e.g. -61.3)' });
-  await expect(main.getByRole('row', { name: '2 -80.1 40.5' })).toBeVisible();
-  await page.getByLabel('The values are latitude and longitude').check();
+  const continuousModel = main.getByLabel('Model', { exact: true });
+  await expect(continuousModel.locator('option')).toHaveText(['Spatial - Latitude/Longitude', 'Spatial 2D', 'Multivariate']);
+  await expect(page.getByLabel('Values', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('What the values are')).toHaveCount(0);
+  // the two values of a place are asked for by name, in order
+  await expect(page.getByLabel('Longitude', { exact: true })).toBeDisabled();
+  await page.getByLabel('Latitude', { exact: true }).selectOption({ label: 'latitude (YFV_metadata; e.g. 10.4)' });
+  await page.getByLabel('Longitude', { exact: true }).selectOption({ label: 'longitude (YFV_metadata; e.g. -61.3)' });
+  await expect(page.getByLabel('Value 3', { exact: true })).toHaveCount(0);
+  await expect(main.getByRole('heading', { name: 'Trait values' })).toBeVisible();
+  await expect(main.getByRole('row', { name: /^Longitude -80\.1 40\.5 \S+ \S+$/ })).toBeVisible();
+  // the places on a map, with the land around them
+  await expect(main.getByRole('img', { name: 'A map of the places of 71 taxa' })).toBeVisible();
+  await expect(main.locator('.trait-plot path.land')).toHaveCount(1);
+  await expect(main.locator('.trait-plot circle.point').first()).toBeVisible();
+  await shot('trait-map');
+  // two coordinates on a plane are drawn as they are
+  await continuousModel.selectOption({ label: 'Spatial 2D' });
+  await expect(main.getByRole('img', { name: 'The values of 71 taxa: X coordinate across and Y coordinate up' })).toBeVisible();
+  await expect(main.locator('.trait-plot path.land')).toHaveCount(0);
+  // any number of values for a multivariate model; back to a place, it keeps the first two
+  await continuousModel.selectOption({ label: 'Multivariate' });
+  await expect(page.getByLabel('Value 1', { exact: true })).toBeVisible();
+  await page.getByLabel('Value 3', { exact: true }).selectOption({ label: 'year (YFV_metadata; e.g. 2009)' });
+  await expect(page.getByLabel('Value 4', { exact: true })).toBeVisible();
+  await expect(main.getByRole('row', { name: /^Value 3 / })).toBeVisible();
+  // of three values, any two are drawn against each other
+  await expect(main.getByRole('img', { name: 'The values of 71 taxa: Value 1 across and Value 2 up' })).toBeVisible();
+  await main.getByLabel('Up', { exact: true }).selectOption({ label: 'Value 3' });
+  await expect(main.getByRole('img', { name: 'The values of 71 taxa: Value 1 across and Value 3 up' })).toBeVisible();
+  await shot('trait-multivariate');
+  await expect(preview).not.toContainText('traitDataContinuousDiffusionStatistic');
+  await continuousModel.selectOption({ label: 'Spatial - Latitude/Longitude' });
+  await expect(page.getByLabel('Value 3', { exact: true })).toHaveCount(0);
+  await expect(main.getByRole('row', { name: /^location continuous Spatial - Latitude\/Longitude/ })).toBeVisible();
   await expect(preview).toContainText('<traitDataLikelihood id="location.traitLikelihood" traitName="location"');
   await expect(preview).toContainText('displacementScheme="greatCircleDistance"');
   await expect(preview).toContainText(/<attr name="location">\s*10.4 -61.3\s*<\/attr>/);
@@ -110,7 +163,7 @@ test('load metadata, take dates from it, and add discrete and continuous traits'
   await page.getByRole('button', { name: 'New' }).click();
   await page.locator('header input[type=file]').setInputFiles(project);
   await go(page, 'Traits');
-  await expect(main.getByRole('row', { name: /^location continuous Continuous phylogeography/ })).toBeVisible();
+  await expect(main.getByRole('row', { name: /^location continuous Spatial - Latitude\/Longitude/ })).toBeVisible();
   await go(page, 'Generate');
   await saveDownload(page, 'Download YFV_m4.xml', reopened);
   expect(readFileSync(reopened, 'utf8')).toBe(readFileSync(fromApp, 'utf8'));
@@ -136,13 +189,13 @@ test('design a GLM of the rates of a discrete trait: predictors from files, and 
   await go(page, 'Data');
   await page.locator('.dropzone input[type=file]').setInputFiles([FASTA, METADATA]);
   await go(page, 'Traits');
-  await page.getByRole('button', { name: 'Add trait' }).click();
+  await page.getByRole('button', { name: 'Add discrete', exact: true }).click();
   await page.getByLabel('Name').fill('country');
   await page.getByLabel('Values').selectOption({ label: 'country (YFV_metadata; e.g. Trinidad)' });
   await expect(main.getByText('18 states among 71 taxa')).toBeVisible();
 
   // a GLM has predictors in place of a rate for each pair of states, and BSSVS is of the predictors
-  await page.getByLabel('Rates between states').selectOption('glm');
+  await main.getByLabel('Model', { exact: true }).selectOption({ label: 'Predicted: a generalized linear model (GLM) of the rates' });
   await expect(page.getByLabel('Find the rates that are needed (BSSVS)')).toHaveCount(0);
   await expect(page.getByLabel('Find the predictors that are needed (BSSVS)')).toBeChecked();
   await expect(main.getByText('No predictors yet.')).toBeVisible();

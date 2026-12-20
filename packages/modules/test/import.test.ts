@@ -278,7 +278,9 @@ describe('a file that BEAUtique wrote', () => {
     [{ rates: 'cauchy' }],
     [{ rates: 'gamma' }],
     [{ rates: 'lognormal', jitter: 0 }],
-    [{ rates: 'cauchy', latLong: true, jitter: 0.01 }],
+    [{ rates: 'cauchy', space: 'latLong', jitter: 0.01 }],
+    [{ rates: 'cauchy', space: 'planar' }],
+    [{ rates: 'gamma', space: 'multivariate' }],
   ])('keeps a continuous trait %j', (options) => {
     const doc = project();
     const sources = ['lat', 'long'].map((column) => ({ kind: 'column' as const, table: 'table-1', column }));

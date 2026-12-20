@@ -13,7 +13,7 @@ Status: early development. What it covers so far:
 - **Substitution models:** HKY and GTR, with gamma rate heterogeneity.
 - **Clocks:** strict; uncorrelated relaxed (lognormal, gamma, exponential); local clocks on clades (a rate for each chosen taxon set); local clocks in epochs (a rate for each epoch of a timeline); shrinkage local clock.
 - **Tree priors:** constant-size, exponential-growth and Bayesian skygrid coalescents; birth-death with serial sampling; birth-death-sampling with rates that change between the epochs of a timeline.
-- **Traits:** a value for each taxon, read from a field of the taxon labels or from metadata columns. Discrete traits get discrete phylogeography (symmetric or asymmetric rates with BSSVS, or a generalized linear model of the rates with predictors and random effects; reconstructed states of ancestors, Markov jump counts); continuous traits get continuous phylogeography (homogeneous Brownian diffusion or a Cauchy, gamma or lognormal relaxed random walk).
+- **Traits:** a value for each taxon, read from a field of the taxon labels or from metadata columns. A discrete trait (a place, a host species) changes between its states along the tree, and its model is how it has the rates of those changes: symmetric or asymmetric, with BSSVS, or predicted by a generalized linear model with predictors and random effects; the states of ancestors can be reconstructed and Markov jumps counted. With places, this is discrete phylogeography. A continuous trait diffuses along the tree (homogeneous Brownian diffusion or a Cauchy, gamma or lognormal relaxed random walk), and its model is what its values are: a latitude and a longitude or two coordinates on a plane, which is continuous phylogeography, or any number of values that change together (multivariate). The values in use are summarised by their range, mean and standard deviation, and drawn: places on a map, two coordinates as a scatter plot, and other values two at a time.
 - **Hamiltonian Monte Carlo:** one setting (MCMC step, or `--set mcmc.operatorStrategy=hmc`) switches on gradient-based operators for the models that have them: the skygrid, the lognormal relaxed clock, birth-death-sampling in epochs, and the lognormal relaxed random walk. The shrinkage local clock always uses them.
 - **Output files:** the MCMC step names the files BEAST writes, and says whether it writes the operator analysis (`mcmc.operatorAnalysis`) and when it saves checkpoints of the chain: at the end (`mcmc.checkpointFinal`), as it runs (`mcmc.checkpointRegularly`, every `mcmc.checkpointEvery` states), both or never.
 - **Settings:** priors, initial values and operators can be edited; analyses can be saved and reopened as project files.
@@ -47,7 +47,7 @@ node packages/cli/dist/beautique.js generate --data examples/data/YFV.fasta \
     --set models.treePrior.module=treePrior.episodicBirthDeathSampling --set models.treePrior.timeline=eras
 node packages/cli/dist/beautique.js generate --data examples/data/YFV.fasta \
     --metadata examples/data/YFV_metadata.tsv --discrete-trait country=country \
-    --continuous-trait location=latitude,longitude --set models.trait-location.latLong=true
+    --continuous-trait location=latitude,longitude
 node packages/cli/dist/beautique.js generate --data examples/data/YFV.fasta \
     --metadata examples/data/YFV_metadata.tsv --discrete-trait country=country \
     --predictors country=examples/data/YFV_distances.tsv --predictors country=examples/data/YFV_country_predictors.tsv

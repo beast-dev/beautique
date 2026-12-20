@@ -1814,3 +1814,65 @@ pre.command {
   border-color: var(--text);
   color: var(--surface);
 }
+
+/* The values of a continuous trait drawn: a map of places, or a scatter plot of two values */
+.trait-plot {
+  margin-top: 0.8rem;
+}
+.trait-plot .chart {
+  min-width: 0;
+  overflow: hidden;
+}
+.trait-plot svg {
+  display: block;
+}
+.trait-plot .axes {
+  display: flex;
+  gap: 1rem;
+  margin-bottom: 0.4rem;
+}
+.trait-plot .axes > span {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+.trait-plot text {
+  font-size: 11px;
+  fill: var(--muted);
+}
+.trait-plot text.name {
+  fill: var(--text);
+}
+.trait-plot .area {
+  fill: var(--surface);
+}
+.trait-plot.map .area {
+  fill: color-mix(in srgb, var(--hippie-blue) 16%, var(--surface));
+}
+.trait-plot .land {
+  fill: color-mix(in srgb, var(--spring-rain) 45%, var(--surface));
+}
+.trait-plot .borders {
+  fill: none;
+  stroke: color-mix(in srgb, var(--scarpa-flow) 45%, var(--surface));
+  stroke-width: 0.75;
+}
+.trait-plot .grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+.trait-plot.map .grid {
+  stroke: color-mix(in srgb, var(--scarpa-flow) 18%, transparent);
+}
+.trait-plot .frame {
+  fill: none;
+  stroke: var(--border);
+}
+.trait-plot .point {
+  fill: color-mix(in srgb, var(--accent) 75%, transparent);
+  stroke: var(--surface);
+  stroke-width: 1.25;
+}
+.trait-plot .point:hover {
+  fill: var(--highlight);
+}

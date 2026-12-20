@@ -5,7 +5,7 @@
 
 import { Msg, type Translator } from './i18n';
 import { moduleKey, type ModuleDefinition } from './module-api';
-import type { FieldSchema, OptionsSchema } from './schema';
+import { resolveOptions, type ChoiceField, type FieldSchema, type OptionsSchema, type OptionValues } from './schema';
 
 /** The label of an option as a message. `prefix` is what the keys of the schema start with. */
 export function optionLabel(prefix: string, name: string, field: FieldSchema): Msg {
@@ -67,4 +67,65 @@ export function localiseModule(module: ModuleDefinition, t: Translator): Localis
     byTranslator.set(t, localised);
   }
   return localised;
+}
+
+/**
+ * A model that can be chosen for a slot: a module, or, of a module that names one of its options as its
+ * `variants`, one choice of that option. A module of three variants is three models to choose from.
+ */
+export interface ModelChoice {
+  /** What tells it from the other models of the slot. */
+  key: string;
+  /** The id of the module. */
+  module: string;
+  /** The option, and the value of it, that make the variant, when it is one. */
+  option?: { name: string; value: string };
+  label: string;
+}
+
+/** The option that a module names as its variants, in the translator's language. */
+function variantsOf(module: ModuleDefinition, t: Translator): { name: string; field: ChoiceField } | undefined {
+  const name = module.variants;
+  const field = name === undefined ? undefined : localiseModule(module, t).options?.[name];
+  return name !== undefined && field?.type === 'choice' ? { name, field } : undefined;
+}
+
+/** The models that modules offer, in the translator's language: each module, or each of its variants. */
+export function modelChoices(modules: ModuleDefinition[], t: Translator): ModelChoice[] {
+  return modules.flatMap((module): ModelChoice[] => {
+    const variants = variantsOf(module, t);
+    if (!variants) return [{ key: module.id, module: module.id, label: localiseModule(module, t).label }];
+    return variants.field.choices.map((choice) => ({
+      key: JSON.stringify([module.id, choice.value]),
+      module: module.id,
+      option: { name: variants.name, value: choice.value },
+      label: choice.label,
+    }));
+  });
+}
+
+/** Which of its models a module is with these options: the module itself, or the variant that the options make it. */
+export function modelChoice(module: ModuleDefinition, options: OptionValues, t: Translator): ModelChoice {
+  const choices = modelChoices([module], t);
+  const name = variantsOf(module, t)?.name;
+  const value = name === undefined ? undefined : resolveOptions(module.options ?? {}, options)[name];
+  return choices.find((choice) => choice.option?.value === value) ?? choices[0];
+}
+
+/**
+ * The names of the values a trait is to have for its model with these options, in the translator's
+ * language, when the model is of a set number of values; undefined when it takes as many as it is given.
+ */
+export function traitValueLabels(module: ModuleDefinition, options: OptionValues, t: Translator): string[] | undefined {
+  return traitValueNames(module, options, t)?.map((value) => value.label);
+}
+
+/**
+ * The values a trait is to have for its model with these options, each with its key and its name in the
+ * translator's language, when the model is of a set number of values; undefined when it takes as many as it
+ * is given. Values with the keys `latitude` and `longitude`, in that order, are a place on the Earth.
+ */
+export function traitValueNames(module: ModuleDefinition, options: OptionValues, t: Translator): { key: string; label: string }[] | undefined {
+  const values = module.traitValues?.(resolveOptions(module.options ?? {}, options));
+  return values?.map((value) => ({ key: value.key, label: t(new Msg(moduleKey(module.id, `values.${value.key}`), {}, value.label)) }));
 }

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { localiseModule, slotLabel, type Slot } from '@beautique/core';
+  import { localiseModule, modelChoice, modelChoices, slotLabel, type Slot } from '@beautique/core';
   import type { Snippet } from 'svelte';
   import { app, registry } from './state.svelte';
   import { t } from './i18n.svelte';
@@ -22,9 +22,28 @@
     titled?: boolean;
     /** Rendered as a plain section inside another card. */
     nested?: boolean;
+    /** Fields of the card's own that come before the model: the name of what the model is of, say. */
+    lead?: Snippet;
+    /** Fields that come between the model and its options: what the model is given, which can depend on the model. */
+    inputs?: Snippet;
+    /** Called when a model has been chosen and is in place. */
+    onchosen?: () => void;
     children?: Snippet;
   }
-  let { kind, instanceId, qualifier = '', optional = false, onmodule, traitType, titled = true, nested = false, children }: Props = $props();
+  let {
+    kind,
+    instanceId,
+    qualifier = '',
+    optional = false,
+    onmodule,
+    traitType,
+    titled = true,
+    nested = false,
+    lead,
+    inputs,
+    onchosen,
+    children,
+  }: Props = $props();
 
   const modules = $derived(registry.bySlot(kind).filter((m) => traitType === undefined || m.traitType === undefined || m.traitType === traitType));
   const instance = $derived(app.doc.components.find((c) => c.id === instanceId));
@@ -32,6 +51,19 @@
   // the module's own text, in the language in use
   const local = $derived(module && localiseModule(module, t.translator));
   const selectId = $derived(`module-${kind}-${instanceId ?? 'none'}${qualifier}`);
+  /** The models to choose from: the modules, and of a module that has variants, each of them. */
+  const choices = $derived(modelChoices(modules, t.translator));
+  const chosen = $derived(instance && module ? modelChoice(module, instance.options, t.translator).key : (instance?.module ?? ''));
+
+  /** Takes the model chosen: its module, and for a variant of a module the option that makes it that one. */
+  function choose(key: string): void {
+    const choice = choices.find((c) => c.key === key);
+    onmodule(choice?.module ?? (key || null));
+    // the model is looked for again: it may have been made just now
+    const now = app.doc.components.find((c) => c.id === instanceId);
+    if (choice?.option && now?.module === choice.module) now.options[choice.option.name] = choice.option.value;
+    onchosen?.();
+  }
 </script>
 
 <section class={nested ? 'nested' : 'card'}>
@@ -40,6 +72,7 @@
   {:else if titled}
     <h2>{t(slotLabel(kind))}{#if qualifier}<span class="qualifier">{qualifier}</span>{/if}</h2>
   {/if}
+  {@render lead?.()}
   <div class="field">
     <label for={selectId}>{nested ? t(`slot.${kind}.model`) : t('model.model')}</label>
     {#if module && local && (module.description || module.citation)}
@@ -49,17 +82,18 @@
       </Info>
     {/if}
     <div class="control">
-      <select id={selectId} value={instance?.module ?? ''} onchange={(e) => onmodule(e.currentTarget.value || null)}>
+      <select id={selectId} value={chosen} onchange={(e) => choose(e.currentTarget.value)}>
         {#if optional}<option value="">{t('common.none')}</option>{/if}
         {#if instance && !module}<option value={instance.module}>{t('model.unavailable', { module: instance.module })}</option>{/if}
-        {#each modules as m (m.id)}
-          <option value={m.id}>{localiseModule(m, t.translator).label}</option>
+        {#each choices as choice (choice.key)}
+          <option value={choice.key}>{choice.label}</option>
         {/each}
       </select>
     </div>
   </div>
+  {@render inputs?.()}
   {#if instance && local?.options}
-    <SchemaForm schema={local.options} values={instance.options} prefix={`${instance.id}-`} owner={instance.id} />
+    <SchemaForm schema={local.options} values={instance.options} prefix={`${instance.id}-`} owner={instance.id} omit={module?.variants} />
   {/if}
   {@render children?.()}
 </section>

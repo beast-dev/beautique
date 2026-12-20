@@ -9,8 +9,10 @@
     prefix?: string;
     /** The id of the model instance the options are of. */
     owner?: string;
+    /** An option that is not asked for here, because it is chosen elsewhere. */
+    omit?: string;
   }
-  let { schema, values, prefix = '', owner }: Props = $props();
+  let { schema, values, prefix = '', owner, omit }: Props = $props();
 
   const resolved = $derived(resolveOptions(schema, values));
 
@@ -21,7 +23,7 @@
 </script>
 
 {#each Object.entries(schema) as [key, field] (key)}
-  {#if isVisible(field, resolved)}
+  {#if key !== omit && isVisible(field, resolved)}
     <Field name={prefix + key} {field} value={values[key]} onchange={(v) => set(key, v)} {owner} />
   {/if}
 {/each}

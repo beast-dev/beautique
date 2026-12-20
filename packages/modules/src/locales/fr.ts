@@ -211,11 +211,13 @@ const fr: BuiltinTranslations = {
     },
     'trait.continuous': {
       description:
-        'Le trait change le long des branches de l’arbre selon une marche aléatoire (diffusion brownienne), avec un taux de diffusion qui peut différer d’une branche à l’autre. Pour des coordonnées, il s’agit de phylogéographie continue.',
+        'Les valeurs changent le long des branches de l’arbre selon une marche aléatoire (diffusion brownienne), avec un taux de diffusion qui peut différer d’une branche à l’autre. Un modèle spatial porte sur deux valeurs, les coordonnées d’un lieu : une latitude et une longitude, pour lesquelles le taux de diffusion est exprimé en distance orthodromique (km par an), ou deux coordonnées dans un plan. Il s’agit de phylogéographie continue. Un modèle multivarié porte sur un nombre quelconque de valeurs qui changent ensemble.',
       'options.rates.label': 'Taux de diffusion entre branches',
       'options.rates.choices.homogeneous': 'Le même sur toutes les branches (brownien homogène)',
-      'options.latLong.label': 'Les valeurs sont la latitude et la longitude',
-      'options.latLong.help': 'Le taux de diffusion est alors exprimé en distance orthodromique (km par an).',
+      'options.space.label': 'Ce que sont les valeurs',
+      'options.space.choices.multivariate': 'Multivarié',
+      'values.x': 'Coordonnée X',
+      'values.y': 'Coordonnée Y',
       'options.jitter.label': 'Jitter pour les tips de mêmes valeurs',
       'options.jitter.help':
         'Les tips de valeurs identiques sont écartés au hasard dans une fenêtre de cette taille, ce dont le modèle a besoin. Mettre 0 pour aucun.',
@@ -223,6 +225,7 @@ const fr: BuiltinTranslations = {
       'parameters.halfDF': 'Paramètre de forme de la loi gamma des taux de diffusion entre branches',
       'messages.needsCoordinates':
         'Le trait « {name} » doit avoir deux valeurs, la latitude puis la longitude, pour être traité comme des coordonnées',
+      'messages.needsPoint': 'Le trait « {name} » doit avoir deux valeurs, ses deux coordonnées, pour un modèle spatial',
     },
   },
   blocks: {

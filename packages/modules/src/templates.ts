@@ -115,7 +115,7 @@ export const builtinTemplates: BuiltinTemplate[] = [
           ],
           module: 'trait.continuous',
         });
-        option(doc, 'trait-location', { latLong: true });
+        option(doc, 'trait-location', { space: 'latLong' });
       },
     ),
   },

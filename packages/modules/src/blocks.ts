@@ -161,7 +161,7 @@ export const builtinBlocks: BlockDefinition[] = [
         module: 'trait.continuous',
       });
       const instance = doc.components.find((c) => c.id === trait.model);
-      if (instance) instance.options = { ...instance.options, latLong: true };
+      if (instance) instance.options = { ...instance.options, space: 'latLong' };
     },
     isOn: (doc) => traitsWith(doc, 'trait.continuous').length > 0,
     remove(doc) {

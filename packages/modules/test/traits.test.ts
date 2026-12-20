@@ -7,9 +7,13 @@ import {
   describeValueSource,
   generate,
   guessTraitType,
+  inEnglish,
   listSettings,
   looksLikeTable,
   makeTemplate,
+  modelChoice,
+  modelChoices,
+  traitValueLabels,
   parsePredictors,
   parseTable,
   parseValueSource,
@@ -166,10 +170,18 @@ describe('traits', () => {
     );
     expect(location.dimension).toBe(2);
     expect(location.values.get('C')).toBe('6.3 -10.8');
-    expect(location.ranges).toEqual([
-      { min: 6.3, max: 9.5 },
-      { min: -13.7, max: -10.8 },
+    // what the values of each are like: the range, the mean, and the standard deviation of a sample
+    expect(location.ranges.map(({ min, max }) => [min, max])).toEqual([
+      [6.3, 9.5],
+      [-13.7, -10.8],
     ]);
+    expect(location.ranges[0].mean).toBeCloseTo(8.45, 10);
+    expect(location.ranges[0].stdev).toBeCloseTo(Math.sqrt(6.83 / 3), 10);
+    expect(location.ranges[1].mean).toBeCloseTo(-12.85, 10);
+    expect(location.ranges[1].stdev).toBeCloseTo(Math.sqrt(5.77 / 3), 10);
+    // one value is not spread at all
+    const [alone] = resolveTrait({ ...country, type: 'continuous', sources: [parseValueSource('lat', doc.data)] }, doc.data, taxa.slice(0, 1)).ranges;
+    expect(alone).toEqual({ min: 9.5, max: 9.5, mean: 9.5, stdev: 0 });
 
     expect(parseValueSource('field:-1:_', doc.data)).toEqual({ kind: 'labelField', delimiter: '_', field: -1 });
     expect(() => parseValueSource('nowhere', doc.data)).toThrow('No metadata table has a column called "nowhere"');
@@ -293,7 +305,7 @@ describe('discrete phylogeography', () => {
 
     const wrong = withCountry();
     wrong.components.find((c) => c.id === 'trait-country')!.module = 'trait.continuous';
-    expect(errorsOf(wrong)).toEqual(['"Continuous phylogeography" cannot be used for the discrete trait "country"']);
+    expect(errorsOf(wrong)).toEqual(['"Continuous trait model" cannot be used for the discrete trait "country"']);
   });
 });
 
@@ -436,12 +448,12 @@ Sierra Leone,7.5,0
     const partial = parsePredictors('\tGuinea\tLiberia\nGuinea\t0\t1\nLiberia\t2\t0\n', 'partial.tsv');
     const issues = generate(withGlm({}, partial), registry).issues;
     expect(issues.map((i) => [i.message, i.path])).toEqual([
-      ['Discrete phylogeography (country): Predictor "partial" has no values for the state "Sierra_Leone"', 'models.trait-country.predictors'],
+      ['Discrete trait model (country): Predictor "partial" has no values for the state "Sierra_Leone"', 'models.trait-country.predictors'],
     ]);
     // Mali is not a state of the trait, and the other three are all by the sea: the predictor is the same for every rate
     const [coastal] = parsePredictors('country,coastal\nMali,0\nLiberia,1\nGuinea,1\nSierra Leone,1\n', 'coast.csv');
     expect(errorsOf(withGlm({}, [distance, coastal]))).toEqual([
-      'Discrete phylogeography (country): Predictor "coastal" has the same value for every rate, so can explain nothing',
+      'Discrete trait model (country): Predictor "coastal" has the same value for every rate, so can explain nothing',
     ]);
     // the predictors are kept, and not checked, while the rates are not predicted
     expect(errorsOf(withGlm({ structure: 'symmetric' }, partial))).toEqual([]);
@@ -485,7 +497,8 @@ describe('continuous phylogeography', () => {
   }
 
   it('writes the Cauchy relaxed random walk', () => {
-    const xml = xmlOf(withLocation({ latLong: 'true' }));
+    // a latitude and a longitude, unless told otherwise
+    const xml = xmlOf(withLocation());
     expect(xml).toMatch(/<attr name="location">\s*9.5 -13.7\s*<\/attr>/);
     expect(xml).toMatch(/<matrixParameter id="location.precision">\s*<parameter id="location.precision.col1" value="0.05 0.002"\/>\s*<parameter id="location.precision.col2" value="0.002 0.05"\/>/);
     expect(xml).toMatch(/<multivariateWishartPrior id="location.precisionPrior" df="2">/);
@@ -500,7 +513,7 @@ describe('continuous phylogeography', () => {
   });
 
   it('writes the other diffusion models', () => {
-    const lognormal = xmlOf(withLocation({ rates: 'lognormal', jitter: '0' }));
+    const lognormal = xmlOf(withLocation({ space: 'planar', rates: 'lognormal', jitter: '0' }));
     expect(lognormal).toContain('<arbitraryBranchRates id="location.diffusion.branchRates" reciprocal="false">');
     expect(lognormal).toMatch(/<stdev>\s*<parameter id="location.stdev" value="1" lower="0"\/>/);
     expect(lognormal).toMatch(/<exponentialPrior mean="1" offset="0">\s*<parameter idref="location.stdev"\/>/);
@@ -514,13 +527,26 @@ describe('continuous phylogeography', () => {
     expect(homogeneous).not.toContain('diffusion.rates');
   });
 
-  it('handles one dimension, and needs two for coordinates', () => {
-    const one = xmlOf(withLocation({}, ['lat']));
+  it('handles any number of values that are not coordinates, and needs two for coordinates', () => {
+    const one = xmlOf(withLocation({ space: 'multivariate' }, ['lat']));
     expect(one).toMatch(/<attr name="location">\s*9.5\s*<\/attr>/);
     expect(one).toContain('<multivariateWishartPrior id="location.precisionPrior" df="1">');
     expect(one).not.toContain('<correlation');
-    expect(errorsOf(withLocation({ latLong: 'true' }, ['lat']))).toEqual([
-      'Trait "location" needs two values, latitude then longitude, to be treated as coordinates',
+    expect(one).not.toContain('traitDataContinuousDiffusionStatistic');
+
+    const three = xmlOf(withLocation({ space: 'multivariate' }, ['lat', 'long', 'lat']));
+    expect(three).toMatch(/<attr name="location">\s*9.5 -13.7 9.5\s*<\/attr>/);
+    expect(three).toContain('<multivariateWishartPrior id="location.precisionPrior" df="3">');
+    expect(three).not.toContain('traitDataContinuousDiffusionStatistic');
+
+    // two values that are not a place have no rate over the ground, but are still correlated
+    const two = xmlOf(withLocation({ space: 'multivariate' }));
+    expect(two).not.toContain('traitDataContinuousDiffusionStatistic');
+    expect(two).toContain('<correlation');
+
+    expect(errorsOf(withLocation({}, ['lat']))).toEqual(['Trait "location" needs two values, latitude then longitude, to be treated as coordinates']);
+    expect(errorsOf(withLocation({ space: 'planar' }, ['lat', 'long', 'lat']))).toEqual([
+      'Trait "location" needs two values, its two coordinates, for a spatial model',
     ]);
   });
 
@@ -530,5 +556,47 @@ describe('continuous phylogeography', () => {
     const xml = xmlOf(doc);
     expect(xml).toMatch(/<attr name="location">\s*8.5 -13.2\s*<\/attr>\s*<attr name="host">\s*\?\s*<\/attr>/);
     expect(xmlOf(JSON.parse(JSON.stringify(doc)) as AnalysisDocument)).toBe(xml);
+  });
+});
+
+describe('the models to choose for a trait', () => {
+  const of = (type: string) => registry.bySlot('trait').filter((module) => module.traitType === type);
+
+  it('are, for a discrete trait, the ways its one module has of having the rates', () => {
+    const [discrete] = of('discrete');
+    expect(discrete.variants).toBe('structure');
+    expect(modelChoices(of('discrete'), inEnglish).map((choice) => [choice.module, choice.option, choice.label])).toEqual([
+      ['trait.discrete', { name: 'structure', value: 'symmetric' }, 'Symmetric: the same rate in both directions'],
+      ['trait.discrete', { name: 'structure', value: 'asymmetric' }, 'Asymmetric: a rate for each direction'],
+      ['trait.discrete', { name: 'structure', value: 'glm' }, 'Predicted: a generalized linear model (GLM) of the rates'],
+    ]);
+    // each has a key of its own; the one in use is the one the option says, or its default
+    expect(new Set(modelChoices(of('discrete'), inEnglish).map((choice) => choice.key)).size).toBe(3);
+    expect(modelChoice(discrete, {}, inEnglish).option?.value).toBe('symmetric');
+    expect(modelChoice(discrete, { structure: 'glm' }, inEnglish).label).toBe('Predicted: a generalized linear model (GLM) of the rates');
+    // the name of the module is no longer that of one use of it
+    expect(discrete.label).toBe('Discrete trait model');
+  });
+
+  it('are, for a continuous trait, what its values are: two coordinates, which are named, or any number of values', () => {
+    const [continuous] = of('continuous');
+    expect(continuous.label).toBe('Continuous trait model');
+    expect(modelChoices(of('continuous'), inEnglish).map((choice) => [choice.option?.value, choice.label])).toEqual([
+      ['latLong', 'Spatial - Latitude/Longitude'],
+      ['planar', 'Spatial 2D'],
+      ['multivariate', 'Multivariate'],
+    ]);
+    expect(modelChoice(continuous, {}, inEnglish).label).toBe('Spatial - Latitude/Longitude');
+    expect(traitValueLabels(continuous, {}, inEnglish)).toEqual(['Latitude', 'Longitude']);
+    expect(traitValueLabels(continuous, { space: 'planar' }, inEnglish)).toEqual(['X coordinate', 'Y coordinate']);
+    expect(traitValueLabels(continuous, { space: 'multivariate' }, inEnglish)).toBeUndefined();
+    // a model that says nothing of its values takes as many as it is given
+    expect(traitValueLabels(of('discrete')[0], {}, inEnglish)).toBeUndefined();
+  });
+
+  it('are, for a module that has no variants, the module', () => {
+    const [strict] = registry.bySlot('clock').filter((module) => module.id === 'clock.strict');
+    expect(modelChoices([strict], inEnglish)).toEqual([{ key: 'clock.strict', module: 'clock.strict', label: strict.label }]);
+    expect(modelChoice(strict, {}, inEnglish).key).toBe('clock.strict');
   });
 });

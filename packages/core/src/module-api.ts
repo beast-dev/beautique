@@ -299,6 +299,20 @@ export interface ModuleDefinition {
   /** True when the module provides gradient-based operators for the `hmc` strategy. */
   supportsHmc?: boolean;
   options?: OptionsSchema;
+  /**
+   * The name of one of the module's `choice` options whose choices are models in their own right. Where
+   * a model is chosen for the slot, the module is then listed once for each choice, by the label of the
+   * choice and not its own, and the option is not asked for again among the settings of the model. It
+   * stays an option like any other in a project or template file and for `--set` on the command line.
+   */
+  variants?: string;
+  /**
+   * For a module in the `trait` slot that analyses a continuous trait: the values the trait is to have
+   * with these options, in order, when the model is of a set number of them (a latitude and a longitude).
+   * Each has its name in English, and a key by which the name is translated (`values.<key>` among the
+   * module's translations). Not defined, or giving nothing, the trait has as many values as it is given.
+   */
+  traitValues?(options: OptionValues): { key: string; label: string }[] | undefined;
   parameters?(ctx: ModuleContext): ParameterDecl[];
   operators?(ctx: ModuleContext): OperatorDecl[];
   /**

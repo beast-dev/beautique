@@ -7,6 +7,14 @@ const traitOf = (ctx: ModuleContext): TraitInfo => {
 };
 type Rates = 'homogeneous' | 'cauchy' | 'gamma' | 'lognormal';
 const ratesOf = (ctx: ModuleContext): Rates => ctx.options.rates as Rates;
+/**
+ * What the values are: the coordinates of a place, as a latitude and a longitude or as a point on a plane,
+ * or any number of values that change together. Coordinates are two values, and have a rate of diffusion
+ * over the ground that is worth reporting: in great-circle distance for a latitude and a longitude.
+ */
+type Space = 'latLong' | 'planar' | 'multivariate';
+const spaceOf = (options: Record<string, unknown>): Space => options.space as Space;
+const spatial = (options: Record<string, unknown>): boolean => spaceOf(options) !== 'multivariate';
 /** The lognormal relaxed random walk can have its branch rates moved by Hamiltonian Monte Carlo. */
 const hmcRates = (ctx: ModuleContext): boolean => useHmc(ctx) && ratesOf(ctx) === 'lognormal';
 
@@ -15,12 +23,36 @@ export default defineModule({
   id: 'trait.continuous',
   slot: 'trait',
   traitType: 'continuous',
-  label: 'Continuous phylogeography',
+  label: 'Continuous trait model',
   description:
-    'The trait changes along the branches of the tree as a random walk (Brownian diffusion), with a rate of diffusion that can differ between branches. For coordinates, this is continuous phylogeography.',
+    'The values change along the branches of the tree as a random walk (Brownian diffusion), with a rate of diffusion that can differ between branches. A spatial model is of two values, the coordinates of a place: a latitude and a longitude, for which the rate of diffusion is reported in great-circle distance (km per year), or two coordinates on a plane. This is continuous phylogeography. A multivariate model is of any number of values that change together.',
   citation: 'Lemey, Rambaut, Welch & Suchard (2010) Mol Biol Evol 27:1877-1885',
   supportsHmc: true,
+  // what the values are is the model to choose: the model is not named for one use of it
+  variants: 'space',
+  traitValues: (options) =>
+    spaceOf(options) === 'latLong'
+      ? [
+          { key: 'latitude', label: 'Latitude' },
+          { key: 'longitude', label: 'Longitude' },
+        ]
+      : spaceOf(options) === 'planar'
+        ? [
+            { key: 'x', label: 'X coordinate' },
+            { key: 'y', label: 'Y coordinate' },
+          ]
+        : undefined,
   options: {
+    space: {
+      type: 'choice',
+      label: 'What the values are',
+      default: 'latLong',
+      choices: [
+        { value: 'latLong', label: 'Spatial - Latitude/Longitude' },
+        { value: 'planar', label: 'Spatial 2D' },
+        { value: 'multivariate', label: 'Multivariate' },
+      ],
+    },
     rates: {
       type: 'choice',
       label: 'Rate of diffusion among branches',
@@ -32,12 +64,6 @@ export default defineModule({
         { value: 'lognormal', label: 'Relaxed random walk: lognormal' },
       ],
     },
-    latLong: {
-      type: 'boolean',
-      label: 'The values are latitude and longitude',
-      help: 'The rate of diffusion is then reported in great-circle distance (km per year).',
-      default: false,
-    },
     jitter: {
       type: 'real',
       label: 'Jitter for tips with the same values',
@@ -48,11 +74,14 @@ export default defineModule({
   },
   validate: (ctx) => {
     const trait = traitOf(ctx);
-    return ctx.options.latLong === true && trait.dimension !== 2
+    return spatial(ctx.options) && trait.dimension !== 2
       ? [
           {
             severity: 'error',
-            message: ctx.msg('needsCoordinates', 'Trait "{name}" needs two values, latitude then longitude, to be treated as coordinates', { name: trait.name }),
+            message:
+              spaceOf(ctx.options) === 'latLong'
+                ? ctx.msg('needsCoordinates', 'Trait "{name}" needs two values, latitude then longitude, to be treated as coordinates', { name: trait.name })
+                : ctx.msg('needsPoint', 'Trait "{name}" needs two values, its two coordinates, for a spatial model', { name: trait.name }),
             path: 'traits',
           },
         ]
@@ -150,6 +179,8 @@ export default defineModule({
     const likelihood = ref('traitDataLikelihood', id('traitLikelihood'));
     const branchRates = ref('arbitraryBranchRates', id('diffusion.branchRates'));
     const jitter = ctx.options.jitter as number;
+    // the rate at which the lineages move over the ground: of coordinates, and not of values that are not a place
+    const withRate = d === 2 && spatial(ctx.options);
 
     const distribution =
       rates === 'lognormal'
@@ -224,13 +255,13 @@ export default defineModule({
         ),
         d === 2 ? el('correlation', { id: id('correlation'), dimension1: 1, dimension2: 2 }, [precision]) : [],
         el('matrixInverse', { id: id('varCovar') }, [precision]),
-        d === 2
+        withRate
           ? el(
               'traitDataContinuousDiffusionStatistic',
               {
                 id: id('diffusionRate'),
                 traitName: trait.name,
-                displacementScheme: ctx.options.latLong === true ? 'greatCircleDistance' : 'linear',
+                displacementScheme: spaceOf(ctx.options) === 'latLong' ? 'greatCircleDistance' : 'linear',
                 scalingScheme: 'dependent',
                 weightingScheme: 'weighted',
               },
@@ -247,7 +278,7 @@ export default defineModule({
         precision,
         d === 2 ? ref('correlation', id('correlation')) : [],
         ref('matrixInverse', id('varCovar')),
-        d === 2 ? ref('traitDataContinuousDiffusionStatistic', id('diffusionRate')) : [],
+        withRate ? ref('traitDataContinuousDiffusionStatistic', id('diffusionRate')) : [],
       ],
       fileLogLikelihoods: [likelihood],
       treeLog: [

@@ -204,8 +204,8 @@ describe('the built-in translations', () => {
           if (field.type === 'choice') for (const choice of field.choices) keys.add(`options.${name}.choices.${choice.value}`);
         }
         for (const [key, text] of Object.entries(catalog)) {
-          // the messages and parameters of a module are made as it runs, so only their form is checked
-          if (!keys.has(key) && !/^(messages|parameters)\.\S+$/.test(key)) problems.push(`${locale} ${id}: no text "${key}"`);
+          // the messages and parameters of a module, and the names of a trait's values, are made as it runs, so only their form is checked
+          if (!keys.has(key) && !/^(messages|parameters|values)\.\S+$/.test(key)) problems.push(`${locale} ${id}: no text "${key}"`);
           const problem = patternProblem(text);
           if (problem) problems.push(`${locale} ${id} ${key}: ${problem}`);
         }

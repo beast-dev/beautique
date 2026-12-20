@@ -1007,7 +1007,8 @@ class Importer {
     const [window] = numbers(jitter && attr(jitter, 'window'));
     options.jitter = jitter && Number.isFinite(window) ? window : 0;
     const statistics = xml.all('traitDataContinuousDiffusionStatistic').filter((statistic) => attr(statistic, 'traitName') === name);
-    options.latLong = statistics.some((statistic) => attr(statistic, 'displacementScheme') === 'greatCircleDistance');
+    // the rate over the ground is written for coordinates, in great-circle distance for a latitude and a longitude: without it the values are not a place
+    options.space = statistics.some((statistic) => attr(statistic, 'displacementScheme') === 'greatCircleDistance') ? 'latLong' : statistics.length > 0 ? 'planar' : 'multivariate';
     xml.use(...statistics, ...xml.all('correlation'), ...xml.all('matrixInverse'));
   }
 

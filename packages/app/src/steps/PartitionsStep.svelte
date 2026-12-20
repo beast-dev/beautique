@@ -3,7 +3,7 @@
     canSplitByCodon,
     countSites,
     linkPartition,
-    localiseModule,
+    modelChoice,
     nameProblem,
     partitionRows,
     renamePartitionRow,
@@ -67,7 +67,7 @@
     const instance = app.doc.components.find((c) => c.id === instanceId);
     if (!instance) return '';
     const module = registry.get(instance.module);
-    return module ? localiseModule(module, t.translator).label : instance.module;
+    return module ? modelChoice(module, instance.options, t.translator).label : instance.module;
   };
 
   /** The substitution model of a row, with its model of rate heterogeneity: "HKY + Gamma". */
