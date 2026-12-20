@@ -185,3 +185,27 @@ export function priorElement(prior: PriorSpec, parameter: XmlElement, treeModel:
       return el('oneOnXPrior', {}, [parameter]);
   }
 }
+
+/**
+ * The prior that an XML element is: what `priorElement` would have been given to write it. Null for an
+ * element that is not one of the priors there are, or that lacks a value a prior needs. A value the
+ * element leaves out that the prior can do without (an offset) is left out of the prior too.
+ */
+export function priorFromElement(element: XmlElement): PriorSpec | null {
+  const type = (Object.keys(PRIOR_ELEMENTS) as PriorType[]).find((name) => PRIOR_ELEMENTS[name] === element.name);
+  if (!type) return null;
+  const prior: Record<string, unknown> = { type };
+  for (const param of PRIOR_TYPES[type].params) {
+    const written = element.attrs[param.name];
+    const value = written === null || written === undefined || String(written).trim() === '' ? Number.NaN : Number(written);
+    if (Number.isFinite(value)) prior[param.name] = value;
+    else if (param.name !== 'offset') return null;
+  }
+  return prior as PriorSpec;
+}
+
+/** Whether two priors are the same distribution: the same kind, with the same values (an offset left out is 0). */
+export function samePrior(a: PriorSpec, b: PriorSpec): boolean {
+  return a.type === b.type && PRIOR_TYPES[a.type].params.every((param) => priorParam(a, param.name) === priorParam(b, param.name));
+}
+

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 const FASTA = 'examples/data/YFV.fasta';
@@ -108,6 +109,22 @@ test('nothing is shown that has not been through a catalog', async ({ page }) =>
   }
   expect(left).toEqual({});
   expect(problems).toEqual([]);
+});
+
+test('the report of a BEAST file that was loaded has been through a catalog', async ({ page }) => {
+  await page.goto('/?lang=en-XA');
+  // a file with a model that is not known and an element that is not read, so that every part of the report is drawn
+  const text = readFileSync('packages/modules/test/fixtures/beauti-10.5.xml', 'utf8')
+    .replace('<constantSize id="constant" units="years">', '<logisticGrowth id="constant" units="years">')
+    .replace('</constantSize>', '</logisticGrowth>')
+    .replace(/<constantSize idref="constant"\/>/g, '<logisticGrowth idref="constant"/>');
+  await page.locator('.dropzone input[type=file]').setInputFiles({ name: 'WNV.xml', mimeType: 'text/xml', buffer: Buffer.from(text) });
+  const report = page.getByRole('main').locator('.import-report');
+  await expect(report.locator('h3')).toHaveCount(3);
+  await expect(report.locator('li')).toHaveCount(12);
+  // the names of the file: what wrote it, its taxa and its table, a column of the table, an element
+  const names = [/BEAUti/g, /\bWNV(_taxa)?\b/g, /\bdate\b/g, /<logisticGrowth>/g];
+  expect(await untranslated(page, [...ALWAYS_ENGLISH, ...names])).toEqual([]);
 });
 
 test('the language is chosen from the menu and remembered', async ({ page }) => {

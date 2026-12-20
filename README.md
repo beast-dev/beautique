@@ -17,6 +17,7 @@ Status: early development. What it covers so far:
 - **Hamiltonian Monte Carlo:** one setting (MCMC step, or `--set mcmc.operatorStrategy=hmc`) switches on gradient-based operators for the models that have them: the skygrid, the lognormal relaxed clock, birth-death-sampling in epochs, and the lognormal relaxed random walk. The shrinkage local clock always uses them.
 - **Output files:** the MCMC step names the files BEAST writes, and says whether it writes the operator analysis (`mcmc.operatorAnalysis`) and when it saves checkpoints of the chain: at the end (`mcmc.checkpointFinal`), as it runs (`mcmc.checkpointRegularly`, every `mcmc.checkpointEvery` states), both or never.
 - **Settings:** priors, initial values and operators can be edited; analyses can be saved and reopened as project files.
+- **BEAST files:** an existing BEAST XML file (written for v10.5.0 or later) can be loaded as an analysis, in the Project panel of the app or with `import` on the command line. Its data are loaded (taxa, tip dates, sequences, partitions, taxon sets, the values of traits) with the models in it that are recognised, and a report says what was loaded, what was not, and which elements of the file nothing was made of. See **Loading a BEAST file** below.
 - **XML preview:** the app shows the BEAST file beside the settings as they are changed, without the sequence data. An element that is repeated 20 times or more in a row (the taxa, the sequences, the taxa of a large taxon set) is shown once, with a control under it that shows the others where they are and hides them again; the option at the top of the preview shows the whole file.
 - **Templates:** ready-made designs for common questions (outbreak growth rate, population history, codon-partitioned coding sequence, discrete and continuous phylogeography, reproductive number through time). A template asks for a few settings and decides the rest. Any analysis can be saved as a template and applied to other data, in the app or on the command line.
 - **Extra modules:** models that are not built in can be loaded from JavaScript files, in the app and on the command line.
@@ -58,6 +59,7 @@ node packages/cli/dist/beautique.js generate --template skygrid-relaxed --data e
 node packages/cli/dist/beautique.js describe skygrid-relaxed   # a template's settings, their paths, and what it expects of the data
 node packages/cli/dist/beautique.js template YFV.beautique.json --ask models.clock.rateMode \
     --description 'My design'                         # make a template from a project saved by the app
+node packages/cli/dist/beautique.js import analysis.xml   # make a project (analysis.beautique.json) from a BEAST XML file
 node packages/cli/dist/beautique.js modules           # available modules
 node packages/cli/dist/beautique.js --help
 ```
@@ -69,6 +71,33 @@ node packages/cli/dist/beautique.js --help
 `--taxon-set name=pattern` defines a taxon set from the taxa whose labels match a regular expression (or `name=@file` for a file listing them), and `--clade` does the same and constrains the set to be a clade. `--exclude pattern` (or `--exclude @file`) leaves the matching taxa out of the analysis: they and their sequences, dates and trait values are not written to the BEAST file, and taxon sets defined after it do not include them. `--timeline name=spec` defines a timeline: `12x1months` for equal epochs, a comma-separated list of dates, or `ago:0.5,1,2` for times in years before the most recent sample. `--origin date` sets the origin of the time scale: a date (yyyy-MM-dd or a decimal year), not before the most recent sample, that ages and epochs are counted back from. `--time-scale calendar|decimal|age` sets the time scale: how the dates of the taxa are written in the BEAST file (yyyy-MM-dd, decimal years, or years before the most recent sample), and with `age`, dates in timelines are written as times before the most recent sample. Settings that refer to a taxon set or timeline take its name.
 
 `--metadata file` loads a table (CSV or TSV with a header row; the first column identifies the taxon). `--discrete-trait name=source` and `--continuous-trait name=source,source` add a trait, where a source is the name of a metadata column, or `field:N` for the Nth field of the taxon label (`field:-1` for the last, `field:N:_` to split on `_`). The model of a trait called `name` has the settings `models.trait-name.*`. `--date-column name` reads the sampling dates from a metadata column. `--predictors trait=file` (repeatable) models the rates between the states of a discrete trait with a GLM, with the predictors in the file (see **Predictor** below for the layouts of file). They are used as the app uses them when they are first read: as logarithms when all the values are above zero, and standardized unless they are 0 or 1 throughout. For other choices, set up the predictors in the app and give the saved project or template with `--template`.
+
+### Loading a BEAST file
+
+A BEAST XML file is loaded in the Project panel of the app (choose it, or drop it there), or with `import file.xml` on the command line, which writes a project file (`-o`; by default `<name>.beautique.json`) and prints the report. The project can be opened in the app or given to `generate` with `--template`.
+
+This recovers the data and the choices of model from a file for which there is no project. It is not a second format for projects: an analysis loaded from a file need not write the same file again, although one that BEAUtique wrote with the models below does. What is loaded:
+
+- **Data.** The taxa; nucleotide alignments; the dates of the taxa and their attributes (`<attr>`), as a table of metadata made from the file, from which the dates and the values of traits are then read (an attribute of several numbers, such as coordinates, becomes a column for each); partitions, from the `<patterns>` of the file, with those that are the codon positions of the same sites together as one partition split by codon position; taxon sets, and which of them are constrained to be clades; the timelines (`<epochs>`) that BEAUtique writes.
+- **Models**, from the elements they are written as, for BEAST v10.5.0 or later:
+
+  | In the file | In BEAUtique |
+  |---|---|
+  | `HKYModel`, `gtrModel`; frequencies that are estimated or all equal | HKY, GTR, and the base frequencies option |
+  | `siteModel` with `gammaShape`; `freeRateSiteRateModel` | Gamma or free rates, with the number of categories |
+  | `strictClockBranchRates` | Strict clock |
+  | `discretizedBranchRates` or `arbitraryBranchRates` with a lognormal, gamma or exponential distribution | Uncorrelated relaxed clock |
+  | `constantSize` or `exponentialGrowth` in a `coalescentLikelihood`; `gmrfSkyGridLikelihood`; `birthDeathSerialSampling` | Constant size, exponential growth, Bayesian skygrid, birth-death with serial sampling |
+  | `attributePatterns` with a `generalSubstitutionModel` | A discrete trait: symmetric or asymmetric rates, BSSVS, reconstructed states, Markov jumps |
+  | `traitDataLikelihood` with a `multivariateDiffusionModel` | A continuous trait: homogeneous, Cauchy, gamma or lognormal relaxed random walk, jitter, great-circle distances |
+
+  Which partitions share a substitution model or a clock, and what the codon positions of a partition share, are as in the file. A clock rate that the file fixes is fixed.
+- **MCMC settings.** The chain length, how often it is logged, the operator analysis, the checkpoints, whether the operators are Hamiltonian Monte Carlo ones, and the stem of the names of the output files.
+- **Priors and initial values, by id.** A parameter of the analysis that has the same id as a parameter of the file (`kappa`, `clock.rate`, `constant.popSize`) is given the prior and the initial value it has in the file. This goes by the ids alone, so it also holds for the parameters of modules that are not built in.
+
+What is not loaded is said in the report: models that are not in the table (local clocks, birth-death-sampling in epochs, a GLM of the rates of a discrete trait, a proportion of invariant sites, codon and amino acid models, the models of modules that are not built in) are left as those of a new analysis, each with a note that names the element; a starting tree that is given, uncertain or estimated tip dates, and dates in units other than years likewise. Operators are not read: the analysis has its own. Every element at the top level of the file that nothing was made of is listed by name and id. A file for a version of BEAST before v10.5.0 has its data loaded, with a warning that its models may not be recognised.
+
+The importer stands apart from the modules: it knows the elements above from a table (`packages/modules/src/import/beast-xml.ts`), and does not ask a module what it writes. A model that a module of one's own writes as one of those elements is therefore read as the built-in model.
 
 ## Layout
 
@@ -166,7 +195,8 @@ npm test                      # unit and golden-file tests (Vitest)
 npm run typecheck
 npm run e2e                   # browser test (Playwright); PW_CHANNEL=chrome uses an installed Chrome
 npm run beast -- out/YFV.xml  # run a generated file in a local BEAST build ($BEAST_HOME or ../BEAST)
-npm run check:beast           # generate every model combination and template in scripts/check-beast.mjs and run each in BEAST
+npm run check:beast           # generate every model combination and template in scripts/check-beast.mjs and run each in BEAST;
+                              # each file is also loaded with "import" and written again, and run where it is not the same file
 ```
 
 When a change to the XML output is intended, update the golden files with `npx vitest run -u` and review the diff.

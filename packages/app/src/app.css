@@ -1799,3 +1799,31 @@ pre.command {
   user-select: text;
   -webkit-user-select: text;
 }
+
+/* what was made of a BEAST file that was loaded: lists of what was and was not loaded */
+.import-report h3 {
+  margin: 0.7rem 0 0.25rem;
+}
+.import-report ul {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+.import-report li {
+  margin: 0.1rem 0;
+}
+.import-report .ids {
+  margin-left: 0.4rem;
+  color: var(--muted);
+}
+.import-report button.dismiss.corner {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.5rem;
+  border-color: var(--border);
+  color: inherit;
+}
+.import-report button.dismiss.corner:not(.link):not(.primary):not(.info-button):hover:not(:disabled) {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--surface);
+}

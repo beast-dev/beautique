@@ -3,6 +3,8 @@
  * never strings, so the pipeline can place and inspect what they return.
  */
 
+import { LocalisedError, msg } from './i18n';
+
 export type AttrValue = string | number | boolean | null | undefined;
 
 export interface XmlElement {
@@ -260,4 +262,155 @@ export function listing(root: XmlNode, options: ListingOptions = {}): XmlListing
   write(root, 0, '');
   if (text !== '') parts.push(text);
   return parts;
+}
+
+/** An XML file that has been read: its root element, and the comments before it (a file often says there what wrote it). */
+export interface ParsedXml {
+  root: XmlElement;
+  before: XmlComment[];
+}
+
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+
+/** Text with its character references written out. A reference that is not known is left as it is. */
+function unescape(value: string): string {
+  if (!value.includes('&')) return value;
+  return value.replace(/&(#x[0-9a-fA-F]+|#[0-9]+|[A-Za-z]+);/g, (whole, name: string) => {
+    if (name[0] !== '#') return ENTITIES[name] ?? whole;
+    const code = name[1] === 'x' ? Number.parseInt(name.slice(2), 16) : Number.parseInt(name.slice(1), 10);
+    return Number.isFinite(code) && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+  });
+}
+
+const isSpace = (code: number): boolean => code === 32 || code === 10 || code === 9 || code === 13;
+
+/**
+ * Read an XML file into the element tree that `serialize` writes. It reads what BEAST files are made
+ * of and does not check a file against anything: elements, attributes (in either kind of quote),
+ * text, comments, CDATA and character references. The XML declaration, processing instructions and
+ * a DOCTYPE are passed over.
+ *
+ * Text is kept without the white space around it, and text that is only white space is not kept, so
+ * the indentation of a file is not part of what is read. Attribute values are strings. It goes
+ * through the file once, so a file of many megabytes is read without trouble.
+ *
+ * A file that is not well formed is an error that says where.
+ */
+export function parseXml(source: string): ParsedXml {
+  const length = source.length;
+  const lineAt = (position: number): number => {
+    let line = 1;
+    for (let at = source.indexOf('\n'); at !== -1 && at < position; at = source.indexOf('\n', at + 1)) line++;
+    return line;
+  };
+  const before: XmlComment[] = [];
+  let root: XmlElement | undefined;
+  /** The elements that are open, outermost first, each with where its tag is. */
+  const open: { element: XmlElement; at: number }[] = [];
+  const closed = (): boolean => root !== undefined && open.length === 0;
+  /** The end of what starts at `from` and ends with `mark`, or an error that it does not end. */
+  const endOf = (mark: string, from: number): number => {
+    const end = source.indexOf(mark, from);
+    if (end === -1) throw new LocalisedError(msg('file.xml.tag', { line: lineAt(from) }));
+    return end;
+  };
+
+  let i = 0;
+  while (i < length) {
+    const tag = source.indexOf('<', i);
+    const textEnd = tag === -1 ? length : tag;
+    if (textEnd > i) {
+      const text = source.slice(i, textEnd).trim();
+      if (text !== '') {
+        if (open.length > 0) open[open.length - 1].element.children.push({ kind: 'text', text: unescape(text) });
+        else throw new LocalisedError(msg(root ? 'file.xml.after' : 'file.xml.notXml', { line: lineAt(i) }));
+      }
+    }
+    if (tag === -1) break;
+
+    if (source.startsWith('<!--', tag)) {
+      const end = endOf('-->', tag + 4);
+      const comment: XmlComment = { kind: 'comment', text: source.slice(tag + 4, end).trim() };
+      if (open.length > 0) open[open.length - 1].element.children.push(comment);
+      else if (!root) before.push(comment);
+      i = end + 3;
+      continue;
+    }
+    if (source.startsWith('<![CDATA[', tag)) {
+      const end = endOf(']]>', tag + 9);
+      if (open.length === 0) throw new LocalisedError(msg(root ? 'file.xml.after' : 'file.xml.notXml', { line: lineAt(tag) }));
+      const text = source.slice(tag + 9, end).trim();
+      if (text !== '') open[open.length - 1].element.children.push({ kind: 'text', text });
+      i = end + 3;
+      continue;
+    }
+    if (source.startsWith('<?', tag)) {
+      i = endOf('?>', tag + 2) + 2;
+      continue;
+    }
+    if (source.startsWith('<!', tag)) {
+      // a DOCTYPE, which may hold declarations of its own in square brackets
+      const end = endOf('>', tag + 2);
+      const subset = source.indexOf('[', tag + 2);
+      i = subset !== -1 && subset < end ? endOf('>', endOf(']', subset + 1)) + 1 : end + 1;
+      continue;
+    }
+    if (source.charCodeAt(tag + 1) === 47 /* / */) {
+      const end = endOf('>', tag + 2);
+      const name = source.slice(tag + 2, end).trim();
+      const last = open.pop();
+      if (!last) throw new LocalisedError(msg('file.xml.after', { line: lineAt(tag) }));
+      if (last.element.name !== name) {
+        throw new LocalisedError(msg('file.xml.mismatch', { line: lineAt(tag), open: last.element.name, opened: lineAt(last.at), close: name }));
+      }
+      i = end + 1;
+      continue;
+    }
+
+    // the tag that opens an element: its name, then its attributes
+    if (closed()) throw new LocalisedError(msg('file.xml.after', { line: lineAt(tag) }));
+    const broken = (): never => {
+      throw new LocalisedError(msg('file.xml.tag', { line: lineAt(tag) }));
+    };
+    let at = tag + 1;
+    while (at < length && !isSpace(source.charCodeAt(at)) && source[at] !== '>' && source[at] !== '/') at++;
+    const element: XmlElement = { kind: 'element', name: source.slice(tag + 1, at), attrs: {}, children: [] };
+    if (element.name === '' || element.name.includes('<')) broken();
+    let empty = false;
+    for (;;) {
+      while (at < length && isSpace(source.charCodeAt(at))) at++;
+      if (at >= length) broken();
+      if (source[at] === '>') break;
+      if (source[at] === '/') {
+        if (source[at + 1] !== '>') broken();
+        empty = true;
+        at++;
+        break;
+      }
+      const start = at;
+      while (at < length && source[at] !== '=' && source[at] !== '>' && source[at] !== '<' && !isSpace(source.charCodeAt(at))) at++;
+      const name = source.slice(start, at);
+      while (at < length && isSpace(source.charCodeAt(at))) at++;
+      if (name === '' || source[at] !== '=') broken();
+      at++;
+      while (at < length && isSpace(source.charCodeAt(at))) at++;
+      const quote = source[at];
+      if (quote !== '"' && quote !== "'") broken();
+      const end = source.indexOf(quote, at + 1);
+      if (end === -1) broken();
+      element.attrs[name] = unescape(source.slice(at + 1, end));
+      at = end + 1;
+    }
+    if (open.length > 0) open[open.length - 1].element.children.push(element);
+    else root = element;
+    if (!empty) open.push({ element, at: tag });
+    i = at + 1;
+  }
+
+  if (open.length > 0) {
+    const last = open[open.length - 1];
+    throw new LocalisedError(msg('file.xml.unclosed', { name: last.element.name, line: lineAt(last.at) }));
+  }
+  if (!root) throw new LocalisedError(msg('file.xml.notXml', { line: 1 }));
+  return { root, before };
 }

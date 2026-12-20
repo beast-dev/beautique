@@ -78,7 +78,7 @@
     <button onclick={startAgain}>{t('app.new')}</button>
     <label class="button">
       {t('app.open')}
-      <input type="file" accept=".json,application/json" onchange={openProject} />
+      <input type="file" accept=".json,.xml,application/json,application/xml,text/xml" onchange={openProject} />
     </label>
     <button onclick={() => app.saveProject()}>{t('app.saveProject')}</button>
     <button onclick={() => (showPreview = !showPreview)} aria-pressed={showPreview}>{t('app.xmlPreview')}</button>

@@ -4,6 +4,11 @@
  * models and run each briefly in a local BEAST X build. Fails if BEAST
  * rejects any file. Usage: node scripts/check-beast.mjs [BEAST dir]
  * Build the CLI first (npm run build:cli).
+ *
+ * Each file is then loaded as an analysis ("import") and written again. Where
+ * every model of the analysis is one that import recognises, the two files are
+ * the same; where one is not, the second file is run in BEAST as well, since
+ * it is an analysis of the same data with other models.
  */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -96,7 +101,16 @@ const cases = {
   'no-checkpoints-no-operator-analysis': [...S('mcmc.checkpointFinal', 'false'), ...S('mcmc.checkpointRegularly', 'false'), ...S('mcmc.operatorAnalysis', 'false')],
 };
 
+/** Run a file in BEAST: what went wrong, or nothing. */
+function beastProblem(xml) {
+  const run = spawnSync('node', ['scripts/run-beast.mjs', xml, ...process.argv.slice(2)], { encoding: 'utf8' });
+  const output = run.stdout + run.stderr;
+  if (run.status === 0 && /^2000\t/m.test(output)) return '';
+  return output.split('\n').filter((l) => /error|exception|illegal|invalid|not found|unknown/i.test(l)).slice(0, 8).join('\n') || output.slice(-1500);
+}
+
 let failed = 0;
+let same = 0;
 for (const [name, args] of Object.entries(cases)) {
   const xml = `out/check/${name}.xml`;
   const gen = spawnSync('node', [CLI, 'generate', ...(args.includes('-d') ? [] : ['-d', DATA]), '-n', name, '-s', 'mcmc.chainLength=2000', ...args, '-o', xml], { encoding: 'utf8' });
@@ -105,16 +119,32 @@ for (const [name, args] of Object.entries(cases)) {
   if (gen.status !== 0) {
     status = 'GENERATE FAILED';
     detail = gen.stderr;
+  } else if ((detail = beastProblem(xml)) !== '') {
+    status = 'BEAST FAILED';
   } else {
-    const run = spawnSync('node', ['scripts/run-beast.mjs', xml, ...process.argv.slice(2)], { encoding: 'utf8' });
-    const output = run.stdout + run.stderr;
-    if (run.status !== 0 || !/^2000\t/m.test(output)) {
-      status = 'BEAST FAILED';
-      detail = output.split('\n').filter((l) => /error|exception|illegal|invalid|not found|unknown/i.test(l)).slice(0, 8).join('\n') || output.slice(-1500);
+    // the file loaded as an analysis, with the module files it was written with, and written again
+    const modules = args.flatMap((arg, i) => (arg === '-m' ? ['-m', args[i + 1]] : []));
+    const project = `out/check/${name}.imported.json`;
+    const again = `out/check/${name}.imported.xml`;
+    const imported = spawnSync('node', [CLI, 'import', xml, ...modules, '-o', project], { encoding: 'utf8' });
+    const regenerated = imported.status === 0 ? spawnSync('node', [CLI, 'generate', '-t', project, ...modules, '-o', again], { encoding: 'utf8' }) : undefined;
+    if (imported.status !== 0) {
+      status = 'IMPORT FAILED';
+      detail = imported.stderr;
+    } else if (regenerated.status !== 0) {
+      status = 'IMPORTED: GENERATE FAILED';
+      detail = regenerated.stderr;
+    } else if (readFileSync(again, 'utf8') === readFileSync(xml, 'utf8')) {
+      same++;
+    } else if ((detail = beastProblem(again)) !== '') {
+      status = 'IMPORTED: BEAST FAILED';
+    } else {
+      status = 'ok (imported: other models)';
     }
   }
-  if (status !== 'ok') failed++;
-  console.log(`${status.padEnd(16)} ${name}${detail ? `\n${detail}` : ''}`);
+  if (!status.startsWith('ok')) failed++;
+  console.log(`${status.padEnd(28)} ${name}${detail ? `\n${detail}` : ''}`);
 }
-console.log(failed === 0 ? `All ${Object.keys(cases).length} analyses ran in BEAST` : `${failed} analyses failed`);
+const total = Object.keys(cases).length;
+console.log(failed === 0 ? `All ${total} analyses ran in BEAST; ${same} were the same file when loaded and written again, and the other ${total - same} ran as well` : `${failed} analyses failed`);
 process.exit(failed === 0 ? 0 : 1);

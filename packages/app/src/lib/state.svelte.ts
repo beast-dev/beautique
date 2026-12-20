@@ -20,6 +20,7 @@ import {
   type MetadataTable,
   type AnalysisDocument,
   type GenerateResult,
+  type ImportReport,
   type Issue,
   type OperatorOverride,
   type ParameterOverride,
@@ -37,7 +38,7 @@ import {
   type Slot,
 } from '@beautique/core';
 import { addBuiltinTranslations, builtinBlocks,
-  builtinModules, defaultTemplate, findTemplate, templateTitle } from '@beautique/modules';
+  builtinModules, defaultTemplate, findTemplate, importBeastXml, templateTitle, type ImportResult } from '@beautique/modules';
 
 /** A registry that the interface follows: what is drawn from it is redrawn when a module is added. */
 class ReactiveRegistry extends ModuleRegistry {
@@ -200,6 +201,8 @@ class AppState {
   /** The id of the built-in template in use, if the analysis started from one. */
   templateId = $state<string | null>(null);
   importError = $state<FileError | null>(null);
+  /** What was made of the BEAST file that the analysis was loaded from, until it is dismissed. */
+  importReport = $state.raw<ImportReport | null>(null);
   /** The columns chosen for the table of taxa of the Data step; null until any are, when some are shown to start with. */
   taxaColumns = $state<string[] | null>(null);
   moduleFiles = $state<LoadedModuleFile[]>([]);
@@ -343,9 +346,9 @@ class AppState {
   }
 
   /**
-   * Import FASTA or NEXUS alignments or metadata tables (CSV, TSV), or open a project or template (JSON).
-   * Every file is imported, whatever mixture of kinds they are; one that cannot be read is reported and
-   * does not stop the others.
+   * Import FASTA or NEXUS alignments or metadata tables (CSV, TSV), or open a project or template (JSON),
+   * or load a BEAST file (XML) as an analysis. Every file is imported, whatever mixture of kinds they are;
+   * one that cannot be read is reported and does not stop the others.
    */
   async importFiles(files: Iterable<File>): Promise<void> {
     this.importError = null;
@@ -363,6 +366,10 @@ class AppState {
         if (/\.m?js$/i.test(file.name)) throw new DroppedModule(file.name);
         if (/^\s*\{/.test(content)) {
           this.open(content);
+          return;
+        }
+        if (/\.xml$/i.test(file.name) || /^\s*</.test(content)) {
+          this.openImported(importBeastXml(content, file.name, registry));
           return;
         }
         const name = file.name.replace(/\.[^.]+$/, '').replace(/\s+/g, '_');
@@ -430,8 +437,24 @@ class AppState {
     this.templateId = null;
     this.guided = false;
     this.templated = false;
+    this.importReport = null;
     this.step = 'data';
     this.markSaved();
+  }
+
+  /**
+   * Replace the current analysis with one made from a BEAST file. It is shown with the report of what was
+   * and was not loaded, and is work that is not saved: it is a project only once it is saved as one.
+   */
+  openImported(result: ImportResult): void {
+    this.alignments = result.doc.data.alignments;
+    this.tables = result.doc.data.tables ?? [];
+    this.doc = emptyLists(result.doc);
+    this.templateId = null;
+    this.guided = false;
+    this.templated = false;
+    this.importReport = result.report;
+    this.current = 'start';
   }
 
   /**
@@ -563,6 +586,7 @@ class AppState {
     this.templated = false;
     this.current = 'start';
     this.importError = null;
+    this.importReport = null;
     this.markSaved();
   }
 }

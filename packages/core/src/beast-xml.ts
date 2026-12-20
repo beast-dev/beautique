@@ -1,0 +1,292 @@
+/**
+ * A BEAST file as what it holds, for an importer to make an analysis from.
+ *
+ * This is the part of reading a BEAST file that has nothing to do with which models there are: the
+ * taxa with their dates and attributes, the alignments, the sites of each set of patterns, the
+ * subsets of the taxa, and the means of finding one's way about the rest (an element by its id, the
+ * element a reference points to). What the models are is for whoever knows the modules to say.
+ *
+ * It also keeps count of which elements something was made of, so that what was not understood can
+ * be told to whoever loaded the file.
+ */
+
+import type { SiteRange } from './data';
+import { LocalisedError, msg, type Msg } from './i18n';
+import { parseXml, type ParsedXml, type XmlElement, type XmlNode } from './xml';
+
+/** The date of a taxon, as the file gives it. */
+export interface BeastDate {
+  /** As written: a number, or a calendar date. */
+  value: string;
+  /** Whether it is a time before the present and not a date. */
+  backwards: boolean;
+  /** `years` unless the file says otherwise. */
+  units: string;
+  /** How uncertain the date is, where the file says. */
+  uncertainty?: string;
+}
+
+export interface BeastTaxon {
+  id: string;
+  date?: BeastDate;
+  /** The values of its `<attr>` elements, by name, in the order they are written. */
+  attributes: Record<string, string>;
+}
+
+export interface BeastAlignment {
+  id: string;
+  dataType: string;
+  sequences: { taxon: string; sequence: string }[];
+  element: XmlElement;
+}
+
+/** A set of site patterns: which sites of which alignment. */
+export interface BeastPatterns {
+  id: string;
+  /** The id of the alignment. */
+  alignment: string;
+  /** The sites: one range, or the several that a `<mergePatterns>` puts together. */
+  ranges: SiteRange[];
+  element: XmlElement;
+}
+
+/** A subset of the taxa. */
+export interface BeastTaxonSet {
+  id: string;
+  /** The ids of its taxa. */
+  taxa: string[];
+  element: XmlElement;
+}
+
+/** What was made of a BEAST file when it was loaded as an analysis, for whoever loaded it. */
+export interface ImportReport {
+  /** The name of the file. */
+  file: string;
+  /** The version of BEAST the file is for, where it says. */
+  version?: string;
+  /** What wrote the file, where it says: "BEAUti v10.5.0", for instance. */
+  generator?: string;
+  /** What was loaded. */
+  loaded: Msg[];
+  /** What was in the file and is not in the analysis, with the reason. */
+  notLoaded: Msg[];
+  /** The elements of the file that nothing was made of: by name, with their ids and how many there are. */
+  unread: { element: string; ids: string[]; count: number }[];
+}
+
+export const isElement = (node: XmlNode): node is XmlElement => node.kind === 'element';
+
+/** The elements in an element, or those of them with a name. */
+export function elementsOf(parent: XmlElement, name?: string): XmlElement[] {
+  return parent.children.filter((child): child is XmlElement => child.kind === 'element' && (name === undefined || child.name === name));
+}
+
+/** The text in an element, without the elements beside it. */
+export function textOf(element: XmlElement): string {
+  return element.children
+    .flatMap((child) => (child.kind === 'text' ? [child.text] : []))
+    .join(' ')
+    .trim();
+}
+
+/** The value of an attribute as text; undefined when the element has none. */
+export function attr(element: XmlElement, name: string): string | undefined {
+  const value = element.attrs[name];
+  return value === null || value === undefined ? undefined : String(value);
+}
+
+const number = (value: string | undefined): number | undefined => {
+  if (value === undefined || value.trim() === '') return undefined;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : undefined;
+};
+
+export class BeastXml {
+  readonly root: XmlElement;
+  /** The version of BEAST the file is for. */
+  readonly version?: string;
+  /** What wrote the file: the name and version in the comment at its top. */
+  readonly generator?: string;
+  /** The comments before the root element. */
+  readonly comments: string[];
+  readonly taxa: BeastTaxon[] = [];
+  readonly alignments: BeastAlignment[] = [];
+  readonly patterns: BeastPatterns[] = [];
+  readonly taxonSets: BeastTaxonSet[] = [];
+
+  private readonly byId = new Map<string, XmlElement>();
+  private readonly byName = new Map<string, XmlElement[]>();
+  private readonly used = new Set<XmlElement>();
+
+  /** Read a BEAST file. A file that is not XML, or is XML of some other kind, is an error. */
+  static read(text: string): BeastXml {
+    return new BeastXml(parseXml(text));
+  }
+
+  constructor(parsed: ParsedXml) {
+    this.root = parsed.root;
+    if (this.root.name !== 'beast') throw new LocalisedError(msg('import.notBeast', { root: this.root.name }));
+    this.version = attr(this.root, 'version');
+    this.comments = parsed.before.map((comment) => comment.text);
+    for (const comment of this.comments) {
+      const written = /Generated by (BEAUTi|BEAUtique)\s+(v?[\w.]+)/i.exec(comment);
+      if (written) {
+        this.generator = `${written[1].toLowerCase() === 'beautique' ? 'BEAUtique' : 'BEAUti'} ${written[2]}`;
+        break;
+      }
+    }
+    this.index(this.root);
+    this.readTaxa();
+    this.readAlignments();
+    this.readPatterns();
+  }
+
+  /** Whether the file was written by BEAUtique. */
+  get fromBeautique(): boolean {
+    return this.generator?.startsWith('BEAUtique') === true;
+  }
+
+  /** Whether the file is for this version of BEAST or a later one. False when the file does not say. */
+  atLeast(major: number, minor: number): boolean {
+    const parts = /^(\d+)\.(\d+)/.exec(this.version ?? '');
+    if (!parts) return false;
+    return Number(parts[1]) > major || (Number(parts[1]) === major && Number(parts[2]) >= minor);
+  }
+
+  /** The element with an id. */
+  get(id: string): XmlElement | undefined {
+    return this.byId.get(id);
+  }
+
+  /** The element that a reference points to; an element that is not a reference is itself. */
+  resolve(element: XmlElement): XmlElement {
+    const idref = attr(element, 'idref');
+    return idref === undefined ? element : (this.byId.get(idref) ?? element);
+  }
+
+  /** The id of an element, or the id it refers to. */
+  idOf(element: XmlElement): string | undefined {
+    return attr(element, 'id') ?? attr(element, 'idref');
+  }
+
+  /** Every element of a name that is not a reference to another, wherever it is, in the order of the file. */
+  all(name: string): XmlElement[] {
+    return this.byName.get(name) ?? [];
+  }
+
+  /** The first element of a name in an element, with what it refers to in place of a reference. */
+  child(parent: XmlElement, name: string): XmlElement | undefined {
+    const found = elementsOf(parent, name)[0];
+    return found && this.resolve(found);
+  }
+
+  /** The one element inside an element of a name: the parameter in `<kappa>`, the model in `<model>`. */
+  inside(parent: XmlElement, name: string): XmlElement | undefined {
+    const holder = elementsOf(parent, name)[0];
+    const inner = holder && elementsOf(holder)[0];
+    return inner && this.resolve(inner);
+  }
+
+  /** Something was made of these elements: they are not among those that were not read. */
+  use(...elements: (XmlElement | undefined)[]): void {
+    for (const element of elements) if (element) this.used.add(element);
+  }
+
+  isUsed(element: XmlElement): boolean {
+    return this.used.has(element);
+  }
+
+  private index(element: XmlElement): void {
+    const id = attr(element, 'id');
+    if (id !== undefined && !this.byId.has(id)) this.byId.set(id, element);
+    if (attr(element, 'idref') === undefined) {
+      const same = this.byName.get(element.name);
+      if (same) same.push(element);
+      else this.byName.set(element.name, [element]);
+    }
+    for (const child of element.children) if (child.kind === 'element') this.index(child);
+  }
+
+  /**
+   * The taxa are every `<taxon>` that is defined, wherever it is. A `<taxa>` at the top of the file that
+   * only refers to taxa is a subset of them.
+   */
+  private readTaxa(): void {
+    for (const element of this.all('taxon')) {
+      const id = attr(element, 'id');
+      if (id === undefined) continue;
+      const taxon: BeastTaxon = { id, attributes: {} };
+      const date = elementsOf(element, 'date')[0];
+      const value = date && attr(date, 'value');
+      if (date && value !== undefined) {
+        taxon.date = { value: value.trim(), backwards: attr(date, 'direction') === 'backwards', units: attr(date, 'units') ?? 'years' };
+        const uncertainty = attr(date, 'uncertainty');
+        if (uncertainty !== undefined) taxon.date.uncertainty = uncertainty;
+      }
+      for (const attribute of elementsOf(element, 'attr')) {
+        const name = attr(attribute, 'name');
+        if (name !== undefined) taxon.attributes[name] = textOf(attribute);
+      }
+      this.taxa.push(taxon);
+    }
+    for (const element of elementsOf(this.root, 'taxa')) {
+      const members = elementsOf(element, 'taxon');
+      if (members.some((taxon) => attr(taxon, 'id') !== undefined)) {
+        this.use(element);
+        continue;
+      }
+      const id = attr(element, 'id');
+      const taxa = members.flatMap((taxon) => attr(taxon, 'idref') ?? []);
+      if (id !== undefined && taxa.length > 0) this.taxonSets.push({ id, taxa, element });
+    }
+  }
+
+  private readAlignments(): void {
+    for (const element of this.all('alignment')) {
+      const id = attr(element, 'id');
+      if (id === undefined) continue;
+      const typed = elementsOf(element, 'dataType')[0];
+      const dataType = attr(element, 'dataType') ?? (typed ? (this.idOf(typed) ?? this.resolve(typed).name) : 'unknown');
+      const sequences: BeastAlignment['sequences'] = [];
+      for (const sequence of elementsOf(element, 'sequence')) {
+        const taxon = elementsOf(sequence, 'taxon')[0];
+        const name = taxon && this.idOf(taxon);
+        if (name === undefined) continue;
+        sequences.push({ taxon: name, sequence: textOf(sequence).replace(/\s+/g, '') });
+      }
+      this.alignments.push({ id, dataType, sequences, element });
+    }
+  }
+
+  /** The sets of patterns at the top of the file: `<patterns>` over a stretch of an alignment, and `<mergePatterns>` of several. */
+  private readPatterns(): void {
+    const one = (element: XmlElement): { alignment: string; range: SiteRange } | undefined => {
+      const patterns = this.resolve(element);
+      const alignment = elementsOf(patterns, 'alignment')[0];
+      const id = alignment && this.idOf(alignment);
+      if (id === undefined) return undefined;
+      const range: SiteRange = {};
+      const from = number(attr(patterns, 'from'));
+      const to = number(attr(patterns, 'to'));
+      const every = number(attr(patterns, 'every'));
+      if (from !== undefined) range.from = from;
+      if (to !== undefined) range.to = to;
+      if (every !== undefined && every > 1) range.every = every;
+      return { alignment: id, range };
+    };
+    for (const element of elementsOf(this.root)) {
+      const id = attr(element, 'id');
+      if (id === undefined) continue;
+      if (element.name === 'patterns') {
+        const found = one(element);
+        if (found) this.patterns.push({ id, alignment: found.alignment, ranges: [found.range], element });
+      } else if (element.name === 'mergePatterns') {
+        const parts = elementsOf(element, 'patterns').map(one);
+        const first = parts[0];
+        if (first && parts.every((part) => part?.alignment === first.alignment)) {
+          this.patterns.push({ id, alignment: first.alignment, ranges: parts.map((part) => (part as NonNullable<typeof part>).range), element });
+        }
+      }
+    }
+  }
+}

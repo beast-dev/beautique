@@ -37,6 +37,7 @@ import {
   fileStemOf,
   type AnalysisDocument,
   type Condition,
+  type ImportReport,
   type ModuleDefinition,
   type ModuleRegistry,
   type Msg,
@@ -48,7 +49,18 @@ import {
   type Timeline,
   type TimeScale,
 } from '@beautique/core';
-import { builtinTemplates, createRegistry, type BuiltinTemplate, defaultTemplate, findTemplate, templateDescription, templateSource, templateTitle } from '@beautique/modules';
+import {
+  builtinTemplates,
+  createRegistry,
+  type BuiltinTemplate,
+  defaultTemplate,
+  findTemplate,
+  importBeastXml,
+  type ImportResult,
+  templateDescription,
+  templateSource,
+  templateTitle,
+} from '@beautique/modules';
 
 const USAGE = `BEAUtique v${BEAUTIQUE_VERSION}: generate BEAST X analysis files
 
@@ -57,6 +69,7 @@ Usage:
   beautique describe [template] [--set ...]     List a template's settings and what it needs
   beautique templates                           List the built-in templates
   beautique template <project.json> [options]   Make a template from a project file
+  beautique import <file.xml> [options]         Make a project from a BEAST XML file
   beautique modules                             List the available modules
 
 Options for generate:
@@ -115,6 +128,15 @@ Options for template:
   -o, --output <file>       Output file. Default: <name>.template.json
       --ask <path>          A setting to ask for when the template is used; repeatable
       --description <text>  What the template is for
+
+Options for import:
+  -o, --output <file>       Output file. Default: <name>.beautique.json
+  -n, --name <name>         Analysis name. Default: the name of the BEAST file
+
+  import loads the data of a BEAST XML file (taxa, dates, sequences, partitions, taxon sets,
+  the values of traits) and the models in it that it recognises, and says what it did not load.
+  The project is not a copy of the analysis in the file: open it in the app, or give it to
+  "generate" with --template, to carry on from it.
 `;
 
 class UsageError extends Error {}
@@ -165,6 +187,22 @@ async function loadDocument(path: string | undefined): Promise<AnalysisDocument>
   const parsed: unknown = JSON.parse(await readFile(path, 'utf8'));
   assertDocument(parsed);
   return parsed;
+}
+
+/** What was made of a BEAST file, as lines of text: the notes are in the language asked for. */
+function describeImport(report: ImportReport): string {
+  const source = [report.generator, report.version === undefined ? undefined : `for BEAST ${report.version}`].filter((part) => part !== undefined);
+  const lines = [`${report.file}${source.length > 0 ? ` (${source.join(', ')})` : ''}`];
+  if (report.loaded.length > 0) lines.push('Loaded:', ...report.loaded.map((note) => `  + ${t(note)}`));
+  if (report.notLoaded.length > 0) lines.push('Not loaded:', ...report.notLoaded.map((note) => `  - ${t(note)}`));
+  if (report.unread.length > 0) {
+    lines.push('Elements of the file that were not read:');
+    for (const { element, ids, count } of report.unread) {
+      const shown = ids.slice(0, 6).join(', ') + (ids.length > 6 ? ', ...' : '');
+      lines.push(`  <${element}>${count > 1 ? ` x${count}` : ''}${shown === '' ? '' : `: ${shown}`}`);
+    }
+  }
+  return lines.join('\n');
 }
 
 function describe(doc: AnalysisDocument, registry: ModuleRegistry, builtin?: BuiltinTemplate): string {
@@ -403,6 +441,29 @@ async function main(argv: string[]): Promise<number> {
     const output = values.output ?? `${project.name}.template.json`;
     await writeFile(output, `${JSON.stringify(template, null, 1)}\n`);
     console.error(`Wrote ${output}: asks for ${template.template?.ask.join(', ') || 'nothing'}`);
+    return 0;
+  }
+
+  if (command === 'import') {
+    const source = positionals[1];
+    if (!source) throw new UsageError('import needs a BEAST XML file');
+    if (!existsSync(source)) throw new UsageError(`"${source}" is not a file`);
+    let imported: ImportResult;
+    try {
+      imported = importBeastXml(await readFile(source, 'utf8'), source, registry);
+    } catch (e) {
+      throw new FileError(source, errorText(e));
+    }
+    const { doc, report } = imported;
+    if (values.name) doc.name = values.name;
+    console.error(describeImport(report));
+    // what the analysis still needs before a BEAST file can be written from it
+    for (const issue of generate(doc, registry, { elideSequences: true }).issues) {
+      console.error(`${issue.severity === 'error' ? 'Error' : 'Warning'}: ${t.text(issueText(issue))}`);
+    }
+    const output = values.output ?? `${fileStemOf(doc)}.beautique.json`;
+    await writeFile(output, `${JSON.stringify(doc, null, 1)}\n`);
+    console.error(`Wrote ${output}`);
     return 0;
   }
 

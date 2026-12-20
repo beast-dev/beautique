@@ -2,6 +2,7 @@ export * from './i18n';
 export type { CoreKey } from './locales/en';
 export { coreCatalogs, type CoreCatalog } from './locales/index';
 export * from './xml';
+export * from './beast-xml';
 export * from './schema';
 export * from './data';
 export * from './fasta';

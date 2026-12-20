@@ -14,6 +14,7 @@
   import { t } from '../lib/i18n.svelte';
   import { app, registry } from '../lib/state.svelte';
   import ErrorMessage from '../lib/ErrorMessage.svelte';
+  import ImportReport from '../lib/ImportReport.svelte';
   import Field from '../lib/Field.svelte';
   import Info from '../lib/Info.svelte';
   import T from '../lib/T.svelte';
@@ -57,7 +58,7 @@
   }
 </script>
 
-<!-- where a saved project is opened: above the cards -->
+<!-- where a saved project is opened, or a BEAST file loaded: above the cards -->
 <label
   class="dropzone standalone"
   class:dragging
@@ -68,11 +69,14 @@
   ondragleave={() => (dragging = false)}
   ondrop={drop}
 >
-  <input type="file" accept=".json,application/json" onchange={openFile} />
+  <input type="file" accept=".json,.xml,application/json,application/xml,text/xml" onchange={openFile} />
   <T key="start.drop" />
   <span class="help">{t('start.drop.help')}</span>
 </label>
 <ErrorMessage message={app.importError} ondismiss={() => (app.importError = null)} />
+{#if app.importReport}
+  <ImportReport report={app.importReport} ondismiss={() => (app.importReport = null)} />
+{/if}
 
 <section class="card">
   <h2>{t('start.project')}</h2>
