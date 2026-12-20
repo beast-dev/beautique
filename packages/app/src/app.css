@@ -208,10 +208,29 @@ aside {
   background: var(--surface);
 }
 
-aside h2 {
-  margin: 0;
+/* the name of the pane, and at the other end of the line the option of what it shows */
+aside .heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.3rem 1rem;
+  flex-wrap: wrap;
   padding: 0.45rem 0.9rem;
   border-bottom: 1px solid var(--border);
+}
+aside h2 {
+  margin: 0;
+}
+aside .heading label.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+aside .heading label.check input {
+  margin: 0;
 }
 
 aside pre {
@@ -222,6 +241,46 @@ aside pre {
   background: var(--code-bg);
   font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   tab-size: 2;
+}
+
+/*
+ * In the listing, the line of an element that is repeated: under the first of them, a control that
+ * shows the others or hides them again, as far in as the element is (a tab of the listing is 2ch:
+ * see tab-size above). What the line says, and the end of the line, are drawn here and are no text of
+ * the listing, so that what is selected and copied from the listing is the XML alone. The control is
+ * no taller than a line of the listing.
+ */
+aside pre span.fold {
+  margin-left: calc(var(--depth) * 2ch);
+  user-select: none;
+}
+aside pre span.fold::after {
+  content: '\A';
+}
+aside pre span.fold button {
+  padding: 0 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent);
+  font: 600 11px/14px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  vertical-align: 1px;
+  cursor: pointer;
+}
+aside pre span.fold button::before {
+  content: attr(data-label);
+}
+aside pre span.fold button:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+aside pre span.fold .note {
+  margin-left: 0.5rem;
+  color: var(--muted);
+  font: 11px/14px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+aside pre span.fold .note::before {
+  content: attr(data-label);
 }
 
 aside .issues {

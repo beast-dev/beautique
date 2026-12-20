@@ -190,6 +190,9 @@ test('the app in French gives the same BEAST file as in English', async ({ page 
   ]);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Données');
   expect(await preview.innerText()).toBe(english);
+  // what the preview's own controls say is in French, and is no part of the file
+  await expect(page.locator('aside').getByRole('checkbox', { name: 'Masquer les éléments répétés' })).not.toBeChecked();
+  await expect(page.locator('aside').getByRole('button', { name: 'Masquer les 70 autres éléments <taxon>' })).toHaveAttribute('data-label', 'Masquer les 70 autres');
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/fr-data.png` });
 
   // a built-in module's settings, and a problem with one of them, are in French; the parameter's name is not

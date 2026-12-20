@@ -7,6 +7,7 @@ import {
   defineModule,
   fileStemOf,
   generate,
+  listFile,
   safeFileStem,
   listSettings,
   outputFileNames,
@@ -214,6 +215,42 @@ describe('generate', () => {
     const xml = generate(project(), registry, { elideSequences: true }).xml as string;
     expect(xml).toContain('[10 sites]');
     expect(xml).not.toContain('ACGTACGTAC');
+  });
+
+  it('lists the file for a screen with a long list folded to its first element, and in full it is the file', () => {
+    // twenty taxa: as few as are folded
+    const names = Array.from({ length: 20 }, (_, i) => `T${String(i + 1).padStart(2, '0')}|Guinea|2014-01-${String(i + 1).padStart(2, '0')}`);
+    const result = generate(project(names.map((name, i) => `>${name}\nACGTACGT${'ACGT'[i % 4]}A\n`).join('')), registry, { elideSequences: true });
+    expect(result.issues.filter((i) => i.severity === 'error')).toEqual([]);
+    const file = result.file as NonNullable<typeof result.file>;
+    // every run open: the text is the file, and each run is marked
+    const full = listFile(file, () => true);
+    expect(full.filter((part) => typeof part === 'string').join('')).toBe(result.xml);
+    const runs = full.filter((part) => typeof part !== 'string');
+    expect(runs.map((run) => run.key)).toEqual(['/taxa#taxa/taxon~0', '/alignment#alignment/sequence~0']);
+    expect(runs[0]).toEqual({ key: '/taxa#taxa/taxon~0', name: 'taxon', count: 20, open: true, depth: 2 });
+    expect(runs[1]).toMatchObject({ name: 'sequence', count: 20 });
+
+    // folded: the first taxon and the first sequence are there, and the others are not
+    const folded = listFile(file, () => false);
+    const text = folded.filter((part) => typeof part === 'string').join('');
+    expect(text).toMatch(/^<\?xml version="1.0" standalone="yes"\?>\n/);
+    expect(text.endsWith('</beast>\n')).toBe(true);
+    expect(text).toContain(`<taxon id="${names[0]}">`);
+    expect(text).not.toContain(`<taxon id="${names[1]}">`);
+    expect(text.match(/<sequence>/g)).toHaveLength(1);
+    expect(folded.find((part) => typeof part !== 'string' && part.name === 'taxon')).toMatchObject({ count: 20, open: false });
+    // the short lists of the file are in full: the columns of the screen log, the parameters of the log file
+    expect(text.match(/<column /g)?.length).toBeGreaterThan(2);
+
+    // one run can be open and the others folded
+    const taxa = listFile(file, (key) => key === '/taxa#taxa/taxon~0').filter((part) => typeof part === 'string').join('');
+    expect(taxa).toContain(`<taxon id="${names[19]}">`);
+    expect(taxa.match(/<sequence>/g)).toHaveLength(1);
+
+    // a file with fewer taxa has nothing to fold
+    const small = generate(project(), registry, { elideSequences: true });
+    expect(listFile(small.file as NonNullable<typeof small.file>, () => false)).toEqual([small.xml]);
   });
 
   it('reports problems instead of writing XML', () => {
