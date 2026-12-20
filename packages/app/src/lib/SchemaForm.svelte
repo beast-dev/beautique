@@ -7,8 +7,10 @@
     /** Explicitly set values; edited in place. Unset keys take the schema default. */
     values: OptionValues;
     prefix?: string;
+    /** The id of the model instance the options are of. */
+    owner?: string;
   }
-  let { schema, values, prefix = '' }: Props = $props();
+  let { schema, values, prefix = '', owner }: Props = $props();
 
   const resolved = $derived(resolveOptions(schema, values));
 
@@ -20,6 +22,6 @@
 
 {#each Object.entries(schema) as [key, field] (key)}
   {#if isVisible(field, resolved)}
-    <Field name={prefix + key} {field} value={values[key]} onchange={(v) => set(key, v)} />
+    <Field name={prefix + key} {field} value={values[key]} onchange={(v) => set(key, v)} {owner} />
   {/if}
 {/each}

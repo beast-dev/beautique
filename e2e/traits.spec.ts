@@ -16,6 +16,7 @@ async function saveDownload(page: Page, button: string, path: string): Promise<v
 
 const FASTA = 'examples/data/YFV.fasta';
 const METADATA = 'examples/data/YFV_metadata.tsv';
+const PREDICTORS = ['examples/data/YFV_distances.tsv', 'examples/data/YFV_country_predictors.tsv', 'examples/data/YFV_same_continent.csv'];
 
 test('load metadata, take dates from it, and add discrete and continuous traits', async ({ page }) => {
   const problems: string[] = [];
@@ -114,6 +115,143 @@ test('load metadata, take dates from it, and add discrete and continuous traits'
   await saveDownload(page, 'Download YFV_m4.xml', reopened);
   expect(readFileSync(reopened, 'utf8')).toBe(readFileSync(fromApp, 'utf8'));
   if (process.env.SHOTS) copyFileSync(fromApp, join(process.env.SHOTS, 'YFV_m4.xml'));
+
+  expect(problems).toEqual([]);
+});
+
+test('design a GLM of the rates of a discrete trait: predictors from files, and random effects', async ({ page }) => {
+  const problems: string[] = [];
+  page.on('console', (m) => {
+    if (m.type() === 'error' || m.type() === 'warning') problems.push(m.text());
+  });
+  page.on('pageerror', (e) => problems.push(e.message));
+  const main = page.getByRole('main');
+  const preview = page.getByLabel('XML preview').locator('pre');
+  const issues = page.getByRole('navigation').getByTitle('Problems to fix');
+  const shot = async (name: string): Promise<void> => {
+    if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, `${name}.png`), fullPage: true });
+  };
+
+  await page.goto('/');
+  await go(page, 'Data');
+  await page.locator('.dropzone input[type=file]').setInputFiles([FASTA, METADATA]);
+  await go(page, 'Traits');
+  await page.getByRole('button', { name: 'Add trait' }).click();
+  await page.getByLabel('Name').fill('country');
+  await page.getByLabel('Values').selectOption({ label: 'country (YFV_metadata; e.g. Trinidad)' });
+  await expect(main.getByText('18 states among 71 taxa')).toBeVisible();
+
+  // a GLM has predictors in place of a rate for each pair of states, and BSSVS is of the predictors
+  await page.getByLabel('Rates between states').selectOption('glm');
+  await expect(page.getByLabel('Find the rates that are needed (BSSVS)')).toHaveCount(0);
+  await expect(page.getByLabel('Find the predictors that are needed (BSSVS)')).toBeChecked();
+  await expect(main.getByText('No predictors yet.')).toBeVisible();
+  await expect(issues).toHaveText('1');
+
+  // predictors come from files, in any of the layouts: a matrix, a value for each state, a list of pairs
+  const files = main.locator('.predictors input[type=file]');
+  await files.setInputFiles(PREDICTORS);
+  const designer = main.getByRole('table', { name: 'Predictors of the rates' });
+  await expect(designer.getByRole('row')).toHaveCount(5);
+  await expect(issues).toHaveCount(0);
+  // distances are all above zero, so start as logarithms; a yes or no is used as it is
+  await expect(page.getByLabel('Name of predictor 1')).toHaveValue('YFV_distances');
+  await expect(page.getByLabel('Use the logarithm of YFV_distances')).toBeChecked();
+  await expect(page.getByLabel('Standardize YFV_distances')).toBeChecked();
+  await expect(page.getByLabel('Use the logarithm of sameContinent')).not.toBeChecked();
+  await expect(page.getByLabel('Standardize sameContinent')).not.toBeChecked();
+  await expect(designer.getByRole('row', { name: /sameContinent/ })).toContainText(/Each pair of states\s+0 to 1/);
+  await expect(designer.getByRole('row', { name: /population/ })).toContainText(/Each state\s+1.3 to 196/);
+  // a value for each state gives a column for the origin and one for the destination
+  await expect(main.getByText('6 coefficients to estimate, for the 306 rates between 18 states.')).toBeVisible();
+  await expect(preview).toContainText('<glmSubstitutionModel id="country.model">');
+  await expect(preview).toContainText('<parameter id="country.coefficients" dimension="6" value="0"/>');
+  await expect(preview).toContainText('<parameter id="country.samples_origin" value="');
+  await expect(preview).toContainText('<mvnOperator scaleFactor="1" formXtXInverse="true" weight="5">');
+
+  // a predictor is renamed, used for the origin alone, and left out
+  await page.getByLabel('Name of predictor 1').fill('distance');
+  await expect(preview).toContainText('<parameter id="country.distance" value="');
+  await page.getByLabel('Use samples of the state a change is to').uncheck();
+  await expect(preview).not.toContainText('country.samples_destination');
+  await page.getByLabel('Include population').uncheck();
+  await expect(main.getByText('3 coefficients to estimate')).toBeVisible();
+  await expect(preview).toContainText('<parameter id="country.coefficients" dimension="3" value="0"/>');
+  // what cannot be done is said: the logarithm of a predictor with zeros
+  await page.getByLabel('Use the logarithm of sameContinent').check();
+  await expect(main.getByText('Predictor "sameContinent" has values of zero or less, so its logarithm cannot be used').first()).toBeVisible();
+  await expect(issues).toHaveText('1');
+  await page.getByLabel('Use the logarithm of sameContinent').uncheck();
+  await expect(issues).toHaveCount(0);
+  // two predictors cannot have one name
+  await page.getByLabel('Name of predictor 4').fill('distance');
+  await expect(main.getByText('More than one predictor is called "distance"').first()).toBeVisible();
+  await page.getByLabel('Name of predictor 4').fill('same continent');
+  await expect(preview).toContainText('<parameter id="country.same_continent" value="');
+  // a file that is not a table of predictors is refused, with the reason
+  await files.setInputFiles({ name: 'broken.tsv', mimeType: 'text/plain', buffer: Buffer.from('country\tsize\nBrazil\tlarge\n') });
+  await expect(main.getByRole('alert')).toContainText('"large", for "Brazil" in the column "size", is not a number');
+  await main.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(designer.getByRole('row')).toHaveCount(5);
+
+  // random effects, with a normal prior whose precision is estimated
+  await page.getByLabel('Random effects').selectOption('hierarchical');
+  await expect(preview).toContainText('<parameter id="country.randomEffects" dimension="306" value="0"/>');
+  await expect(preview).toContainText('<normalGammaPrecisionGibbsOperator weight="2">');
+  await page.getByLabel('Count the changes of state').scrollIntoViewIfNeeded();
+  await shot('trait-glm');
+  await go(page, 'Priors');
+  await expect(main.getByText('country.coefficients')).toBeVisible();
+  await expect(main.getByText('country.randomEffects.precision')).toBeVisible();
+
+  // the project keeps the predictors: the CLI and a reopened project give the same XML
+  await go(page, 'MCMC');
+  await page.getByLabel('Output filename stem').fill('YFV_glm');
+  await go(page, 'Generate');
+  const dir = mkdtempSync(join(tmpdir(), 'beautique-e2e-'));
+  const fromApp = join(dir, 'app.xml');
+  const project = join(dir, 'project.json');
+  const fromCli = join(dir, 'cli.xml');
+  await saveDownload(page, 'Download YFV_glm.xml', fromApp);
+  await saveDownload(page, 'Save project', project);
+  execFileSync('node', ['packages/cli/dist/beautique.js', 'generate', '-t', project, '-o', fromCli], { stdio: 'pipe' });
+  expect(readFileSync(fromCli, 'utf8')).toBe(readFileSync(fromApp, 'utf8'));
+  // (the project has just been saved, so there is nothing to lose and nothing is asked)
+  await page.getByRole('button', { name: 'New' }).click();
+  await page.locator('header input[type=file]').setInputFiles(project);
+  await go(page, 'Traits');
+  await expect(page.getByLabel('Name of predictor 1')).toHaveValue('distance');
+  await expect(page.getByLabel('Include population')).not.toBeChecked();
+  if (process.env.SHOTS) copyFileSync(fromApp, join(process.env.SHOTS, 'YFV_glm.xml'));
+
+  // a template keeps the predictors, and can ask for them: on the command line they come from a file
+  await go(page, 'Save as template');
+  await expect(main.getByRole('row', { name: /Predictors of the rates/ })).toContainText('distance, samples, population, same continent');
+  await page.getByLabel('Ask for Predictors of the rates').check();
+  await expect(main.locator('pre.command')).toContainText('--metadata <metadata.tsv>');
+  await expect(main.locator('pre.command')).toContainText('--predictors country=<predictors.tsv>');
+  const template = join(dir, 'glm.template.json');
+  await saveDownload(page, 'Download YFV_glm.template.json', template);
+  page.once('dialog', (dialog) => void dialog.accept());
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await page.locator('.dropzone input[type=file]').setInputFiles(template);
+  await expect(main.getByText('States of "country" from among those its 3 predictors have values for')).toBeVisible();
+  await go(page, 'Data');
+  await page.locator('.dropzone input[type=file]').setInputFiles([FASTA, METADATA]);
+  await go(page, 'Settings');
+  await expect(main.getByRole('table', { name: 'Predictors of the rates' }).getByRole('row')).toHaveCount(5);
+  await expect(page.getByLabel('Name of predictor 4')).toHaveValue('same continent');
+  await expect(issues).toHaveCount(0);
+  await expect(preview).toContainText('<parameter id="country.coefficients" dimension="3" value="0"/>');
+  // predictors given on the command line take the place of the template's
+  const replaced = join(dir, 'replaced.xml');
+  execFileSync(
+    'node',
+    ['packages/cli/dist/beautique.js', 'generate', '-t', template, '-d', FASTA, '--metadata', METADATA, '--predictors', `country=${PREDICTORS[0]}`, '-o', replaced],
+    { stdio: 'pipe' },
+  );
+  expect(readFileSync(replaced, 'utf8')).toContain('<parameter id="country.coefficients" dimension="1" value="0"/>');
+  expect(readFileSync(replaced, 'utf8')).toContain('<parameter id="country.YFV_distances" value="');
 
   expect(problems).toEqual([]);
 });

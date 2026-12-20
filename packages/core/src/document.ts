@@ -8,7 +8,7 @@ import { LocalisedError, msg } from './i18n';
 import { detectDateSpec, type AlignmentData, type DataSection, type SiteRange } from './data';
 import { attachAlignment } from './partitions';
 import type { PriorSpec, Slot } from './module-api';
-import type { OptionsSchema, OptionValues, SchemaRefs } from './schema';
+import { resolveOptions, type OptionsSchema, type OptionValues, type SchemaRefs } from './schema';
 import type { TaxonSet } from './taxonsets';
 import { DEFAULT_TIME_SCALE, type Timeline, type TimeScale } from './timeline';
 import type { Trait } from './traits';
@@ -105,6 +105,13 @@ export interface McmcSettings {
   chainLength: number;
   logEvery: number;
   screenLogEvery: number;
+  /** Whether the table of how the operators did is written to a file when the chain ends. */
+  operatorAnalysis: boolean;
+  /** Whether the state of the chain is saved when the chain ends. */
+  checkpointFinal: boolean;
+  /** Whether the state of the chain is saved as the chain runs, every `checkpointEvery` states. */
+  checkpointRegularly: boolean;
+  checkpointEvery: number;
   operatorStrategy: 'standard' | 'hmc';
 }
 
@@ -165,6 +172,7 @@ export const mcmcSchema: OptionsSchema = {
     default: 10_000_000,
     min: 1,
     units: 'states',
+    grouped: true,
   },
   logEvery: {
     type: 'integer',
@@ -172,6 +180,7 @@ export const mcmcSchema: OptionsSchema = {
     default: 1000,
     min: 1,
     units: 'states',
+    grouped: true,
   },
   screenLogEvery: {
     type: 'integer',
@@ -179,6 +188,34 @@ export const mcmcSchema: OptionsSchema = {
     default: 1000,
     min: 1,
     units: 'states',
+    grouped: true,
+  },
+  operatorAnalysis: {
+    type: 'boolean',
+    label: 'Write the operator analysis to a file',
+    help: 'A table of how often each operator was tried and accepted, and of how it was tuned. BEAST writes it when the chain ends.',
+    default: true,
+  },
+  checkpointFinal: {
+    type: 'boolean',
+    label: 'Save a checkpoint at the end of the chain',
+    help: 'A checkpoint is the state of the chain in a file. BEAST carries on from one with its "-load_state" option: to run the chain for longer, or to resume one that was stopped.',
+    default: true,
+  },
+  checkpointRegularly: {
+    type: 'boolean',
+    label: 'Save a checkpoint as the chain runs',
+    help: 'Each checkpoint replaces the one before it, so a chain that is stopped can be resumed from the last one.',
+    default: true,
+  },
+  checkpointEvery: {
+    type: 'integer',
+    label: 'Save a checkpoint every',
+    default: 1_000_000,
+    min: 1,
+    units: 'states',
+    grouped: true,
+    visibleWhen: { field: 'checkpointRegularly', equals: true },
   },
   operatorStrategy: {
     type: 'choice',
@@ -226,6 +263,21 @@ export function safeFileStem(name: string): string {
 /** The stem of the names of the files of an analysis: the one given, or the one made from its name. */
 export function fileStemOf(doc: Pick<AnalysisDocument, 'name' | 'fileStem'>): string {
   return safeFileStem(doc.fileStem ?? '') || safeFileStem(doc.name) || 'analysis';
+}
+
+/** Whether BEAST is to save checkpoints of the chain at all. */
+export function savesCheckpoints(mcmc: Pick<McmcSettings, 'checkpointFinal' | 'checkpointRegularly'>): boolean {
+  return mcmc.checkpointFinal || mcmc.checkpointRegularly;
+}
+
+/**
+ * The names of the files that BEAST writes for every analysis: the log, the trees and, where they are
+ * asked for, the operator analysis and the checkpoint. Models may add files of their own.
+ */
+export function outputFileNames(doc: Pick<AnalysisDocument, 'name' | 'fileStem' | 'mcmc'>): string[] {
+  const stem = fileStemOf(doc);
+  const mcmc = resolveOptions(mcmcSchema, doc.mcmc) as unknown as McmcSettings;
+  return [`${stem}.log`, `${stem}.trees`, ...(mcmc.operatorAnalysis ? [`${stem}.ops`] : []), ...(savesCheckpoints(mcmc) ? [`${stem}.chkpt`] : [])];
 }
 
 export function assertDocument(value: unknown): asserts value is AnalysisDocument {

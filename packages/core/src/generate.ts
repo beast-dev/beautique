@@ -11,6 +11,7 @@ import {
   fileStemOf,
   findInstance,
   mcmcSchema,
+  savesCheckpoints,
   schemaRefs,
   type AnalysisDocument,
   type McmcSettings,
@@ -37,9 +38,10 @@ import {
   type Slot,
 } from './module-api';
 import { codonFollowers } from './partitions';
+import { resolvePredictors } from './predictors';
 import { parameterDimension, priorElement, priorElementName, validatePrior } from './priors';
 import type { ModuleRegistry } from './registry';
-import { resolveOptions, validateOptions, type FieldSchema, type OptionValues } from './schema';
+import { isVisible, resolveOptions, validateOptions, type FieldSchema, type OptionValues } from './schema';
 import { nameProblem, nestTaxonSets, subject, type TaxonSetInfo } from './taxonsets';
 import {
   epochsForm,
@@ -570,6 +572,13 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
       // reported once, for the model the options belong to
       if (source === instance) error(msg('validation.inModel', { model: text, problem: found.text }), `models.${instance.id}.${found.field}`);
     }
+    // the predictors of a trait model are checked against the states the trait has
+    for (const [key, field] of Object.entries(module.options ?? {})) {
+      if (field.type !== 'predictors' || !traitInfo || !isVisible(field, resolved)) continue;
+      for (const problem of resolvePredictors(resolved[key], traitInfo.states).problems) {
+        error(msg('validation.inModel', { model: text, problem: problem.text }), `models.${instance.id}.${key}`);
+      }
+    }
 
     const entry: Entry = { owner: instance.id, label, text, slot, prefix, module, params: [], operators: [], contributions: {} };
     const findParam = (name: string): ResolvedParameter => {
@@ -600,6 +609,7 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
         }
         return resolution.timeline;
       },
+      predictors: (value) => resolvePredictors(value, traitInfo?.states ?? []).columns,
       operatorStrategy: mcmc.operatorStrategy,
       msg: (name, english, params) => moduleText(module, `messages.${name}`, english, params),
       optionPath: (name) => `models.${instance.id}.${name}`,
@@ -968,7 +978,7 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
       return p.priorId === undefined ? prior : el(prior.name, { id: p.priorId, ...prior.attrs }, prior.children);
     };
     const namedPriors = result.parameters.filter((p) => p.prior && p.priorId !== undefined);
-    if (namedPriors.length > 0) top.push(comment('Priors referred to by gradient-based operators'), ...namedPriors.map(writePrior));
+    if (namedPriors.length > 0) top.push(comment('Priors referred to by operators'), ...namedPriors.map(writePrior));
 
     top.push(
       comment('Define operators'),
@@ -994,7 +1004,7 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
 
     top.push(
       comment('Define MCMC'),
-      el('mcmc', { id: 'mcmc', chainLength: mcmc.chainLength, autoOptimize: true, operatorAnalysis: `${stem}.ops` }, [
+      el('mcmc', { id: 'mcmc', chainLength: mcmc.chainLength, autoOptimize: true, operatorAnalysis: mcmc.operatorAnalysis ? `${stem}.ops` : undefined }, [
         el('joint', { id: 'joint' }, [
           el('prior', { id: 'prior' }, [
             result.parameters
@@ -1036,14 +1046,21 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
           },
           [treeModel(), section('treeLog'), ref('joint', 'joint')],
         ),
-        comment('write state of Markov chain to checkpoint file'),
-        el('logCheckpoint', {
-          id: 'checkpointFileLog',
-          checkpointEvery: Math.max(1, Math.round(mcmc.chainLength / 10)),
-          checkpointFinal: mcmc.chainLength,
-          fileName: `${stem}.chkpt`,
-          overwrite: false,
-        }),
+        // BEAST must be given both a state to save at and a number of states to save every. A chain that
+        // saves only at its end is given its length as both, and one that does not save at its end is given
+        // a state that it never reaches.
+        savesCheckpoints(mcmc)
+          ? [
+              comment('write state of Markov chain to checkpoint file'),
+              el('logCheckpoint', {
+                id: 'checkpointFileLog',
+                checkpointEvery: mcmc.checkpointRegularly ? mcmc.checkpointEvery : mcmc.chainLength,
+                checkpointFinal: mcmc.checkpointFinal ? mcmc.chainLength : -1,
+                fileName: `${stem}.chkpt`,
+                overwrite: false,
+              }),
+            ]
+          : [],
       ]),
       el('report', {}, [el('property', { name: 'timer' }, [ref('mcmc', 'mcmc')])]),
     );

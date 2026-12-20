@@ -1,10 +1,11 @@
 <script lang="ts">
   import NumberInput from './NumberInput.svelte';
-  import { validateField, type FieldSchema } from '@beautique/core';
+  import { groupThousands, validateField, type FieldSchema } from '@beautique/core';
   import { t } from './i18n.svelte';
   import { app } from './state.svelte';
   import T from './T.svelte';
   import Info from './Info.svelte';
+  import PredictorsField from './PredictorsField.svelte';
 
   interface Props {
     name: string;
@@ -12,8 +13,10 @@
     /** The explicitly set value, or undefined when the default applies. */
     value: unknown;
     onchange: (value: unknown) => void;
+    /** The id of the model instance whose option the field is, for a field that needs to know (the predictors of a trait). */
+    owner?: string;
   }
-  let { name, field, value, onchange }: Props = $props();
+  let { name, field, value, onchange, owner }: Props = $props();
 
   const isRef = $derived(field.type === 'taxonSetRef' || field.type === 'timelineRef');
   // References are checked even when unset, so that a missing required one is reported.
@@ -28,6 +31,10 @@
   // those whose default (or, with no default, whose maximum) is at most 100.
   const spinner = $derived(field.type === 'integer' && (field.default ?? field.max ?? Infinity) <= 100);
 
+  // A whole number that may be large is shown, and may be typed, with its thousands separated.
+  const grouped = $derived(field.type === 'integer' && field.grouped === true && !spinner);
+  const written = (n: number): string => (grouped ? groupThousands(n, t.translator.locale) : String(n));
+
   /** Tick or untick one taxon set of a field that takes several. */
   function toggleSet(setId: string, on: boolean): void {
     const current = Array.isArray(value) ? (value as string[]) : [];
@@ -39,6 +46,9 @@
   {#if field.help}<Info about={field.label}>{field.help}</Info>{/if}
 {/snippet}
 
+{#if field.type === 'predictors'}
+  <PredictorsField {name} {field} {value} {onchange} {owner} />
+{:else}
 <div class="field" class:invalid={message !== null}>
   {#if field.type === 'boolean'}
     <label class="check">
@@ -106,8 +116,9 @@
         <NumberInput
           {id}
           {spinner}
+          {grouped}
           value={typeof value === 'number' ? value : undefined}
-          placeholder={field.default === undefined ? '' : String(field.default)}
+          placeholder={field.default === undefined ? '' : written(field.default)}
           min={spinner ? field.min : undefined}
           max={spinner ? field.max : undefined}
           {onchange}
@@ -121,3 +132,4 @@
     <p class="message">{t(message)}</p>
   {/if}
 </div>
+{/if}

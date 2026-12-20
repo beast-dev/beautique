@@ -9,6 +9,7 @@ import {
   generate,
   safeFileStem,
   listSettings,
+  outputFileNames,
   renamePartitionRow,
   codonSchemeOf,
   setInstanceModule,
@@ -135,7 +136,47 @@ describe('generate', () => {
     const xml = xmlOf(doc);
     expect(xml).toContain('<mcmc id="mcmc" chainLength="5000" autoOptimize="true" operatorAnalysis="ebov.ops">');
     expect(xml).toContain('<log id="fileLog" logEvery="50" fileName="ebov.log" overwrite="false">');
-    expect(xml).toContain('checkpointEvery="500" checkpointFinal="5000" fileName="ebov.chkpt"');
+    expect(xml).toContain('checkpointEvery="1000000" checkpointFinal="5000" fileName="ebov.chkpt"');
+    expect(outputFileNames(doc)).toEqual(['ebov.log', 'ebov.trees', 'ebov.ops', 'ebov.chkpt']);
+  });
+
+  it('writes the operator analysis to a file only when asked to', () => {
+    const doc = project(DATED, 'ebov');
+    doc.mcmc = { chainLength: 5000, operatorAnalysis: false };
+    const xml = xmlOf(doc);
+    expect(xml).toContain('<mcmc id="mcmc" chainLength="5000" autoOptimize="true">');
+    expect(xml).not.toContain('.ops');
+    expect(outputFileNames(doc)).toEqual(['ebov.log', 'ebov.trees', 'ebov.chkpt']);
+  });
+
+  it('saves checkpoints at the end of the chain, as it runs, both or not at all', () => {
+    const doc = project(DATED, 'ebov');
+    const checkpoint = (mcmc: AnalysisDocument['mcmc']): string | undefined => {
+      doc.mcmc = { chainLength: 5000, ...mcmc };
+      return /<logCheckpoint [^>]*>/.exec(xmlOf(doc))?.[0];
+    };
+    expect(checkpoint({ checkpointEvery: 250 })).toBe(
+      '<logCheckpoint id="checkpointFileLog" checkpointEvery="250" checkpointFinal="5000" fileName="ebov.chkpt" overwrite="false"/>',
+    );
+    // only at the end: the number of states to save every is the length of the chain
+    expect(checkpoint({ checkpointRegularly: false, checkpointEvery: 250 })).toContain('checkpointEvery="5000" checkpointFinal="5000"');
+    // not at the end: a state that the chain never reaches
+    expect(checkpoint({ checkpointFinal: false, checkpointEvery: 250 })).toContain('checkpointEvery="250" checkpointFinal="-1"');
+    expect(checkpoint({ checkpointFinal: false, checkpointRegularly: false })).toBeUndefined();
+    expect(xmlOf(doc)).not.toContain('chkpt');
+    expect(outputFileNames(doc)).toEqual(['ebov.log', 'ebov.trees', 'ebov.ops']);
+  });
+
+  it('lists the number of states between checkpoints only when checkpoints are saved as the chain runs', () => {
+    const doc = project(DATED, 'ebov');
+    const paths = (): string[] => listSettings(doc, registry).map((s) => s.path).filter((path) => path.startsWith('mcmc.checkpoint'));
+    expect(paths()).toEqual(['mcmc.checkpointFinal', 'mcmc.checkpointRegularly', 'mcmc.checkpointEvery']);
+    doc.mcmc = { checkpointRegularly: false, checkpointEvery: 0 };
+    expect(paths()).toEqual(['mcmc.checkpointFinal', 'mcmc.checkpointRegularly']);
+    // a setting that is not shown is not checked
+    expect(generate(doc, registry).issues.filter((i) => i.severity === 'error')).toEqual([]);
+    doc.mcmc = { checkpointEvery: 0 };
+    expect(generate(doc, registry).issues.map((i) => i.path)).toEqual(['mcmc.checkpointEvery']);
   });
 
   it('applies user overrides of priors, initial values and operator weights', () => {

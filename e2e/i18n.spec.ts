@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 const FASTA = 'examples/data/YFV.fasta';
 const METADATA = 'examples/data/YFV_metadata.tsv';
+const PREDICTORS = ['examples/data/YFV_distances.tsv', 'examples/data/YFV_country_predictors.tsv', 'examples/data/YFV_same_continent.csv'];
 
 /**
  * Text on the page that has not been through a catalog. In the pseudo-language
@@ -38,11 +39,13 @@ async function untranslated(page: Page, allowed: RegExp[]): Promise<string[]> {
 
 const ALWAYS_ENGLISH: RegExp[] = [
   /BEAUtique|BEAST X|BEAST|beast\.community|English|Pseudo/g,
-  // the names of the files to download
-  /\b[\w-]+\.(xml|json)\b/g,
+  // the names of the files to download, and of those that BEAST writes
+  /\b[\w-]+\.(xml|json|log|trees|ops|chkpt)\b/g,
   // the data: taxon labels, the names of files, columns, countries
   /\b\d{4}_[\w.-]+/g,
   /\bYFV(_metadata)?\b|\btaxon\b|\byear\b|\bcountry\b|\blatitude\b|\blongitude\b/g,
+  // the files of predictors, and the predictors in them
+  /\bYFV_\w+(\.(tsv|csv))?|\bsamples\b|\bpopulation\b|\bsameContinent\b/g,
   /\b(Trinidad|Brazil|Peru|Venezuela|Colombia|Ecuador|Bolivia|Panama|Senegal|Nigeria|Uganda|Sudan|Ethiopia|Angola|Ghana|Guinea|Gambia|Netherlands|CAR|Cote_dIvoire|Ivory_Coast|Burkina_Faso|Central_African_Republic|Guinea_Bissau|CentralAfricanRepublic|RepublicofCongo|Kenya|BurkinaFaso)\b/gi,
   // names given in this test, and the defaults for new things
   /\b(set|timeline|trait)\d+\b|\bplace\b|\bCP\d(\+\d)*\b/g,
@@ -77,6 +80,14 @@ test('nothing is shown that has not been through a catalog', async ({ page }) =>
   await main.getByRole('button').filter({ hasText: /^⟦Áđđ/ }).first().click();
   await steps.nth(5).click();
   await main.getByRole('button').filter({ hasText: /^⟦Áđđ/ }).first().click();
+  // the trait has its rates predicted by a GLM, so that the GLM designer is drawn, with predictors and one thing wrong
+  await page.locator('#trait-source-0').selectOption(JSON.stringify({ kind: 'column', table: 'table-1', column: 'country' }));
+  await page.locator('#field-trait-trait1-structure').selectOption('glm');
+  await main.locator('.predictors input[type=file]').setInputFiles(PREDICTORS);
+  await expect(main.locator('.predictors tbody tr')).toHaveCount(4);
+  await main.locator('.predictors tbody tr').last().locator('input[type=checkbox]').nth(1).check();
+  await expect(main.locator('.predictors .issues li')).toHaveCount(1);
+  await page.locator('#field-trait-trait1-randomEffects').selectOption('hierarchical');
 
   const left: Record<string, string[]> = {};
   for (let i = 0; i < count; i++) {

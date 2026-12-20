@@ -43,9 +43,12 @@
   let table: HTMLTableElement;
   async function select(p: ResolvedParameter): Promise<void> {
     selectedKey = p.key;
-    // the cards that open take room from the table: keep the row in view
+    // the cards that open take room from the table: keep the row in view, without moving the table sideways
     await tick();
+    const scroller = table?.closest('.scroller');
+    const across = scroller?.scrollLeft ?? 0;
     table?.querySelector('tr.selected')?.scrollIntoView({ block: 'nearest' });
+    if (scroller) scroller.scrollLeft = across;
   }
 
   function setType(p: ResolvedParameter, type: PriorType): void {
@@ -62,8 +65,10 @@
   }
 </script>
 
-<section class="card wide fill" class:long={parameters.length > LONG_TABLE}>
+<!-- the table is as wide as what is in it, and scrolls sideways when the card is narrower -->
+<section class="card wide fill across" class:long={parameters.length > LONG_TABLE}>
   <Info corner about={t('priors.about')}>{t('priors.info')}</Info>
+  <div class="scroller">
   <table class="selectable" bind:this={table}>
     <thead>
       <tr><th>{t('priors.parameter')}</th><th>{t('priors.prior')}</th><th>{t('priors.initial')}</th><th>{t('priors.description')}</th><th class="action"></th></tr>
@@ -78,11 +83,11 @@
             <button class="link mono" aria-pressed={p === selected} onclick={() => select(p)}>{p.id}</button>
             {#each problems as issue (issue.message)}<span class="message block">{t.text(issueText(issue))}</span>{/each}
           </td>
-          <td class="nowrap mono">{describe(p.prior as PriorSpec)}</td>
-          <td class="mono">
-            {#if typeof p.value === 'number'}{p.value}{:else if Array.isArray(p.value)}{p.value.join(' ')}{/if}
+          <td><span class="mono">{describe(p.prior as PriorSpec)}</span></td>
+          <td>
+            <span class="mono">{#if typeof p.value === 'number'}{p.value}{:else if Array.isArray(p.value)}{p.value.join(' ')}{/if}</span>
           </td>
-          <td class="truncate help" title={p.description ? t.text(p.description) : undefined}>{#if p.description}{t.text(p.description)}{/if}</td>
+          <td>{#if p.description}{t.text(p.description)}{/if}</td>
           <td class="action">
             {#if app.doc.parameters[p.key] !== undefined}
               <button
@@ -98,6 +103,7 @@
       {/each}
     </tbody>
   </table>
+  </div>
 </section>
 
 {#if selected && prior}

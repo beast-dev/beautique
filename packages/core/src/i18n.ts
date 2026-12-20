@@ -297,7 +297,10 @@ function listOf(locale: string, items: string[]): string {
   // plain English is given British lists, with no comma before "and"
   const code = locale === PSEUDO_LOCALE || locale === 'en' ? 'en-GB' : locale;
   try {
-    return new Intl.ListFormat(code, { style: 'long', type: 'conjunction' }).format(items);
+    const format = new Intl.ListFormat(code, { style: 'long', type: 'conjunction' });
+    // the words that join the list are text too, and so are accented in the pseudo-language
+    if (locale === PSEUDO_LOCALE) return format.formatToParts(items).map((part) => (part.type === 'literal' ? accent(part.value) : part.value)).join('');
+    return format.format(items);
   } catch {
     return items.join(', ');
   }

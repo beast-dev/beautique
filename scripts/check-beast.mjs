@@ -18,6 +18,10 @@ writeFileSync(PIPED, readFileSync(DATA, 'utf8').replace(/^>(\d+)_(.*)_([^_\n]+)$
 const M = (id, module) => ['-s', `models.${id}.module=${module}`];
 const S = (path, value) => ['-s', `${path}=${value}`];
 
+// A discrete trait from the example metadata, and example predictors for a GLM of its rates in each layout of file.
+const COUNTRY = ['--metadata', 'examples/data/YFV_metadata.tsv', '--discrete-trait', 'country=country'];
+const GLM = ['YFV_distances.tsv', 'YFV_country_predictors.tsv', 'YFV_same_continent.csv'].flatMap((file) => ['--predictors', `country=examples/data/${file}`]);
+
 const cases = {
   'hky-strict-constant': [],
   'gtr-strict-constant': [...M('substitution', 'substitution.gtr')],
@@ -42,6 +46,12 @@ const cases = {
   'discrete-ancestral-states': ['--metadata', 'examples/data/YFV_metadata.tsv', '--discrete-trait', 'country=country', ...S('models.trait-country.ancestralStates', 'true')],
   'discrete-ancestral-states-markov-jumps': ['--metadata', 'examples/data/YFV_metadata.tsv', '--discrete-trait', 'country=country', ...S('models.trait-country.ancestralStates', 'true'), ...S('models.trait-country.markovJumps', 'true')],
   'discrete-asymmetric-markov-jumps': ['--metadata', 'examples/data/YFV_metadata.tsv', '--discrete-trait', 'country=country', ...S('models.trait-country.structure', 'asymmetric'), ...S('models.trait-country.markovJumps', 'true')],
+  'discrete-glm': [...COUNTRY, ...GLM],
+  'discrete-glm-no-selection-ancestral-states-markov-jumps': [...COUNTRY, ...GLM, ...S('models.trait-country.selectPredictors', 'false'), ...S('models.trait-country.ancestralStates', 'true'), ...S('models.trait-country.markovJumps', 'true')],
+  'discrete-glm-random-effects-normal': [...COUNTRY, ...GLM, ...S('models.trait-country.randomEffects', 'normal')],
+  'discrete-glm-random-effects-laplace': [...COUNTRY, ...GLM, ...S('models.trait-country.randomEffects', 'laplace')],
+  'discrete-glm-random-effects-hierarchical': [...COUNTRY, ...GLM, ...S('models.trait-country.randomEffects', 'hierarchical')],
+  'discrete-glm-random-effects-alone': [...COUNTRY, ...S('models.trait-country.structure', 'glm'), ...S('models.trait-country.randomEffects', 'hierarchical')],
   'discrete-from-label-no-bssvs': ['--discrete-trait', 'country=field:-1:_', ...S('models.trait-country.bssvs', 'false')],
   'continuous-cauchy-latlong': ['--metadata', 'examples/data/YFV_metadata.tsv', '--continuous-trait', 'location=latitude,longitude', ...S('models.trait-location.latLong', 'true')],
   'continuous-gamma': ['--metadata', 'examples/data/YFV_metadata.tsv', '--continuous-trait', 'location=latitude,longitude', ...S('models.trait-location.rates', 'gamma')],
@@ -81,6 +91,9 @@ const cases = {
   'free-rates-hmc': [...M('siteHeterogeneity', 'siteHeterogeneity.freerates'), ...S('mcmc.operatorStrategy', 'hmc'), ...M('clock', 'clock.uncorrelated'), ...M('treePrior', 'treePrior.skygrid')],
   'excluded-taxa': ['--exclude', '_Brazil$', '--exclude', '^19[45]', '--clade', 'Trinidad=_Trinidad$', '--metadata', 'examples/data/YFV_metadata.tsv', '--discrete-trait', 'country=country', '--timeline', 'eras=1980-01-01,1995-06-15'],
   'epochs-clock-and-birth-death-ucln': ['--codon', '12+3', '--clade', 'Trinidad=_Trinidad$', '--timeline', 'eras=ago:15,30', ...M('treePrior', 'treePrior.episodicBirthDeathSampling'), ...S('models.treePrior.timeline', 'eras'), ...M('clock', 'clock.uncorrelated')],
+  'checkpoint-at-the-end-only': [...S('mcmc.checkpointRegularly', 'false')],
+  'checkpoint-every-500-not-at-the-end': [...S('mcmc.checkpointFinal', 'false'), ...S('mcmc.checkpointEvery', '500')],
+  'no-checkpoints-no-operator-analysis': [...S('mcmc.checkpointFinal', 'false'), ...S('mcmc.checkpointRegularly', 'false'), ...S('mcmc.operatorAnalysis', 'false')],
 };
 
 let failed = 0;

@@ -174,16 +174,17 @@ Options are the settings shown to the user. Each is a field with a type, a label
       },
 ```
 
-A parameter without a prior is a fixed value. `visibleWhen` hides a field, and skips its validation, until another field has a given value.
+A parameter without a prior is a fixed value. `visibleWhen` hides a field, and skips its validation, until another field has a given value (`equals`), any value but one (`notEquals`) or one of several (`in`). An array of conditions shows the field only when all of them hold.
 
 | Field type | Value | Constraints |
 |---|---|---|
 | `text` | string | `required`, `pattern`, `minLength`, `maxLength` |
-| `integer`, `real` | number | `min`, `max`, `step`, `units`; `optional` allows it to be left empty; `real` also has `exclusiveMin` and `exclusiveMax` |
+| `integer`, `real` | number | `min`, `max`, `step`, `units`; `optional` allows it to be left empty; `real` also has `exclusiveMin` and `exclusiveMax`; an `integer` that is `grouped` is shown in the app with its thousands separated (10,000,000) |
 | `boolean` | true or false | |
 | `choice` | one of `choices` | |
 | `taxonSetRef` | the id of a taxon set, or with `multiple` an array of ids | `required` |
 | `timelineRef` | the id of a timeline | `required` |
+| `predictors` | a list of the predictors of a GLM (for a module in the `trait` slot) | |
 
 For a reference field, `ctx.taxonSet(value)` gives the set's XML id and size, and `ctx.timeline(value)` the transition times and epoch labels. Every timeline is also written near the top of the file as an `<epochs>` element, which holds a parameter of the transition times (heights in years, in increasing order); `epochsId` and `timesId` are their XML ids, so a model that takes either can refer to it with `ctx.xml.ref('epochs', timeline.epochsId)` or `ctx.xml.ref('parameter', timeline.timesId)`. `packages/modules/src/clock/local-clade.module.ts` and `epoch.module.ts` show both.
 
@@ -325,6 +326,8 @@ A block is not a template. A template is a whole design saved without data, whic
 **Rate heterogeneity among sites.** A module in the `siteHeterogeneity` slot contributes the children of the site model in its `siteModel` section, as `gamma.module.ts` does with `<gammaShape>`. If its model is a site model element of its own and not a child of `<siteModel>`, it also defines `siteModel(ctx)`, which returns the name of that element and its attributes; the pipeline gives the element the site model's id, the substitution model and the relative rate, and then the module's children. `freerates.module.ts` does this for `<freeRateSiteRateModel>`. Parameters that must be moved together need operators of their own: declare those, and no operators on the parameters singly.
 
 **Trait models.** A module in the `trait` slot declares the `traitType` it handles, `discrete` or `continuous`, and reads `ctx.trait` for the trait's name, dimension and states. The values are already on the taxa as `<attr name=...>`. It writes its model in the `traitModel` section, which comes after the tree likelihoods of the sequence data. `packages/modules/src/trait/` has the two built-in ones.
+
+**Predictors.** A trait model that takes predictors of the rates between the states of a discrete trait, for a generalized linear model, declares an option of type `predictors`. The app draws it as a table of predictors that are read from files and can be renamed, left out, used as logarithms and standardized, and the value is kept with the project. The module does not read that value itself: `ctx.predictors(ctx.options.<name>)` gives the columns of the design matrix, one for each predictor that is in the model (two for a predictor with a value for each state, named `<predictor>_origin` and `<predictor>_destination`). Each column has a `name` that is fit for an XML id and `values`, a number for each rate in the order BEAST takes them: for the states in the order of `ctx.trait.states`, the rates from i to j with i < j row by row, then those from j to i. What is wrong with a predictor (it has no value for a state of the trait, or the logarithm of zero is asked for) is reported for the option without the module's help, and such a predictor has no column. `packages/modules/src/trait/discrete.module.ts` writes a `<glmSubstitutionModel>` from them.
 
 **Hamiltonian Monte Carlo.** A module with gradient-based operators sets `supportsHmc: true` and returns them from `operators` when `ctx.operatorStrategy` is `'hmc'`. `ctx.priorRef(name)` gives a reference to a parameter's prior for use in a gradient, whatever prior the user has chosen. A clock whose operators need gradients of the sequence likelihood publishes the fact `usePreOrder: true`. `packages/modules/src/treePrior/skygrid.module.ts` and `clock/uncorrelated.module.ts` are examples.
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { listSettings, makeTemplate, templateRequirements, type AnalysisDocument, type SettingInfo } from '@beautique/core';
+  import { groupThousands, isPredictorList, listSettings, makeTemplate, templateRequirements, type AnalysisDocument, type SettingInfo } from '@beautique/core';
   import { t } from '../lib/i18n.svelte';
   import { app, registry, LONG_TABLE } from '../lib/state.svelte';
   import Info from '../lib/Info.svelte';
@@ -52,7 +52,12 @@
       `--data ${t('saveTemplate.command.sequences')}`,
       ...(usesTable ? [`--metadata ${t('saveTemplate.command.metadata')}`] : []),
       ...settings.map((setting) =>
-        setting.path === 'name' ? `--name ${quote(argument(setting) || 'analysis')}` : `--set ${quote(`${setting.path}=${argument(setting)}`)}`,
+        setting.path === 'name'
+          ? `--name ${quote(argument(setting) || 'analysis')}`
+          : setting.field.type === 'predictors'
+            ? // predictors are read from a file, for the trait whose model takes them
+              `--predictors ${quote(`${(template.traits ?? []).find((trait) => trait.model === setting.path.split('.')[1])?.name ?? ''}=`)}${t('saveTemplate.command.predictors')}`
+            : `--set ${quote(`${setting.path}=${argument(setting)}`)}`,
       ),
       `--output ${quote(`${app.fileStem}.xml`)}`,
     ];
@@ -70,10 +75,12 @@
     if (value === undefined || value === null || value === '') return '';
     if (field.type === 'choice') return field.choices.find((c) => c.value === value)?.label ?? String(value);
     if (field.type === 'boolean') return value ? t('saveTemplate.yes') : t('saveTemplate.no');
+    if (field.type === 'predictors') return isPredictorList(value) ? value.map((predictor) => predictor.name).join(', ') : '';
     if (field.type === 'taxonSetRef' || field.type === 'timelineRef') {
       const items = field.type === 'taxonSetRef' ? app.refs.taxonSets : app.refs.timelines;
       return (Array.isArray(value) ? value : [value]).map((id) => items.find((i) => i.id === id)?.name ?? '?').join(', ');
     }
+    if (field.type === 'integer' && field.grouped && typeof value === 'number') return groupThousands(value, t.translator.locale);
     return String(value);
   }
 </script>

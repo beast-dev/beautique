@@ -12,7 +12,8 @@ export const smallSteps = {
 
   'mcmc.analysis': 'Output files',
   'mcmc.stem.label': 'Output filename stem',
-  'mcmc.stem.help': 'BEAST will write {stem}.log, {stem}.trees, {stem}.ops and {stem}.chkpt. It is made from the analysis name of the Project step unless another is typed here.',
+  'mcmc.stem.help': 'BEAST will write {files}. The stem is made from the analysis name of the Project step unless another is typed here.',
+  'mcmc.checkpoints': 'Checkpoints',
   'start.name.help': 'The files that are saved and those BEAST writes are named after it: {stem}.xml, {stem}.log and so on.',
   'mcmc.hmc.inUse': 'Hamiltonian Monte Carlo operators in this analysis:',
   'mcmc.hmc.available':
@@ -94,6 +95,7 @@ export const smallSteps = {
     'How the template, once saved, is used with the beautique command to make a BEAST file. Put your own files in place of those in angle brackets. Each setting that is ticked below is given with the value it has here: change the value, or leave the option out to keep the value saved in the template.',
   'saveTemplate.command.sequences': '<sequences.fasta>',
   'saveTemplate.command.metadata': '<metadata.tsv>',
+  'saveTemplate.command.predictors': '<predictors.tsv>',
   'saveTemplate.command.copy': 'Copy',
   'saveTemplate.command.copied': 'Copied',
   'saveTemplate.ask.title': 'Settings to ask for',

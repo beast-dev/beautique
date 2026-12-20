@@ -8,6 +8,7 @@
  */
 
 import { msg, Msg, type Catalog, type Params } from './i18n';
+import type { PredictorColumn } from './predictors';
 import type { OptionsSchema, OptionValues } from './schema';
 import type { TaxonSetInfo } from './taxonsets';
 import type { ResolvedTimeline } from './timeline';
@@ -231,6 +232,16 @@ export interface ModuleContext {
    * times worked out. Throws if there is none with that id or it is not valid.
    */
   timeline(id: unknown): ResolvedTimeline;
+  /**
+   * For a module in the `trait` slot: the predictors that an option of type `predictors` holds, as the
+   * columns of the design matrix of a GLM of the rates between the states of the trait. There is a
+   * column for each predictor that is in the model (two for one with a value for each state, used for
+   * the origin and for the destination), with a value for each rate in BEAST's order: for states
+   * 0…k-1 in the order of `trait.states`, the rates from i to j with i < j row by row, then those from
+   * j to i. The values are transformed as the predictor says (logarithm, standardized). A predictor
+   * with something wrong with it has no column: the problem is reported for the option.
+   */
+  predictors(value: unknown): PredictorColumn[];
   operatorStrategy: 'standard' | 'hmc';
   /**
    * A message of this module that can be translated: `name` is its key under

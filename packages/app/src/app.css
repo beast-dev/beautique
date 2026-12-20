@@ -269,11 +269,50 @@ p {
   margin-bottom: 0.55rem;
 }
 
-.field > label {
+.field > label,
+.field > .label {
   display: inline-block;
   margin-bottom: 0.15rem;
   font-weight: 600;
   font-size: 0.9rem;
+}
+
+/* the GLM designer: a table of predictors, with a box to tick for each way one is used */
+/* the name takes the width the other columns leave */
+.field.predictors table {
+  width: 100%;
+  margin-bottom: 0.4rem;
+}
+.field.predictors th:not(:nth-child(2)),
+.field.predictors td:not(:nth-child(2)) {
+  width: 1%;
+}
+.field.predictors td input[type='text'] {
+  min-width: 7.5rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+.field.predictors td.values {
+  font-size: 0.85rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.field.predictors td.values .help {
+  display: block;
+}
+.field.predictors th,
+.field.predictors td {
+  padding-left: 0.3rem;
+  padding-right: 0.3rem;
+}
+.field.predictors td.action button:not(.link):not(.info-button) {
+  margin-left: 0;
+}
+.field.predictors tr.invalid td input[type='text'] {
+  border-color: var(--error);
+}
+.field.predictors > p {
+  margin-bottom: 0.3rem;
 }
 
 .field label.check {
@@ -1236,6 +1275,55 @@ main > .card.fill.stack .scroller thead th {
   z-index: 1;
   background: var(--surface);
 }
+/*
+ * A table that is as wide as what is in it (.across): nothing in it is wrapped or cut short, and it
+ * scrolls sideways under its headings, inside its card, when the card is narrower than it is.
+ */
+main > .card.fill.across {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.card.across > * {
+  flex: none;
+}
+.card.across > .scroller {
+  flex: 1 1 auto;
+  min-height: 0;
+  /* the headings are as far below the top of the card as those of a table that does not scroll */
+  margin-top: 0.4rem;
+  overflow: auto;
+}
+/* the explanation of the card stays over the headings that scroll under it */
+.card.across > .info.corner {
+  z-index: 2;
+}
+.card.across .scroller table {
+  width: max-content;
+  min-width: 100%;
+  margin: 0;
+}
+.card.across .scroller th,
+.card.across .scroller td {
+  white-space: nowrap;
+}
+main > .card.fill.across .scroller thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+/* what is done to a row stays in view at the end of it, over what scrolls under */
+.card.across .scroller table.selectable td.action {
+  position: sticky;
+  right: 0;
+  background: var(--surface);
+}
+/* the rows of tables whose rows are chosen are of one height, with a box to tick in them or without */
+table.selectable tbody td {
+  height: 1.77rem;
+}
+
 /* a transition after the most recent tip, which the analysis does not use */
 .timeline-chart .transition.unused {
   stroke-width: 1.5;

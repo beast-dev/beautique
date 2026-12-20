@@ -24,6 +24,7 @@
         field={setting.field}
         value={setting.explicit ? setting.value : undefined}
         onchange={(value) => assignSetting(app.doc, setting.path, value)}
+        owner={/^models\.([^.]+)\./.exec(setting.path)?.[1]}
       />
     {/each}
   </section>

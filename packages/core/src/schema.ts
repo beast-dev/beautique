@@ -3,13 +3,15 @@
  * types; the app renders a stock control for each, and the same validation runs
  * in the app, in template resolution and in the CLI.
  *
- * There are scalar types, and references to the shared objects of an analysis
- * (taxon sets and timelines). Vector, matrix, distribution, group and list
- * types are added with the features that need them.
+ * There are scalar types, references to the shared objects of an analysis
+ * (taxon sets and timelines), and the predictors of a generalized linear model.
+ * Vector, distribution, group and list types are added with the features that
+ * need them.
  */
 
 import { msg, type Msg, type Params } from './i18n';
 import type { CoreKey } from './locales/en';
+import { isPredictorList } from './predictors';
 
 /** A serialisable condition on another field of the same schema. */
 export interface Condition {
@@ -22,8 +24,8 @@ export interface Condition {
 interface FieldBase {
   label: string;
   help?: string;
-  /** The field is shown (and validated) only when this holds. */
-  visibleWhen?: Condition;
+  /** The field is shown (and validated) only when this holds; with several conditions, when all of them do. */
+  visibleWhen?: Condition | Condition[];
 }
 
 export interface TextField extends FieldBase {
@@ -45,6 +47,12 @@ export interface IntegerField extends FieldBase {
   max?: number;
   step?: number;
   units?: string;
+  /**
+   * A count that may be large, such as a number of states: the app shows it with its thousands separated
+   * (10,000,000), and it may be typed there with the separators or without them. It is a plain number
+   * everywhere else: in a document, on the command line and in the BEAST file.
+   */
+  grouped?: boolean;
 }
 
 export interface RealField extends FieldBase {
@@ -93,6 +101,15 @@ export interface TimelineRefField extends FieldBase {
   required?: boolean;
 }
 
+/**
+ * The predictors of a generalized linear model of the rates between the states of a discrete trait,
+ * for a model in the `trait` slot. The value is a list of `Predictor` (see `predictors.ts`), which the
+ * app edits with its GLM designer; the model is given the columns of the design matrix by `ctx.predictors`.
+ */
+export interface PredictorsField extends FieldBase {
+  type: 'predictors';
+}
+
 export type FieldSchema =
   | TextField
   | IntegerField
@@ -100,7 +117,8 @@ export type FieldSchema =
   | BooleanField
   | ChoiceField
   | TaxonSetRefField
-  | TimelineRefField;
+  | TimelineRefField
+  | PredictorsField;
 
 /** The shared objects that reference fields may point to. */
 export interface SchemaRefs {
@@ -131,6 +149,8 @@ function fallback(field: FieldSchema): unknown {
       return field.multiple ? [] : null;
     case 'timelineRef':
       return null;
+    case 'predictors':
+      return [];
     default:
       return undefined;
   }
@@ -146,8 +166,9 @@ export function resolveOptions(schema: OptionsSchema, values: OptionValues = {})
   return resolved;
 }
 
-export function conditionHolds(condition: Condition | undefined, values: OptionValues): boolean {
+export function conditionHolds(condition: Condition | Condition[] | undefined, values: OptionValues): boolean {
   if (!condition) return true;
+  if (Array.isArray(condition)) return condition.every((one) => conditionHolds(one, values));
   const value = values[condition.field];
   if ('equals' in condition && value !== condition.equals) return false;
   if ('notEquals' in condition && value === condition.notEquals) return false;
@@ -209,6 +230,9 @@ export function validateField(field: FieldSchema, value: unknown, refs?: SchemaR
       if (typeof value !== 'string') return no('validation.timeline');
       if (refs && !refs.timelines.some((t) => t.id === value)) return no('validation.timelineGone');
       return null;
+    case 'predictors':
+      // what is wrong with a predictor for the states of the trait is found when the analysis is put together
+      return isPredictorList(value) ? null : no('validation.predictors');
   }
 }
 
@@ -236,6 +260,37 @@ export function validateOptions(
  * field's type. References may be given by name or id when `refs` is given;
  * several taxon sets are separated by commas.
  */
+const separators = new Map<string, string>();
+
+/** What separates the thousands of a number in a language: a comma where the language has one, and otherwise a narrow space. */
+function thousandsSeparator(locale: string): string {
+  let separator = separators.get(locale);
+  if (separator === undefined) {
+    let group: string | undefined;
+    try {
+      group = new Intl.NumberFormat(locale).formatToParts(1234567).find((part) => part.type === 'group')?.value;
+    } catch {
+      // a language that is not known is given the comma of English
+      group = ',';
+    }
+    // a full stop would be taken for a decimal point when the number is read again
+    separator = group === ',' ? ',' : '\u202f';
+    separators.set(locale, separator);
+  }
+  return separator;
+}
+
+/** A whole number with its thousands separated, as 10,000,000 in English. Any other number is written as it is. */
+export function groupThousands(n: number, locale = 'en'): string {
+  if (!Number.isSafeInteger(n)) return String(n);
+  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, thousandsSeparator(locale));
+}
+
+/** A number as it may be typed with its thousands separated, by commas or by spaces of any kind, without the separators. */
+export function ungroupThousands(text: string): string {
+  return text.replace(/[,\s]/g, '');
+}
+
 export function coerceValue(field: FieldSchema, raw: string, refs?: SchemaRefs): unknown {
   const idOf = (list: { id: string; name: string }[] | undefined, text: string): string =>
     list?.find((item) => item.id === text || item.name === text)?.id ?? text;

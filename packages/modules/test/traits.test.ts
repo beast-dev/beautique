@@ -7,14 +7,19 @@ import {
   describeValueSource,
   generate,
   guessTraitType,
+  listSettings,
   looksLikeTable,
+  makeTemplate,
+  parsePredictors,
   parseTable,
   parseValueSource,
   removeTrait,
   resolveTrait,
   setSetting,
   setTraitType,
+  templateRequirements,
   type AnalysisDocument,
+  type Predictor,
   type Trait,
   dateColumns,
 } from '@beautique/core';
@@ -289,6 +294,180 @@ describe('discrete phylogeography', () => {
     const wrong = withCountry();
     wrong.components.find((c) => c.id === 'trait-country')!.module = 'trait.continuous';
     expect(errorsOf(wrong)).toEqual(['"Continuous phylogeography" cannot be used for the discrete trait "country"']);
+  });
+});
+
+describe('a GLM of the rates of a discrete trait', () => {
+  // the states of the trait are Guinea, Liberia and Sierra_Leone, in that order; the files have Mali as well
+  const DISTANCES = `\tGuinea\tSierra Leone\tLiberia\tMali
+Guinea\t0\t13\t12\t14
+Sierra Leone\t31\t0\t32\t34
+Liberia\t21\t23\t0\t24
+Mali\t41\t43\t42\t0
+`;
+  const COUNTRIES = `country,population,french
+Mali,18,1
+Liberia,4,0
+Guinea,12,1
+Sierra Leone,7.5,0
+`;
+  const options = (doc: AnalysisDocument): Record<string, unknown> => doc.components.find((c) => c.id === 'trait-country')!.options;
+  function withGlm(settings: Record<string, string> = {}, predictors: Predictor[] = parsePredictors(DISTANCES, 'distance.tsv')): AnalysisDocument {
+    const doc = project();
+    addTrait(doc, { name: 'country', type: 'discrete', sources: [parseValueSource('field:2', doc.data)], module: 'trait.discrete' });
+    options(doc).predictors = predictors;
+    for (const [key, value] of Object.entries({ structure: 'glm', ...settings })) setSetting(doc, registry, `models.trait-country.${key}`, value);
+    return doc;
+  }
+  const untransformed = (predictors: Predictor[]): Predictor[] => predictors.map((p) => ({ ...p, log: false, standardize: false }));
+
+  it('writes the model, with a column of the design matrix for each predictor and BSSVS of the predictors', () => {
+    const predictors = untransformed([...parsePredictors(DISTANCES, 'distance.tsv'), ...parsePredictors(COUNTRIES, 'countries.csv')]);
+    const xml = xmlOf(withGlm({}, predictors));
+    expect(xml).toContain('<!-- Generalized linear model of the rates of change of "country": 5 predictors, with BSSVS -->');
+    expect(xml).toMatch(
+      /<glmSubstitutionModel id="country.model">\s*<generalDataType idref="country.dataType"\/>\s*<rootFrequencies>\s*<frequencyModel id="country.frequencyModel" normalize="true">\s*<generalDataType idref="country.dataType"\/>\s*<frequencies>\s*<parameter id="country.frequencies" dimension="3"\/>/,
+    );
+    expect(xml).toMatch(
+      /<glmModel id="country.glmModel" family="logLinear" checkIdentifiability="true">\s*<independentVariables>\s*<parameter id="country.coefficients" dimension="5" value="0"\/>\s*<indicator>\s*<parameter id="country.coefIndicators" dimension="5" value="1"\/>\s*<\/indicator>\s*<designMatrix id="country.designMatrix">/,
+    );
+    // a value for each rate: from Guinea to Liberia and to Sierra Leone, from Liberia to Sierra Leone, and then each the other way
+    expect(xml).toContain('<parameter id="country.distance" value="12 13 23 21 31 32"/>');
+    // a value for each state is used for the state a change is from, and for the state it is to
+    expect(xml).toContain('<parameter id="country.population_origin" value="12 12 4 4 7.5 7.5"/>');
+    expect(xml).toContain('<parameter id="country.population_destination" value="4 7.5 7.5 12 12 4"/>');
+    expect(xml).toContain('<parameter id="country.french_origin" value="1 1 0 0 0 0"/>');
+    expect(xml).toMatch(/<parameter id="country.french_destination" value="0 0 0 1 1 0"\/>\s*<\/designMatrix>\s*<\/independentVariables>\s*<\/glmModel>\s*<\/glmSubstitutionModel>/);
+    expect(xml).toMatch(/<productStatistic id="country.coefficientsTimesIndicators">\s*<parameter idref="country.coefficients"\/>\s*<parameter idref="country.coefIndicators"\/>/);
+    expect(xml).toMatch(/<sumStatistic id="country.includedPredictors">\s*<parameter idref="country.coefIndicators"\/>/);
+    expect(xml).toMatch(/<siteModel id="country.siteModel">\s*<substitutionModel>\s*<glmSubstitutionModel idref="country.model"\/>/);
+    expect(xml).toContain('<treeDataLikelihood id="country.treeLikelihood"');
+    // the coefficients have a normal prior, and there is an even chance that no predictor is switched on
+    expect(xml).toMatch(/<normalPrior mean="0" stdev="2">\s*<parameter idref="country.coefficients"\/>/);
+    expect(xml).toMatch(
+      new RegExp(
+        `<binomialLikelihood>\\s*<proportion>\\s*<parameter id="country.proportion" value="${1 - 0.5 ** (1 / 5)}"/>\\s*</proportion>\\s*<trials>\\s*<parameter id="country.trials" value="1"/>\\s*</trials>\\s*<counts>\\s*<parameter idref="country.coefIndicators"/>`,
+      ),
+    );
+    expect(xml).toMatch(/<mvnOperator scaleFactor="1" formXtXInverse="true" weight="5">\s*<parameter idref="country.coefficients"\/>\s*<varMatrix>\s*<designMatrix idref="country.designMatrix"\/>/);
+    expect(xml).toMatch(/<bitFlipOperator weight="5">\s*<parameter idref="country.coefIndicators"\/>/);
+    expect(xml).toMatch(/<column label="country.incPredictors" dp="0" width="6">\s*<sumStatistic idref="country.includedPredictors"\/>/);
+    expect(xml).toMatch(/<parameter idref="country.coefIndicators"\/>\s*<sumStatistic idref="country.includedPredictors"\/>\s*<productStatistic idref="country.coefficientsTimesIndicators"\/>/);
+    // there is no rate for each pair of states, and no BSSVS of the rates
+    expect(xml).not.toMatch(/country\.rates|country\.indicators|poissonPrior|generalSubstitutionModel|randomEffects/);
+  });
+
+  it('transforms the predictors as they say, and leaves out those that are not included', () => {
+    const [distance] = parsePredictors(DISTANCES, 'distance.tsv');
+    const [population, french] = parsePredictors(COUNTRIES, 'countries.csv');
+    expect(distance).toMatchObject({ log: true, standardize: true });
+    expect(french).toMatchObject({ log: false, standardize: false });
+    const xml = xmlOf(withGlm({}, [distance, { ...population, included: false }, { ...french, name: 'French spoken', origin: false }]));
+    const values = /<parameter id="country.distance" value="([^"]*)"/.exec(xml)![1].split(' ').map(Number);
+    const logs = [12, 13, 23, 21, 31, 32].map(Math.log);
+    const mean = logs.reduce((a, b) => a + b) / 6;
+    const stdev = Math.sqrt(logs.reduce((sum, v) => sum + (v - mean) ** 2, 0) / 5);
+    values.forEach((v, i) => expect(v).toBeCloseTo((logs[i] - mean) / stdev, 9));
+    expect(xml).toContain('<parameter id="country.coefficients" dimension="2" value="0"/>');
+    expect(xml).toContain('<parameter id="country.French_spoken_destination" value="0 0 0 1 1 0"/>');
+    expect(xml).not.toContain('country.population');
+    expect(xmlOf(withGlm({}, [distance, { ...population, destination: false }]))).toMatch(
+      /<parameter id="country.distance" [^>]*\/>\s*<parameter id="country.population_origin" [^>]*\/>\s*<\/designMatrix>/,
+    );
+  });
+
+  it('can have every predictor always in the model', () => {
+    const xml = xmlOf(withGlm({ selectPredictors: 'false' }));
+    expect(xml).toContain('<!-- Generalized linear model of the rates of change of "country": 1 predictor -->');
+    expect(xml).toMatch(/<independentVariables>\s*<parameter id="country.coefficients" dimension="1" value="0"\/>\s*<designMatrix id="country.designMatrix">/);
+    expect(xml).not.toMatch(/coefIndicators|binomialLikelihood|bitFlipOperator|includedPredictors|coefficientsTimesIndicators/);
+  });
+
+  it('is used by the likelihoods that reconstruct ancestors and count changes', () => {
+    const xml = xmlOf(withGlm({ ancestralStates: 'true', markovJumps: 'true' }));
+    expect(xml).toMatch(
+      /<markovJumpsTreeLikelihood id="country.treeLikelihood"[^>]*>\s*<attributePatterns idref="country.pattern"\/>\s*<treeModel idref="treeModel"\/>\s*<siteModel idref="country.siteModel"\/>\s*<glmSubstitutionModel idref="country.model"\/>\s*<glmSubstitutionModel idref="country.model"\/>/,
+    );
+    expect(xml).toMatch(/<strictClockBranchRates idref="country.branchRates"\/>\s*<glmSubstitutionModel idref="country.model"\/>\s*<\/prior>/);
+  });
+
+  it('adds random effects, with a normal or a Laplace prior of a fixed spread', () => {
+    const normal = xmlOf(withGlm({ randomEffects: 'normal' }));
+    expect(normal).toContain('<!-- Generalized linear model of the rates of change of "country": 1 predictor, with BSSVS and random effects -->');
+    expect(normal).toMatch(/<\/independentVariables>\s*<randomEffects>\s*<parameter id="country.randomEffects" dimension="6" value="0"\/>\s*<\/randomEffects>\s*<\/glmModel>/);
+    expect(normal).toMatch(/<normalPrior mean="0" stdev="2">\s*<parameter idref="country.randomEffects"\/>/);
+    expect(normal).toMatch(/<randomWalkOperator windowSize="0.5" weight="20">\s*<parameter idref="country.randomEffects"\/>/);
+    expect(normal).not.toMatch(/distributionLikelihood|normalGammaPrecisionGibbsOperator/);
+    const laplace = xmlOf(withGlm({ randomEffects: 'laplace' }));
+    expect(laplace).toMatch(/<laplacePrior mean="0" scale="1">\s*<parameter idref="country.randomEffects"\/>/);
+    // the spread is set with the prior, which stays of its kind
+    const result = generate(withGlm({ randomEffects: 'laplace' }), registry);
+    expect(result.parameters.find((p) => p.id === 'country.randomEffects')?.decl.priors).toEqual(['laplace']);
+  });
+
+  it('adds random effects whose spread is estimated', () => {
+    const xml = xmlOf(withGlm({ randomEffects: 'hierarchical' }));
+    expect(xml).toMatch(
+      /<distributionLikelihood id="country.randomEffects.prior">\s*<data>\s*<parameter idref="country.randomEffects"\/>\s*<\/data>\s*<distribution>\s*<normalDistributionModel>\s*<mean>\s*<parameter value="0"\/>\s*<\/mean>\s*<precision>\s*<parameter id="country.randomEffects.precision" value="1" lower="0"\/>/,
+    );
+    // the prior on the precision is named, for the Gibbs operator that samples it
+    expect(xml).toMatch(/<gammaPrior id="country.randomEffects.precision.prior" shape="0.001" scale="1000" offset="0">\s*<parameter idref="country.randomEffects.precision"\/>/);
+    expect(xml).toMatch(
+      /<normalGammaPrecisionGibbsOperator weight="2">\s*<likelihood>\s*<distributionLikelihood idref="country.randomEffects.prior"\/>\s*<\/likelihood>\s*<prior>\s*<gammaPrior idref="country.randomEffects.precision.prior"\/>/,
+    );
+    expect(xml).toMatch(/<prior id="prior">[\s\S]*<gammaPrior idref="country.randomEffects.precision.prior"\/>[\s\S]*<distributionLikelihood idref="country.randomEffects.prior"\/>[\s\S]*<\/prior>/);
+    expect(xml).not.toMatch(/<normalPrior[^>]*>\s*<parameter idref="country.randomEffects"\/>/);
+    // random effects can stand alone, with no predictors
+    const alone = xmlOf(withGlm({ randomEffects: 'hierarchical' }, []));
+    expect(alone).toContain('<!-- Generalized linear model of the rates of change of "country": random effects -->');
+    expect(alone).toMatch(/<glmModel id="country.glmModel" family="logLinear" checkIdentifiability="true">\s*<randomEffects>/);
+    expect(alone).not.toMatch(/independentVariables|coefficients|mvnOperator|binomialLikelihood/);
+  });
+
+  it('reports what is missing or wrong, for the predictors', () => {
+    const none = generate(withGlm({}, []), registry).issues;
+    expect(none.map((i) => [i.message, i.path])).toEqual([
+      ['The GLM of the rates of "country" needs at least one predictor, or random effects', 'models.trait-country.predictors'],
+    ]);
+    const [distance] = parsePredictors(DISTANCES, 'distance.tsv');
+    expect(errorsOf(withGlm({}, [{ ...distance, included: false }]))).toEqual([
+      'The GLM of the rates of "country" needs at least one predictor, or random effects',
+    ]);
+    const partial = parsePredictors('\tGuinea\tLiberia\nGuinea\t0\t1\nLiberia\t2\t0\n', 'partial.tsv');
+    const issues = generate(withGlm({}, partial), registry).issues;
+    expect(issues.map((i) => [i.message, i.path])).toEqual([
+      ['Discrete phylogeography (country): Predictor "partial" has no values for the state "Sierra_Leone"', 'models.trait-country.predictors'],
+    ]);
+    // Mali is not a state of the trait, and the other three are all by the sea: the predictor is the same for every rate
+    const [coastal] = parsePredictors('country,coastal\nMali,0\nLiberia,1\nGuinea,1\nSierra Leone,1\n', 'coast.csv');
+    expect(errorsOf(withGlm({}, [distance, coastal]))).toEqual([
+      'Discrete phylogeography (country): Predictor "coastal" has the same value for every rate, so can explain nothing',
+    ]);
+    // the predictors are kept, and not checked, while the rates are not predicted
+    expect(errorsOf(withGlm({ structure: 'symmetric' }, partial))).toEqual([]);
+    expect(xmlOf(withGlm({ structure: 'symmetric' }, partial))).not.toMatch(/glm|partial/);
+    // predictors are given as a list, not as text
+    expect(() => setSetting(withGlm(), registry, 'models.trait-country.predictors', 'distance.tsv')).toThrow('Predictors of the rates must be a list of predictors');
+  });
+
+  it('offers its settings only when the rates are predicted, and keeps its predictors in a template', () => {
+    const paths = (doc: AnalysisDocument): string[] => listSettings(doc, registry).map((s) => s.path.replace('models.trait-country.', '')).filter((p) => !p.includes('.'));
+    expect(paths(withGlm({ structure: 'asymmetric' }))).toEqual(expect.arrayContaining(['structure', 'bssvs', 'ancestralStates']));
+    expect(paths(withGlm({ structure: 'asymmetric' }))).not.toEqual(expect.arrayContaining(['predictors']));
+    expect(paths(withGlm())).toEqual(expect.arrayContaining(['structure', 'predictors', 'selectPredictors', 'randomEffects', 'ancestralStates', 'markovJumps']));
+    expect(paths(withGlm())).not.toEqual(expect.arrayContaining(['bssvs']));
+
+    const predictors = [...parsePredictors(DISTANCES, 'distance.tsv'), ...parsePredictors(COUNTRIES, 'countries.csv')];
+    const template = makeTemplate(withGlm({}, predictors));
+    expect(template.components.find((c) => c.id === 'trait-country')?.options.predictors).toEqual(predictors);
+    expect(templateRequirements(template).map(String)).toContain(
+      'States of "country" from among those its 3 predictors have values for: Guinea, Sierra_Leone, Liberia and Mali',
+    );
+    // it survives a round trip through JSON, and gives the same file with the same data
+    const again = bindData(JSON.parse(JSON.stringify(template)) as AnalysisDocument, [alignmentFromFasta(FASTA, 'a1', 'genomes')]);
+    const direct = withGlm({}, predictors);
+    direct.name = again.name;
+    expect(xmlOf(again)).toBe(xmlOf(direct));
   });
 });
 

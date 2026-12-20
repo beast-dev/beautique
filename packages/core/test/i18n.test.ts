@@ -131,6 +131,12 @@ describe('the pseudo-language', () => {
   it('marks messages that carry their own English too', () => {
     expect(t(new Msg('module:x:label', {}, 'Strict clock'))).toBe('⟦Šţŕîçţ çļöçķ⟧');
   });
+
+  it('accents the words that join a list, and leaves what is listed alone', () => {
+    expect(t('hello', { name: ['Ana', 'Bo', 'Cy'] })).toBe('⟦Ĥéļļö Ana, Bo áñđ Cy⟧');
+    expect(createTranslator('en', catalogs)('hello', { name: ['Ana', 'Bo', 'Cy'] })).toBe('Hello Ana, Bo and Cy');
+    expect(createTranslator('fr', catalogs)('hello', { name: ['Ana', 'Bo', 'Cy'] })).toBe('Bonjour Ana, Bo et Cy');
+  });
 });
 
 describe('errors', () => {

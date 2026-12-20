@@ -100,4 +100,37 @@ export const timelineSteps = {
   'traits.values.value': 'Value',
   'traits.values.lowest': 'Lowest',
   'traits.values.highest': 'Highest',
+
+  // ---- The GLM designer: the predictors of the rates between the states of a discrete trait
+  'predictors.include': 'Include',
+  'predictors.include.help': 'Whether the predictor is in the model',
+  'predictors.include.of': 'Include {name}',
+  'predictors.name': 'Predictor',
+  'predictors.name.of': 'Name of predictor {n}',
+  'predictors.unnamed': 'predictor {n}',
+  'predictors.values': 'Values',
+  'predictors.values.matrix': 'Each pair of states',
+  'predictors.values.vector': 'Each state',
+  'predictors.values.range': '{min} to {max}',
+  'predictors.source': 'Read from {file}',
+  'predictors.log': 'Log',
+  'predictors.log.help': 'Logarithm: use the logarithm of the values. They must all be greater than zero.',
+  'predictors.log.of': 'Use the logarithm of {name}',
+  'predictors.standardize': 'Std',
+  'predictors.standardize.help':
+    'Standardize: subtract the mean of the values and divide by their standard deviation, after taking logarithms. The coefficients of standardized predictors can be compared with one another.',
+  'predictors.standardize.of': 'Standardize {name}',
+  'predictors.origin': 'Origin',
+  'predictors.origin.help': 'Origin. For a value for each state: use the value of the state a change is from',
+  'predictors.origin.of': 'Use {name} of the state a change is from',
+  'predictors.destination': 'Dest',
+  'predictors.destination.help': 'Destination. For a value for each state: use the value of the state a change is to',
+  'predictors.destination.of': 'Use {name} of the state a change is to',
+  'predictors.remove.of': 'Remove {name}',
+  'predictors.none': 'No predictors yet.',
+  'predictors.summary':
+    '{columns, plural, =0 {No coefficients} one {# coefficient} other {# coefficients}} to estimate, for the {rates} rates between {states} states.',
+  'predictors.add': 'Add predictors…',
+  'predictors.formats':
+    'A file of predictors is a table, with tabs, commas or spaces between its values. It can be a matrix with the states along the top and down the side, each value being for a change from the state of its row to the state of its column; a row for each state with a column for each predictor; or a list of pairs of states (from, then to) with a column for each predictor. The states are named as they are in the trait. A file may have more states than the trait has.',
 } satisfies Record<string, string>;

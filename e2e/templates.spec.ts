@@ -191,7 +191,7 @@ test('load a module file, save the design as a template and use the template', a
   await page.locator('.dropzone input[type=file]').setInputFiles(FASTA);
   await go(page, 'Settings');
   await expect(main.locator('.field > label')).toHaveText(['Analysis name', 'Base frequencies', 'Chain length']);
-  await expect(page.getByLabel('Chain length')).toHaveValue('2000');
+  await expect(page.getByLabel('Chain length')).toHaveValue('2,000');
   await page.getByLabel('Base frequencies').selectOption('equal');
   await expect(preview).toContainText('<parameter id="kappa2" value="3.5" lower="0"/>');
   await expect(preview).not.toContainText('<deltaExchange');

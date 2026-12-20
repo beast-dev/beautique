@@ -9,6 +9,7 @@ export * from './nexus';
 export * from './table';
 export * from './traits';
 export * from './trait-edit';
+export * from './predictors';
 export * from './priors';
 export * from './distributions';
 export * from './taxonsets';

@@ -178,7 +178,8 @@ test('partition, choose models, edit priors and operators, then save and reopen 
   await expect(preview).toContainText('<logNormalPrior mu="1" sigma="2" offset="0">');
   await expect(stats).toContainText('Median 2.718');
   await expect(stats).toContainText('Mean 20.09');
-  await main.getByRole('row').filter({ hasText: 'ucld.stdev' }).click();
+  // anywhere on a row chooses it (a cell that is in view: the row is wider than its card, and the test would scroll to its middle)
+  await main.getByRole('row').filter({ hasText: 'ucld.stdev' }).locator('td').nth(1).click();
   await page.getByLabel('Prior for ucld.stdev', { exact: true }).selectOption('gamma');
   await page.getByLabel('shape of the prior for ucld.stdev').fill('2');
   await expect(preview).toContainText('<gammaPrior shape="2" scale="1" offset="0">');
@@ -193,8 +194,45 @@ test('partition, choose models, edit priors and operators, then save and reopen 
   await expect(stats).toHaveCount(0);
   await main.getByRole('button', { name: 'Close' }).click();
   await expect(main.getByText('Select a parameter to change its prior')).toBeVisible();
+  // the table of priors is as wide as what is in it: nothing is wrapped or cut short, and it scrolls sideways in its card
+  const stdev = main.getByRole('row').filter({ hasText: 'ucld.stdev' });
+  await expect(stdev).toContainText('Relaxed clock standard deviation: how much rates vary among branches');
+  const scroller = main.locator('.card.across .scroller');
+  const widths = await scroller.evaluate((el) => ({ shown: el.clientWidth, whole: el.scrollWidth, card: el.parentElement?.clientWidth ?? 0, across: el.scrollLeft }));
+  expect(widths.whole).toBeGreaterThan(widths.shown);
+  expect(widths.shown).toBeLessThanOrEqual(widths.card);
+  // choosing rows has not moved it sideways
+  expect(widths.across).toBe(0);
+  await expect(stdev.getByRole('button', { name: 'ucld.stdev' })).toBeInViewport();
+  // what is done to a row stays in view at the end of it, however far the table is scrolled
+  await expect(stdev.getByRole('button', { name: 'Reset' })).toBeInViewport();
+  await scroller.evaluate((el) => (el.scrollLeft = el.scrollWidth));
+  await expect(stdev.getByRole('button', { name: 'Reset' })).toBeInViewport();
+  await expect(stdev.getByRole('button', { name: 'ucld.stdev' })).not.toBeInViewport();
+  // a row chosen where the table is scrolled to leaves it there
+  const across = await scroller.evaluate((el) => el.scrollLeft);
+  await main.getByRole('row').filter({ hasText: 'Mean substitution rate of the relaxed clock' }).click();
+  await expect(main.getByText('The CTMC rate reference prior depends on the tree')).toBeVisible();
+  expect(await scroller.evaluate((el) => el.scrollLeft)).toBe(across);
+  await main.getByRole('button', { name: 'Close' }).click();
+  await scroller.evaluate((el) => (el.scrollLeft = 0));
+  // its rows and its text are those of the table of operators
+  const styleOf = (table: 'priors' | 'operators') =>
+    main.locator('table.selectable').evaluate((el, which) => {
+      const row = el.querySelector('tbody tr') as HTMLElement;
+      const text = (selector: string): string => {
+        const style = getComputedStyle(row.querySelector(selector) as Element);
+        return `${style.fontSize} ${style.fontFamily} ${style.color}`;
+      };
+      // the name; a value in the BEAST file's own words; and text in words
+      const [value, words] = which === 'priors' ? ['td:nth-child(2) .mono', 'td:nth-child(4)'] : ['td:nth-child(4) .mono', 'td:nth-child(3)'];
+      const heading = getComputedStyle(el.querySelector('th') as Element);
+      return { height: row.getBoundingClientRect().height, name: text('button.link.mono'), value: text(value), words: text(words), heading: `${heading.fontSize} ${heading.color}` };
+    }, table);
+  const priorsStyle = await styleOf('priors');
 
   await go(page, 'Operators');
+  expect(await styleOf('operators')).toEqual(priorsStyle);
   // a row of the table opens the editor of its operator: its weight, its tuning and whether it adapts
   await main.getByRole('button', { name: 'scale(CP3.kappa)', exact: true }).click();
   await page.getByLabel('Weight of scale(CP3.kappa)').fill('4');
@@ -591,6 +629,117 @@ test('design taxon sets and a timeline, and use them in a local clock and a birt
   expect(readFileSync(fromApp, 'utf8')).toBe(readFileSync(fromCli, 'utf8'));
   if (process.env.SHOTS) execFileSync('cp', [fromApp, join(process.env.SHOTS, 'YFV_m3.xml')]);
 
+  expect(problems).toEqual([]);
+});
+
+test('choose whether BEAST writes the operator analysis, and when it saves checkpoints', async ({ page }) => {
+  const problems = watchConsole(page);
+  await page.goto('/');
+  await go(page, 'Data');
+  await page.locator('.dropzone input[type=file]').setInputFiles(FASTA);
+  await expect(page.getByText('71 taxa in total')).toBeVisible();
+  const main = page.getByRole('main');
+  const preview = page.getByLabel('XML preview').locator('pre');
+
+  await go(page, 'MCMC');
+  const analysis = page.getByLabel('Write the operator analysis to a file');
+  const atEnd = page.getByLabel('Save a checkpoint at the end of the chain');
+  const asItRuns = page.getByLabel('Save a checkpoint as the chain runs');
+  const every = page.getByLabel('Save a checkpoint every');
+  /** The files that the explanation of the stem says BEAST will write. */
+  const files = async (): Promise<string> => {
+    await main.getByTitle('About Output filename stem').click();
+    const text = await main.getByRole('note').innerText();
+    await page.keyboard.press('Escape');
+    return text.split('. ')[0];
+  };
+
+  // as it is to begin with: everything is written, with a checkpoint every million states and one at the end
+  await expect(analysis).toBeChecked();
+  await expect(atEnd).toBeChecked();
+  await expect(asItRuns).toBeChecked();
+  await expect(every).toHaveAttribute('placeholder', '1,000,000');
+  await expect(preview).toContainText('chainLength="10000000" autoOptimize="true" operatorAnalysis="YFV.ops"');
+  await expect(preview).toContainText('checkpointEvery="1000000" checkpointFinal="10000000" fileName="YFV.chkpt"');
+  expect(await files()).toBe('BEAST will write YFV.log, YFV.trees, YFV.ops and YFV.chkpt');
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'mcmc.png'), fullPage: true });
+
+  await analysis.uncheck();
+  await expect(preview).toContainText('chainLength="10000000" autoOptimize="true">');
+  await expect(preview).not.toContainText('.ops');
+  expect(await files()).toBe('BEAST will write YFV.log, YFV.trees and YFV.chkpt');
+
+  // the number of states between checkpoints is checked, and is asked for only when checkpoints are saved as the chain runs
+  await every.fill('0');
+  await expect(main.getByText('Save a checkpoint every must be at least 1')).toBeVisible();
+  await expect(page.getByRole('navigation').getByTitle('Problems to fix')).toHaveText('1');
+  await asItRuns.uncheck();
+  await expect(every).toHaveCount(0);
+  await expect(page.getByRole('navigation').getByTitle('Problems to fix')).toHaveCount(0);
+  await expect(preview).toContainText('checkpointEvery="10000000" checkpointFinal="10000000"');
+  await asItRuns.check();
+  await every.fill('250000');
+  await expect(preview).toContainText('checkpointEvery="250000" checkpointFinal="10000000"');
+  // a number of states is shown with its thousands separated once it has been typed
+  await every.blur();
+  await expect(every).toHaveValue('250,000');
+  await atEnd.uncheck();
+  await expect(preview).toContainText('checkpointEvery="250000" checkpointFinal="-1"');
+
+  await go(page, 'Generate');
+  const dir = mkdtempSync(join(tmpdir(), 'beautique-e2e-'));
+  const fromApp = join(dir, 'app.xml');
+  await saveDownload(page, 'Download YFV.xml', fromApp);
+  const fromCli = join(dir, 'cli.xml');
+  const settings = ['mcmc.operatorAnalysis=false', 'mcmc.checkpointFinal=false', 'mcmc.checkpointEvery=250000'].flatMap((s) => ['-s', s]);
+  execFileSync('node', ['packages/cli/dist/beautique.js', 'generate', '-f', FASTA, ...settings, '-o', fromCli]);
+  expect(readFileSync(fromApp, 'utf8')).toBe(readFileSync(fromCli, 'utf8'));
+
+  // numbers of states are shown with commas between their thousands, and may be typed with them or without
+  await go(page, 'MCMC');
+  const length = page.getByLabel('Chain length');
+  await expect(length).toHaveAttribute('placeholder', '10,000,000');
+  await expect(page.getByLabel('Log parameters and trees every')).toHaveAttribute('placeholder', '1,000');
+  await expect(every).toHaveValue('250,000');
+  await length.fill('2,500,000');
+  await expect(preview).toContainText('chainLength="2500000"');
+  await length.pressSequentially('0');
+  await expect(preview).toContainText('chainLength="25000000"');
+  await expect(length).toHaveValue('2,500,0000');
+  await length.blur();
+  await expect(length).toHaveValue('25,000,000');
+  await length.fill('1e6');
+  await expect(preview).toContainText('chainLength="1000000"');
+  await length.blur();
+  await expect(length).toHaveValue('1,000,000');
+  // what is not a whole number is said to be so, and is shown as it was read; what is not a number is left as it was typed
+  await length.fill('1,5.5');
+  await length.blur();
+  await expect(length).toHaveValue('15.5');
+  await expect(main.getByText('Chain length must be a whole number')).toBeVisible();
+  await length.fill('many');
+  await length.blur();
+  await expect(length).toHaveValue('many');
+  await expect(main.getByText('Chain length must be a number')).toBeVisible();
+  // an empty box is the default again
+  await length.fill('');
+  await length.blur();
+  await expect(length).toHaveValue('');
+  await expect(preview).toContainText('chainLength="10000000"');
+  await expect(page.getByRole('navigation').getByTitle('Problems to fix')).toHaveCount(0);
+  // the command line takes plain numbers only
+  let refused = '';
+  try {
+    execFileSync('node', ['packages/cli/dist/beautique.js', 'generate', '-f', FASTA, '-s', 'mcmc.chainLength=2,500,000', '-o', fromCli], { stdio: 'pipe' });
+  } catch (e) {
+    refused = String((e as { stderr?: Buffer }).stderr);
+  }
+  expect(refused).toContain('Chain length must be a number');
+
+  // with no checkpoint asked for, nothing is said of one in the BEAST file
+  await asItRuns.uncheck();
+  await expect(preview).not.toContainText('heckpoint');
+  expect(await files()).toBe('BEAST will write YFV.log and YFV.trees');
   expect(problems).toEqual([]);
 });
 

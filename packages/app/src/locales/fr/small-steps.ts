@@ -13,7 +13,8 @@ export const smallSteps: Partial<Record<keyof typeof en, string>> = {
 
   'mcmc.analysis': 'Fichiers de sortie',
   'mcmc.stem.label': 'Radical des noms des fichiers de sortie',
-  'mcmc.stem.help': 'BEAST écrira {stem}.log, {stem}.trees, {stem}.ops et {stem}.chkpt. Il est tiré du nom de l’analyse de l’étape Projet, sauf si un autre est saisi ici.',
+  'mcmc.stem.help': 'BEAST écrira {files}. Le radical est tiré du nom de l’analyse de l’étape Projet, sauf si un autre est saisi ici.',
+  'mcmc.checkpoints': 'Points de reprise',
   'start.name.help': 'Les fichiers enregistrés et ceux qu’écrit BEAST portent ce nom : {stem}.xml, {stem}.log, etc.',
   'mcmc.hmc.inUse': 'Opérateurs Hamiltonian Monte Carlo dans cette analyse :',
   'mcmc.hmc.available':
@@ -94,6 +95,7 @@ export const smallSteps: Partial<Record<keyof typeof en, string>> = {
     'Comment le template, une fois enregistré, s’utilise avec la commande beautique pour produire un fichier BEAST. Mettez vos propres fichiers à la place de ceux entre chevrons. Chaque réglage coché ci-dessous est donné avec la valeur qu’il a ici : changez la valeur, ou omettez l’option pour garder la valeur enregistrée dans le template.',
   'saveTemplate.command.sequences': '<séquences.fasta>',
   'saveTemplate.command.metadata': '<métadonnées.tsv>',
+  'saveTemplate.command.predictors': '<prédicteurs.tsv>',
   'saveTemplate.command.copy': 'Copier',
   'saveTemplate.command.copied': 'Copié',
   'saveTemplate.ask.title': 'Réglages à demander',

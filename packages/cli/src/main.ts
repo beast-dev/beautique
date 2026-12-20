@@ -4,6 +4,7 @@ import { basename, extname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import {
+  addPredictors,
   addTrait,
   alignmentFromText,
   assertDocument,
@@ -17,10 +18,12 @@ import {
   createTranslator,
   errorText,
   inEnglish,
+  isPredictorList,
   issueText,
   localiseModule,
   readModuleFile,
   slotLabel,
+  parsePredictors,
   parseTable,
   parseValueSource,
   partitionRows,
@@ -33,6 +36,7 @@ import {
   TIME_UNITS,
   fileStemOf,
   type AnalysisDocument,
+  type Condition,
   type ModuleDefinition,
   type ModuleRegistry,
   type Msg,
@@ -66,6 +70,15 @@ Options for generate:
                             label (field:-1 for the last; field:N:_ to split on "_"); repeatable
       --continuous-trait <name=source,source>   Analyse a continuous trait, with a source for
                             each dimension (latitude,longitude for coordinates); repeatable
+      --predictors <trait=file>   Model the rates between the states of a discrete trait with a
+                            GLM, with the predictors in the file: a matrix with the states along
+                            the top and down the side, a table with a row for each state and a
+                            column for each predictor, or a list of pairs of states with their
+                            values (tabs, commas or spaces between the values); repeatable. They
+                            take the place of any predictors the template has. The logarithm of
+                            a predictor is used when all its values are above zero, and it is
+                            standardized unless it is 0 or 1 throughout; to choose otherwise, set
+                            up the predictors in the app and save a template or a project
       --date-column <name>  Read sampling dates from this metadata column
       --codon <scheme>      Partition by codon position: 12+3 or 1+2+3
       --codon-link <list>   What the codon positions share, of substitution, frequencies and
@@ -169,8 +182,9 @@ function describe(doc: AnalysisDocument, registry: ModuleRegistry, builtin?: Bui
     }
     const flags = [setting.ask ? 'ask' : null, setting.explicit ? null : 'default'].filter(Boolean).join(', ');
     const choices = setting.field.type === 'choice' ? ` [${setting.field.choices.map((c) => c.value).join('|')}]` : '';
+    const value = setting.field.type === 'predictors' ? describePredictors(setting.value) : String(setting.value);
     lines.push(
-      `  ${setting.path} = ${String(setting.value)}${flags ? ` (${flags})` : ''}`,
+      `  ${setting.path} = ${value}${flags ? ` (${flags})` : ''}`,
       `      ${setting.field.label}${choices}`,
     );
   }
@@ -249,6 +263,51 @@ function addTraitOption(doc: AnalysisDocument, option: string, text: string, typ
   });
 }
 
+/** How the predictors of a list are used, in a few words each. */
+function describePredictors(value: unknown): string {
+  if (!isPredictorList(value)) return String(value);
+  if (value.length === 0) return 'none';
+  return value
+    .map((p) => {
+      const uses = [
+        p.kind === 'vector' ? [p.origin !== false ? 'origin' : '', p.destination !== false ? 'destination' : ''].filter(Boolean).join(' and ') : '',
+        p.log ? 'log' : '',
+        p.standardize ? 'standardized' : '',
+        p.included ? '' : 'not included',
+      ].filter(Boolean);
+      return `${p.name}${uses.length > 0 ? ` (${uses.join(', ')})` : ''}`;
+    })
+    .join(', ');
+}
+
+/**
+ * Read a file of predictors for the model of a trait, and have the model use them: the setting that
+ * holds them is shown only with the settings that make the model a GLM, so those are set too. The
+ * predictors given on the command line take the place of any the template has: `given` holds the
+ * traits that have had some, so that a second file for a trait adds to the first.
+ */
+async function addPredictorsOption(doc: AnalysisDocument, registry: ModuleRegistry, text: string, given: Set<string>): Promise<void> {
+  const [name, path] = splitAssignment('--predictors', text);
+  const trait = (doc.traits ?? []).find((t) => t.name === name);
+  if (!trait) throw new UsageError(`--predictors: there is no trait called "${name}"`);
+  const instance = doc.components.find((c) => c.id === trait.model);
+  const [key, field] = Object.entries((instance && registry.get(instance.module)?.options) ?? {}).find(([, f]) => f.type === 'predictors') ?? [];
+  if (!instance || !key || !field) throw new UsageError(`--predictors: the model of "${name}" does not take predictors`);
+  let read;
+  try {
+    read = parsePredictors(await readFile(path, 'utf8'), basename(path));
+  } catch (e) {
+    throw new FileError(path, errorText(e));
+  }
+  const existing = given.has(name) ? instance.options[key] : [];
+  given.add(name);
+  instance.options[key] = addPredictors(isPredictorList(existing) ? existing : [], read);
+  for (const condition of [field.visibleWhen ?? []].flat() as Condition[]) {
+    if ('equals' in condition) instance.options[condition.field] = condition.equals;
+  }
+  console.error(`Read ${read.length === 1 ? 'a predictor' : `${read.length} predictors`} of ${name} from ${path}: ${describePredictors(read)}`);
+}
+
 function addTimeline(doc: AnalysisDocument, text: string): void {
   const [name, spec] = splitAssignment('--timeline', text);
   const base = { id: `timeline-${name}`, name };
@@ -277,6 +336,7 @@ async function main(argv: string[]): Promise<number> {
       metadata: { type: 'string', multiple: true },
       'discrete-trait': { type: 'string', multiple: true },
       'continuous-trait': { type: 'string', multiple: true },
+      predictors: { type: 'string', multiple: true },
       'date-column': { type: 'string' },
       codon: { type: 'string' },
       'codon-link': { type: 'string' },
@@ -426,6 +486,8 @@ async function main(argv: string[]): Promise<number> {
   }
   for (const text of values['discrete-trait'] ?? []) addTraitOption(doc, '--discrete-trait', text, 'discrete');
   for (const text of values['continuous-trait'] ?? []) addTraitOption(doc, '--continuous-trait', text, 'continuous');
+  const withPredictors = new Set<string>();
+  for (const text of values.predictors ?? []) await addPredictorsOption(doc, registry, text, withPredictors);
 
   if (values.name) setSetting(doc, registry, 'name', values.name);
   const given = new Set<string>([...(values.name ? ['name'] : []), ...applySettings(doc, registry, values.set ?? [])]);

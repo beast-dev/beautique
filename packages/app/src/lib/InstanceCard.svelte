@@ -59,7 +59,7 @@
     </div>
   </div>
   {#if instance && local?.options}
-    <SchemaForm schema={local.options} values={instance.options} prefix={`${instance.id}-`} />
+    <SchemaForm schema={local.options} values={instance.options} prefix={`${instance.id}-`} owner={instance.id} />
   {/if}
   {@render children?.()}
 </section>

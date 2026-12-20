@@ -100,4 +100,37 @@ export const timelineSteps: Partial<Record<keyof typeof en, string>> = {
   'traits.values.value': 'Valeur',
   'traits.values.lowest': 'Minimum',
   'traits.values.highest': 'Maximum',
+
+  // ---- Le concepteur de GLM : les prédicteurs des taux entre les états d’un trait discret
+  'predictors.include': 'Inclure',
+  'predictors.include.help': 'Indique si le prédicteur fait partie du modèle',
+  'predictors.include.of': 'Inclure {name}',
+  'predictors.name': 'Prédicteur',
+  'predictors.name.of': 'Nom du prédicteur {n}',
+  'predictors.unnamed': 'prédicteur {n}',
+  'predictors.values': 'Valeurs',
+  'predictors.values.matrix': 'Chaque paire d’états',
+  'predictors.values.vector': 'Chaque état',
+  'predictors.values.range': 'de {min} à {max}',
+  'predictors.source': 'Lu dans {file}',
+  'predictors.log': 'Log',
+  'predictors.log.help': 'Logarithme : utiliser le logarithme des valeurs. Elles doivent toutes être supérieures à zéro.',
+  'predictors.log.of': 'Utiliser le logarithme de {name}',
+  'predictors.standardize': 'Std',
+  'predictors.standardize.help':
+    'Standardiser : soustraire la moyenne des valeurs et diviser par leur écart-type, après passage au logarithme. Les coefficients de prédicteurs standardisés sont comparables entre eux.',
+  'predictors.standardize.of': 'Standardiser {name}',
+  'predictors.origin': 'Origine',
+  'predictors.origin.help': 'Origine. Pour une valeur par état : utiliser la valeur de l’état de départ du changement',
+  'predictors.origin.of': 'Utiliser {name} de l’état de départ du changement',
+  'predictors.destination': 'Dest',
+  'predictors.destination.help': 'Destination. Pour une valeur par état : utiliser la valeur de l’état d’arrivée du changement',
+  'predictors.destination.of': 'Utiliser {name} de l’état d’arrivée du changement',
+  'predictors.remove.of': 'Supprimer {name}',
+  'predictors.none': 'Aucun prédicteur pour l’instant.',
+  'predictors.summary':
+    '{columns, plural, =0 {Aucun coefficient} one {# coefficient} other {# coefficients}} à estimer, pour les {rates} taux entre {states} états.',
+  'predictors.add': 'Ajouter des prédicteurs…',
+  'predictors.formats':
+    'Un fichier de prédicteurs est une table dont les valeurs sont séparées par des tabulations, des virgules ou des espaces. Ce peut être une matrice avec les états en haut et sur le côté, chaque valeur portant sur un changement de l’état de sa ligne vers l’état de sa colonne ; une ligne par état avec une colonne par prédicteur ; ou une liste de paires d’états (départ, puis arrivée) avec une colonne par prédicteur. Les états sont nommés comme dans le trait. Un fichier peut contenir plus d’états que le trait n’en a.',
 };

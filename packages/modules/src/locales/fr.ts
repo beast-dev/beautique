@@ -177,18 +177,37 @@ const fr: BuiltinTranslations = {
       'options.structure.label': 'Taux entre états',
       'options.structure.choices.symmetric': 'Symétrique : le même taux dans les deux sens',
       'options.structure.choices.asymmetric': 'Asymétrique : un taux pour chaque sens',
+      'options.structure.choices.glm': 'Prédit : un modèle linéaire généralisé (GLM) des taux',
       'options.bssvs.label': 'Trouver les taux nécessaires (BSSVS)',
       'options.bssvs.help':
         'Bayesian stochastic search variable selection : chaque taux peut être désactivé, avec un prior qui favorise un petit nombre de taux.',
+      'options.predictors.label': 'Prédicteurs des taux',
+      'options.predictors.help':
+        'Le logarithme du taux d’un état vers un autre est une somme des prédicteurs, chacun multiplié par un coefficient qui est estimé. Un prédicteur est une valeur pour chaque paire d’états (la distance entre deux lieux), ou une valeur pour chaque état (la taille de sa population) utilisée pour l’état de départ d’un changement, pour son état d’arrivée, ou pour les deux.',
+      'options.selectPredictors.label': 'Trouver les prédicteurs nécessaires (BSSVS)',
+      'options.selectPredictors.help':
+        'Chaque prédicteur peut être désactivé, avec un prior qui donne une chance sur deux qu’aucun ne soit nécessaire. La fréquence à laquelle un prédicteur est activé mesure son soutien. Sans cette option, tous les prédicteurs sont toujours dans le modèle.',
+      'options.randomEffects.label': 'Effets aléatoires',
+      'options.randomEffects.help':
+        'Un effet propre à chaque taux, pour ce que les prédicteurs n’expliquent pas. Son prior le maintient près de zéro : une loi normale ou de Laplace de dispersion fixée (à régler à l’étape Priors), ou une loi normale dont la dispersion est estimée en même temps que les effets.',
+      'options.randomEffects.choices.none': 'Aucun',
+      'options.randomEffects.choices.normal': 'Prior normal',
+      'options.randomEffects.choices.hierarchical': 'Prior normal de précision estimée',
+      'options.randomEffects.choices.laplace': 'Prior de Laplace',
       'options.ancestralStates.label': 'Reconstruire les états des ancêtres',
       'options.ancestralStates.help':
         'Enregistre l’état reconstruit à chaque nœud des arbres. Sans cette option, les arbres ne comportent pas les états des ancêtres.',
       'options.markovJumps.label': 'Compter les changements d’état (Markov jumps)',
       'options.markovJumps.help': 'Enregistre le nombre attendu de changements d’état sur l’arbre.',
       'parameters.indicators': 'Taux activés (1) ou désactivés (0)',
+      'parameters.coefIndicators': 'Prédicteurs activés (1) ou désactivés (0)',
       'messages.needsStates': 'Le trait « {name} » doit avoir au moins deux états différents',
       'messages.rate': 'Taux global de changement de {name}, en changements par an',
       'messages.relativeRates': 'Taux relatifs de changement entre les états de {name}',
+      'messages.needsPredictors': 'Le GLM des taux de « {name} » nécessite au moins un prédicteur, ou des effets aléatoires',
+      'messages.coefficients': 'Effet de chaque prédicteur sur le logarithme des taux entre les états de {name}',
+      'messages.randomEffects': 'Effet aléatoire sur le logarithme de chaque taux entre les états de {name}',
+      'messages.precision': 'Précision (1/variance) des effets aléatoires de {name}',
     },
     'trait.continuous': {
       description:

@@ -11,6 +11,7 @@ import { mcmcSchema, schemaRefs, type AnalysisDocument } from './document';
 import { inEnglish, LocalisedError, msg, type Msg, type Translator } from './i18n';
 import { localiseModule, localiseSchema } from './localise';
 import { slotLabel, type Slot } from './module-api';
+import { isPredictorList } from './predictors';
 import { codonFollowers, setInstanceModule, usedInstanceIds } from './partitions';
 import type { ModuleRegistry } from './registry';
 import { coerceValue, isVisible, resolveOptions, validateField, type FieldSchema } from './schema';
@@ -104,6 +105,7 @@ export function listSettings(doc: AnalysisDocument, registry: ModuleRegistry, t:
 
   const mcmc = resolveOptions(mcmcSchema, doc.mcmc);
   for (const [key, field] of Object.entries(localisedMcmcSchema(t))) {
+    if (!isVisible(field, mcmc)) continue;
     const path = `mcmc.${key}`;
     settings.push({
       path,
@@ -250,6 +252,14 @@ export function templateRequirements(doc: AnalysisDocument): Msg[] {
         ? msg('requirement.trait.noSource', { name: trait.name, type })
         : msg('requirement.trait', { name: trait.name, type, sources }),
     );
+    // the predictors of a GLM come with the template, and are for the states they were made for
+    const options = doc.components.find((c) => c.id === trait.model)?.options ?? {};
+    for (const value of Object.values(options)) {
+      if (!isPredictorList(value) || value.length === 0) continue;
+      const included = value.filter((p) => p.included);
+      const states = (included[0] ?? value[0]).states.filter((state) => included.every((p) => p.states.includes(state)));
+      if (included.length > 0) needs.push(msg('requirement.predictors', { name: trait.name, n: included.length, states }));
+    }
   }
   for (const set of doc.taxonSets ?? []) {
     if (set.taxa.length === 0) needs.push(msg('requirement.taxonSet', { name: set.name }));
