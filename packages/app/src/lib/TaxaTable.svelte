@@ -112,6 +112,7 @@
   import { app } from './state.svelte';
   import { t } from './i18n.svelte';
   import Info from './Info.svelte';
+  import { keepsRows } from './min-rows';
 
   interface Props {
     /** The columns between the taxon's name and its status. */
@@ -132,6 +133,11 @@
   /** The room the name of a taxon is given, in rem, before the table scrolls sideways. */
   const NAME_WIDTH = 12;
   const STATUS_WIDTH = 5;
+  /**
+   * The fewest rows that show, however little room the panel has for the table: all of them, when there are
+   * no more than this. The card of the table is kept that tall, and the panel scrolls when it has to.
+   */
+  const MIN_ROWS = 20;
 
   let sort = $state<{ column: string; descending: boolean } | null>(null);
   let filter = $state('');
@@ -370,7 +376,7 @@
     {t('taxa.includeOnly')}
   </button>
 </div>
-<div class="scroller">
+<div class="scroller" use:keepsRows={MIN_ROWS}>
   <table class="selectable rows" style:min-width="{minWidth}rem">
     <thead>
       <tr>

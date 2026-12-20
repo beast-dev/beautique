@@ -1,8 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
 
-// As someone on a first visit has it: nothing is remembered. (The other tests ask the preview for the whole file.)
-test.use({ storageState: { cookies: [], origins: [] } });
-
 /**
  * The lines of the listing from the one with this text in it, as they are on the screen: with each control as
  * the line it is drawn as, which is no text of the listing. A tab is written as the two spaces it is as wide as.
@@ -36,14 +33,12 @@ test('the XML preview shows an element that is repeated once, and the others whe
 
   const pane = page.getByLabel('XML preview');
   const listing = pane.locator('pre');
-  const option = pane.getByRole('checkbox', { name: 'Hide repeated elements' });
   const showTaxa = pane.getByRole('button', { name: 'Show all 71 <taxon> elements' });
   const hideTaxa = pane.getByRole('button', { name: 'Hide the other 70 <taxon> elements' });
   const showSequences = pane.getByRole('button', { name: 'Show all 71 <sequence> elements' });
   const shows = pane.getByRole('button', { name: /^Show all / });
 
   // the first taxon and the first sequence are shown, and under each a control says how many more there are
-  await expect(option).toBeChecked();
   await expect(listing).toContainText('<taxon id="2009_TVP11767_Trinidad">');
   await expect(listing).not.toContainText('1999_BeH613582_Brazil');
   expect(await count(listing, '<taxon id=')).toBe(1);
@@ -65,8 +60,9 @@ test('the XML preview shows an element that is repeated once, and the others whe
   // only a long list is hidden: the five columns of the screen log are all there, and the only controls are those of the taxa and the sequences
   expect(await count(listing, '<column label=')).toBe(5);
   await expect(shows).toHaveCount(2);
-  // the option says, to a pointer held over it, how long a list is hidden
-  await expect(pane.getByTitle(/repeated 20 times or more in a row is shown once/)).toContainText('Hide repeated elements');
+  // over the listing is the name of the pane and nothing else: no option for the whole of it, and no note
+  await expect(pane.getByRole('heading')).toHaveText('XML preview');
+  await expect(pane.getByRole('checkbox')).toHaveCount(0);
   // what the controls say is not text of the listing: what is copied from it is the XML
   expect(await listing.innerText()).not.toMatch(/Show all|not shown|Hide the other/);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/preview-folded.png` });
@@ -87,7 +83,6 @@ test('the XML preview shows an element that is repeated once, and the others whe
     '    {Hide the other 70}',
     '    <taxon id="1999_BeH613582_Brazil">',
   ]);
-  await expect(option).toBeChecked();
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/preview-taxa-shown.png` });
 
   // what was shown stays shown while the analysis changes
@@ -105,8 +100,8 @@ test('the XML preview shows an element that is repeated once, and the others whe
   expect(await count(listing, '<taxon id=')).toBe(71);
   await expect(hideTaxa).toBeFocused();
 
-  // with the option off the whole file is shown, and each element that is repeated can still be hidden by itself
-  await option.uncheck();
+  // with the sequences shown as well the whole file is there, and each element that is repeated can still be hidden by itself
+  await showSequences.click();
   await expect(shows).toHaveCount(0);
   expect(await count(listing, '<taxon id=')).toBe(71);
   expect(await count(listing, '<sequence>')).toBe(71);
@@ -128,18 +123,14 @@ test('the XML preview shows an element that is repeated once, and the others whe
   expect(await count(listing, '<taxon id=')).toBe(71);
   await expect(showSequences).toBeFocused();
 
-  // the option is remembered for the next visit
+  // nothing of what was shown is remembered: on the next visit each list is hidden after its first again
   const again = await page.context().newPage();
   await again.goto('/');
-  await expect(again.getByLabel('XML preview').getByRole('checkbox', { name: 'Hide repeated elements' })).not.toBeChecked();
+  await again.getByRole('navigation').getByRole('button', { name: /^Data/ }).click();
+  await again.locator('.dropzone input[type=file]').setInputFiles('examples/data/YFV.fasta');
+  await expect(again.getByLabel('XML preview').getByRole('button', { name: /^Show all / })).toHaveCount(2);
+  await expect(again.getByLabel('XML preview').getByRole('button', { name: /^Hide the other / })).toHaveCount(0);
   await again.close();
-
-  // with the option on again everything that is repeated is hidden, whatever was shown one at a time
-  await option.check();
-  expect(await count(listing, '<taxon id=')).toBe(1);
-  expect(await count(listing, '<sequence>')).toBe(1);
-  await expect(showTaxa).toBeVisible();
-  await expect(pane.getByRole('button', { name: /^Hide the other / })).toHaveCount(0);
 
   expect(problems).toEqual([]);
 });

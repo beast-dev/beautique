@@ -394,6 +394,76 @@ test('the table of taxa of the Data step shows chosen metadata columns, and excl
   expect(problems).toEqual([]);
 });
 
+test('the table of taxa keeps room for some of its rows, however little the panel has for it', async ({ page }) => {
+  const problems: string[] = [];
+  page.on('console', (m) => {
+    if (m.type() === 'error' || m.type() === 'warning') problems.push(m.text());
+  });
+  page.on('pageerror', (e) => problems.push(e.message));
+  const main = page.getByRole('main');
+  /** The rows wholly in view in what scrolls them, under the headings. */
+  const inView = (): Promise<number> =>
+    page.evaluate(() => {
+      const scroller = document.querySelector('.card.taxa > .scroller') as HTMLElement;
+      const top = scroller.querySelector('thead')!.getBoundingClientRect().bottom;
+      const bottom = scroller.getBoundingClientRect().top + scroller.clientHeight;
+      return [...scroller.querySelectorAll('tbody tr')].filter((row) => {
+        const box = row.getBoundingClientRect();
+        return box.top >= top - 0.5 && box.bottom <= bottom + 0.5;
+      }).length;
+    });
+  /** Whether the panel has more in it than it has room for, and so scrolls. */
+  const panelScrolls = (): Promise<boolean> => main.evaluate((panel) => panel.scrollHeight > panel.clientHeight);
+
+  await page.goto('/');
+  await go(page, 'Data');
+  // the list of what was loaded, the sequences and the metadata are all above the table of taxa
+  await page.locator('.dropzone input[type=file]').setInputFiles([
+    { name: 'YFV_metadata.tsv', mimeType: 'text/plain', buffer: readFileSync(METADATA) },
+    { name: 'YFV.fasta', mimeType: 'text/plain', buffer: readFileSync(FASTA) },
+  ]);
+  await expect(main.getByRole('region', { name: 'Files loaded' })).toBeVisible();
+  await expect(main.locator('table.rows tbody tr')).toHaveCount(71);
+  // the card of the table gives way no further than twenty rows (MIN_ROWS of the table): the panel scrolls instead
+  await expect.poll(inView).toBe(20);
+  expect(await panelScrolls()).toBe(true);
+  // a part of the card that goes leaves the card shorter, and one that comes does not take its room from the rows
+  await page.getByLabel('Taxon names in the BEAST file').selectOption('key');
+  await expect(main.getByRole('group', { name: 'Label' })).toHaveCount(0);
+  await expect.poll(inView).toBe(20);
+  await page.getByLabel('Taxon names in the BEAST file').selectOption('label');
+  await expect(main.getByRole('group', { name: 'Label' })).toBeVisible();
+  await expect.poll(inView).toBe(20);
+  // nor does a smaller window
+  await page.setViewportSize({ width: 800, height: 480 });
+  await expect.poll(inView).toBe(20);
+  // with room for more, the table takes it, and the panel does not scroll
+  await main.getByRole('button', { name: 'Dismiss this list' }).click();
+  await page.setViewportSize({ width: 1280, height: 1600 });
+  await expect.poll(inView).toBeGreaterThan(20);
+  expect(await panelScrolls()).toBe(false);
+  // the table of the Tip dates step is kept as tall
+  await page.setViewportSize({ width: 1280, height: 520 });
+  await go(page, 'Tip dates');
+  await expect.poll(inView).toBe(20);
+  expect(await panelScrolls()).toBe(true);
+  // a table of fewer rows than that is as tall as its rows, and no taller
+  await go(page, 'Data');
+  await main.getByRole('button', { name: 'Remove' }).first().click();
+  await main.getByRole('button', { name: 'Remove' }).first().click();
+  await page
+    .locator('.dropzone input[type=file]')
+    .setInputFiles({ name: 'three.fasta', mimeType: 'text/plain', buffer: Buffer.from('>a\nACGT\n>b\nACGA\n>c\nACGC\n') });
+  await expect(main.locator('table.rows tbody tr')).toHaveCount(3);
+  await expect.poll(inView).toBe(3);
+  const spare = await page.evaluate(() => {
+    const scroller = document.querySelector('.card.taxa > .scroller') as HTMLElement;
+    return scroller.clientHeight - scroller.querySelector('table')!.offsetHeight;
+  });
+  expect(Math.abs(spare)).toBeLessThanOrEqual(1);
+  expect(problems).toEqual([]);
+});
+
 test('files of different kinds chosen together are all imported', async ({ page }) => {
   const main = page.getByRole('main');
   await page.goto('/');

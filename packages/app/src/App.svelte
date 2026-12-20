@@ -1,8 +1,7 @@
 <script lang="ts">
   import beastIcon from '../../../images/beast-icon.png';
   import beautiIcon from '../../../images/beauti-icon.png';
-  import { FOLD_FROM, issueText, PSEUDO_LOCALE } from '@beautique/core';
-  import { folds } from './lib/folds.svelte';
+  import { issueText, PSEUDO_LOCALE } from '@beautique/core';
   import { language, t } from './lib/i18n.svelte';
   import { app, type StepId } from './lib/state.svelte';
   import T from './lib/T.svelte';
@@ -153,10 +152,7 @@
 
   {#if showPreview}
     <aside aria-label={t('app.xmlPreview')}>
-      <div class="heading">
-        <h2>{t('app.xmlPreview')} <span class="help">{t('app.xmlPreview.noSequences')}</span></h2>
-        <label class="check" title={t('app.xmlPreview.fold.help', { count: FOLD_FROM })}><input type="checkbox" bind:checked={folds.all} />{t('app.xmlPreview.fold')}</label>
-      </div>
+      <h2>{t('app.xmlPreview')}</h2>
       {#if app.preview.file !== undefined}
         <XmlListing file={app.preview.file} />
       {:else}

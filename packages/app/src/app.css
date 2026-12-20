@@ -208,29 +208,11 @@ aside {
   background: var(--surface);
 }
 
-/* the name of the pane, and at the other end of the line the option of what it shows */
-aside .heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.3rem 1rem;
-  flex-wrap: wrap;
-  padding: 0.45rem 0.9rem;
-  border-bottom: 1px solid var(--border);
-}
+/* the name of the pane */
 aside h2 {
   margin: 0;
-}
-aside .heading label.check {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  color: var(--muted);
-  font-size: 0.85rem;
-  white-space: nowrap;
-}
-aside .heading label.check input {
-  margin: 0;
+  padding: 0.45rem 0.9rem;
+  border-bottom: 1px solid var(--border);
 }
 
 aside pre {
@@ -1109,7 +1091,10 @@ label.button input,
   clip-path: inset(50%);
 }
 
-/* The table of taxa: a bar of controls, then the rows, which scroll under their headings. */
+/*
+ * The table of taxa: a bar of controls, then the rows, which scroll under their headings. The card is
+ * never shorter than a number of rows need, whatever else it holds: that height is measured (min-rows.ts).
+ */
 main > .card.fill.taxa {
   display: flex;
   flex-direction: column;
@@ -1683,10 +1668,6 @@ table.rows td.cut {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-/* The table of taxa under the other parts of its card: there is always room for some rows. */
-main > .card.fill.taxa.headed {
-  min-height: 24rem;
 }
 .card.taxa.headed > .toolbar:not(.actions) {
   margin-top: 0.6rem;
