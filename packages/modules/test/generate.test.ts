@@ -28,7 +28,7 @@ import {
   type AnalysisDocument,
   type ModelInstance,
 } from '@beautique/core';
-import { builtinModules, createRegistry, defaultTemplate, upgradeProject } from '../src/index';
+import { builtinModules, createRegistry, defaultTemplate, upgradeProject, useSkygrid } from '../src/index';
 
 const registry = createRegistry();
 
@@ -372,25 +372,59 @@ describe('models', () => {
   });
 
   it('Bayesian skygrid', () => {
-    const xml = xmlOf(withModule('treePrior', 'treePrior.skygrid', { gridPoints: 20 }));
+    const doc = project();
+    doc.timelines = [{ id: 'timeline-1', name: 'grid', kind: 'regular', epochCount: 20, duration: 0.05, units: 'years' }];
+    setSetting(doc, registry, 'models.treePrior.module', 'treePrior.skygrid');
+    // the timeline must be chosen
+    expect(generate(doc, registry).issues.find((i) => i.severity === 'error')?.message).toBe('Coalescent: Bayesian skygrid: Timeline needs a timeline');
+    setSetting(doc, registry, 'models.treePrior.timeline', 'grid');
+    const xml = xmlOf(doc);
     checkReferences(xml);
+    // a population size in each epoch, with the transitions of the timeline as the grid points
     expect(xml).toContain('<parameter id="skygrid.logPopSize" dimension="20" value="1"/>');
-    expect(xml).toContain('<parameter id="skygrid.numGridPoints" value="19"/>');
-    // 1.5 times the span of the tip dates (2014-03-01 to 2015-01-20)
-    const cutOff = Number(/id="skygrid.cutOff" value="([^"]+)"/.exec(xml)?.[1]);
-    expect(cutOff).toBeCloseTo(1.5 * (2015 + 19 / 365 - (2014 + 59 / 365)), 10);
+    expect(xml).toMatch(/<epochs id="grid.epochs" epochCount="20" duration="0.05" units="years">\s*<transitionTimes>\s*<parameter id="grid.epochs.times"\/>/);
+    expect(xml).toMatch(/<gridPoints>\s*<parameter idref="grid.epochs.times"\/>\s*<\/gridPoints>/);
+    expect(xml).not.toContain('numGridPoints');
+    expect(xml).not.toContain('cutOff');
     expect(xml).toContain('<gmrfGridBlockUpdateOperator weight="2">');
-    expect(xmlOf(withModule('treePrior', 'treePrior.skygrid', { cutOff: 5 }))).toContain('id="skygrid.cutOff" value="5"');
+    // the timeline is written before the skygrid, which reads its transition times
+    expect(xml.indexOf('<epochs id="grid.epochs"')).toBeLessThan(xml.indexOf('<gmrfSkyGridLikelihood'));
   });
 
-  it('skygrid needs a cut-off when tips are not dated', () => {
-    const doc = project(UNDATED);
-    setSetting(doc, registry, 'models.treePrior.module', 'treePrior.skygrid');
-    const result = generate(doc, registry);
-    expect(result.xml).toBeUndefined();
-    expect(result.issues[0].path).toBe('models.treePrior.cutOff');
-    setSetting(doc, registry, 'models.treePrior.cutOff', '10');
-    expect(generate(doc, registry).xml).toBeDefined();
+  it('skygrid made with a timeline of its own: as long as one and a half times the span of the dates, or of years without dates', () => {
+    const doc = project();
+    useSkygrid(doc, 'treePrior');
+    const [timeline] = doc.timelines ?? [];
+    // the dates go from 2014-03-01 to 2015-01-20
+    expect(timeline).toEqual({
+      id: 'timeline-skygrid',
+      name: 'skygrid',
+      kind: 'regular',
+      epochCount: 50,
+      duration: Number(((1.5 * (2015 + 19 / 365 - (2014 + 59 / 365))) / 49).toPrecision(2)),
+      units: 'years',
+    });
+    expect(doc.components.find((c) => c.id === 'treePrior')?.options).toEqual({ timeline: 'timeline-skygrid' });
+    expect(xmlOf(doc)).toContain('<parameter id="skygrid.logPopSize" dimension="50" value="1"/>');
+    // the timeline it has is kept
+    useSkygrid(doc, 'treePrior');
+    expect(doc.timelines).toHaveLength(1);
+
+    const undated = project(UNDATED);
+    useSkygrid(undated, 'treePrior');
+    expect(undated.timelines?.[0]).toMatchObject({ epochCount: 50, duration: 1, units: 'years' });
+    expect(generate(undated, registry).xml).toBeDefined();
+  });
+
+  it('skygrid of a project saved with a number of population sizes and a time of the last grid point', () => {
+    const doc = project();
+    setInstanceModule(doc, 'treePrior', 'treePrior.skygrid');
+    doc.components.find((c) => c.id === 'treePrior')!.options = { gridPoints: 20, cutOff: 5 };
+    upgradeProject(doc);
+    expect(doc.timelines?.[0]).toMatchObject({ kind: 'regular', epochCount: 20, units: 'years' });
+    expect(doc.timelines?.[0].duration).toBeCloseTo(5 / 19, 10);
+    expect(doc.components.find((c) => c.id === 'treePrior')?.options).toEqual({ timeline: doc.timelines?.[0].id });
+    expect(xmlOf(doc)).toContain('<parameter id="skygrid.logPopSize" dimension="20" value="1"/>');
   });
 });
 

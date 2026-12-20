@@ -1,12 +1,8 @@
 import { defineModule, type ModuleContext, type OperatorDecl } from '@beautique/core';
 import { hmcOperator, useHmc } from '../hmc';
 
-/** The cut-off: as set, or 1.5 times the span of the sampling dates. */
-function cutOff(ctx: ModuleContext): number | undefined {
-  if (typeof ctx.options.cutOff === 'number') return ctx.options.cutOff;
-  const range = ctx.data.dateRange;
-  return range && range.max > range.min ? 1.5 * (range.max - range.min) : undefined;
-}
+/** The number of population sizes: one for each epoch of the timeline. */
+const epochCount = (ctx: ModuleContext): number => ctx.timeline(ctx.options.timeline).epochs.length;
 
 /** The standard operators: a block update of the population sizes and precision, and a scale move on the precision. */
 function blockUpdateOperators(ctx: ModuleContext): OperatorDecl[] {
@@ -16,7 +12,7 @@ function blockUpdateOperators(ctx: ModuleContext): OperatorDecl[] {
       label: 'gmrfGridBlockUpdate(skygrid.logPopSize, skygrid.precision)',
       element: 'gmrfGridBlockUpdateOperator',
       weight: 2,
-      dimension: { size: ctx.options.gridPoints as number, of: ctx.msg('populationSizes', 'population sizes') },
+      dimension: { size: epochCount(ctx), of: ctx.msg('populationSizes', 'population sizes') },
       children: [ctx.xml.ref('gmrfSkyrideLikelihood', 'skygrid')],
     },
     {
@@ -65,44 +61,23 @@ export default defineModule({
   slot: 'treePrior',
   label: 'Coalescent: Bayesian skygrid',
   description:
-    'A non-parametric coalescent prior: the effective population size changes at fixed grid points in time, smoothed by a Gaussian Markov random field.',
+    'A non-parametric coalescent prior: the effective population size changes at the transitions of a timeline, from one epoch to the next, smoothed by a Gaussian Markov random field. Further back than the last transition, the size is that of the last epoch.',
   citation:
     'Gill, Lemey, Faria, Rambaut, Shapiro & Suchard (2013) Mol Biol Evol 30:713-724; with HMC: Baele, Gill, Lemey & Suchard (2020) Wellcome Open Res 5:53',
   supportsHmc: true,
   options: {
-    gridPoints: {
-      type: 'integer',
-      label: 'Number of population sizes',
-      help: 'The number of intervals with their own population size.',
-      default: 50,
-      min: 2,
-      max: 1000,
-    },
-    cutOff: {
-      type: 'real',
-      label: 'Time of the last grid point',
-      help: 'How far back from the most recent sample the grid extends. Leave empty to use 1.5 times the span of the sampling dates.',
-      optional: true,
-      min: 0,
-      exclusiveMin: true,
-      units: 'years before the most recent sample',
+    timeline: {
+      type: 'timelineRef',
+      label: 'Timeline',
+      help: 'The times at which the population size can change: it has a value in each epoch of the timeline, and the last transition is the end of the grid. Timelines are made in the Timelines step.',
+      required: true,
     },
   },
-  validate: (ctx) =>
-    cutOff(ctx) === undefined
-      ? [
-          {
-            severity: 'error',
-            message: ctx.msg('needsCutOff', 'Bayesian skygrid: set the time of the last grid point (it cannot be worked out without a range of tip dates)'),
-            path: ctx.optionPath('cutOff'),
-          },
-        ]
-      : [],
   parameters: (ctx) => [
     {
       name: 'skygrid.logPopSize',
-      description: 'Log effective population size in each grid interval',
-      dimension: ctx.options.gridPoints as number,
+      description: 'Log effective population size in each epoch of the timeline, most recent first',
+      dimension: epochCount(ctx),
       value: 1,
     },
     {
@@ -112,22 +87,21 @@ export default defineModule({
       lower: 0,
       prior: { type: 'gamma', shape: 0.001, scale: 1000 },
     },
-    { name: 'skygrid.cutOff', value: cutOff(ctx) ?? 1 },
   ],
   operators: (ctx) => (useHmc(ctx) ? hmcOperators(ctx) : blockUpdateOperators(ctx)),
   generate: (ctx) => {
     const { el, ref, comment } = ctx.xml;
     const likelihood = ref('gmrfSkyGridLikelihood', 'skygrid');
+    const timeline = ctx.timeline(ctx.options.timeline);
     return {
       treePrior: [
-        comment('The Bayesian skygrid coalescent likelihood (skygrid.logPopSize is in log units)'),
+        comment(
+          `The Bayesian skygrid coalescent likelihood (skygrid.logPopSize is in log units): a population size in each of the ${timeline.epochs.length} epochs of the timeline "${timeline.name}", whose transitions are the grid points`,
+        ),
         el('gmrfSkyGridLikelihood', { id: 'skygrid' }, [
           el('populationSizes', {}, [ctx.param('skygrid.logPopSize')]),
           el('precisionParameter', {}, [ctx.param('skygrid.precision')]),
-          el('numGridPoints', {}, [
-            el('parameter', { id: 'skygrid.numGridPoints', value: (ctx.options.gridPoints as number) - 1 }),
-          ]),
-          el('cutOff', {}, [ctx.param('skygrid.cutOff')]),
+          el('gridPoints', {}, [ref('parameter', timeline.timesId)]),
           el('populationTree', {}, [ctx.ref('treeModel')]),
         ]),
       ],

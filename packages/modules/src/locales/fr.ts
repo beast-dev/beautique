@@ -130,17 +130,12 @@ const fr: BuiltinTranslations = {
     'treePrior.skygrid': {
       'messages.populationSizes': 'tailles de population',
       description:
-        'Un prior coalescent non paramétrique : la taille efficace de population change à des points de grille fixés dans le temps, lissée par un champ aléatoire de Markov gaussien.',
-      'options.gridPoints.label': 'Nombre de tailles de population',
-      'options.gridPoints.help': 'Le nombre d’intervalles ayant leur propre taille de population.',
-      'options.cutOff.label': 'Temps du dernier point de grille',
-      'options.cutOff.help':
-        'Jusqu’où la grille s’étend en remontant depuis l’échantillon le plus récent. Laisser vide pour utiliser 1.5 fois l’étendue des dates d’échantillonnage.',
-      'options.cutOff.units': 'années avant l’échantillon le plus récent',
-      'parameters.skygrid.logPopSize': 'Logarithme de la taille efficace de population dans chaque intervalle de la grille',
+        'Un prior coalescent non paramétrique : la taille efficace de population change aux transitions d’une timeline, d’une époque à la suivante, lissée par un champ aléatoire de Markov gaussien. Au-delà de la dernière transition, la taille est celle de la dernière époque.',
+      'options.timeline.label': 'Timeline',
+      'options.timeline.help':
+        'Les moments où la taille de population peut changer : elle a une valeur dans chaque époque de la timeline, et la dernière transition est la fin de la grille. Les timelines se créent à l’étape Timelines.',
+      'parameters.skygrid.logPopSize': 'Logarithme de la taille efficace de population dans chaque époque de la timeline, la plus récente d’abord',
       'parameters.skygrid.precision': 'Précision du lissage entre tailles de population adjacentes',
-      'messages.needsCutOff':
-        'Bayesian skygrid : indiquez le temps du dernier point de grille (il ne peut pas être déterminé sans une étendue de tip dates)',
     },
     'treePrior.birthDeathSampling': {
       description:
@@ -250,7 +245,8 @@ const fr: BuiltinTranslations = {
       description: 'Un coalescent avec une population en croissance exponentielle, pour une épidémie récente. Donne le taux de croissance.',
     },
     'tree.skygrid': {
-      description: 'Un coalescent dont la taille de population change au cours du temps, sans supposer comment.',
+      description:
+        'Un coalescent dont la taille de population change au cours du temps, sans supposer comment : d’une époque à l’autre d’une timeline, créée pour lui à moins que le modèle en ait déjà une.',
     },
     'tree.birthDeath': {
       description: 'Les lignées naissent, meurent et sont échantillonnées à des taux constants.',

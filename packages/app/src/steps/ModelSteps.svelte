@@ -1,5 +1,6 @@
 <script lang="ts">
   import { setInstanceModule, type Slot } from '@beautique/core';
+  import { giveSkygridTimeline } from '@beautique/modules';
   import InstanceCard from '../lib/InstanceCard.svelte';
   import { app } from '../lib/state.svelte';
 
@@ -16,6 +17,8 @@
 
   const setModule = (id: string) => (moduleId: string | null) => {
     if (moduleId) setInstanceModule(app.doc, id, moduleId);
+    // a skygrid is given a timeline, made for it unless there is one already
+    if (moduleId) giveSkygridTimeline(app.doc, id, app.document.data);
   };
 </script>
 

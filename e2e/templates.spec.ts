@@ -59,8 +59,15 @@ test('build an analysis from blocks, one of each kind, keeping the data and the 
   // what the blocks set is in the steps, to see and change
   await go(page, 'Clock');
   await expect(page.getByLabel('Model', { exact: true })).toHaveValue('clock.uncorrelated');
+  // the skygrid has a timeline made for it when the data came, fitted to their dates: one to see and change
   await go(page, 'Tree prior');
-  await page.getByLabel('Number of population sizes').fill('20');
+  await expect(page.getByLabel('Number of population sizes')).toHaveCount(0);
+  await expect(page.getByLabel('Timeline', { exact: true })).toHaveValue('timeline-skygrid');
+  await expect(preview).toContainText('<parameter id="skygrid.logPopSize" dimension="50"');
+  await go(page, 'Timelines');
+  await main.getByRole('button', { name: 'skygrid', exact: true }).click();
+  await expect(page.getByLabel('Duration of each epoch')).toHaveValue('2.1');
+  await page.getByLabel('Number of epochs').fill('20');
   await go(page, 'MCMC');
   await page.getByLabel('Chain length').fill('2000');
   await go(page, 'Project');
@@ -78,7 +85,7 @@ test('build an analysis from blocks, one of each kind, keeping the data and the 
   await saveDownload(page, 'Download YFV_skygrid.xml', fromApp);
   execFileSync(
     'node',
-    [CLI, 'generate', '-t', 'skygrid-relaxed', '-d', FASTA, '-n', 'YFV_skygrid', '-s', 'models.treePrior.gridPoints=20', '-s', 'mcmc.chainLength=2000', '-o', fromCli],
+    [CLI, 'generate', '-t', 'skygrid-relaxed', '-d', FASTA, '-n', 'YFV_skygrid', '--timeline', 'skygrid=20x2.1years', '-s', 'mcmc.chainLength=2000', '-o', fromCli],
     { stdio: 'pipe' },
   );
   expect(readFileSync(fromCli, 'utf8')).toBe(readFileSync(fromApp, 'utf8'));

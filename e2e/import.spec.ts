@@ -44,7 +44,6 @@ test('load a BEAST file as an analysis: its data and its models, with a report o
     ['-s', 'models.substitution.module=substitution.gtr'],
     ['-s', 'models.clock.module=clock.uncorrelated'],
     ['-s', 'models.treePrior.module=treePrior.skygrid'],
-    ['-s', 'models.treePrior.gridPoints=20'],
     ['-s', 'mcmc.chainLength=2000000'],
     ['-n', 'Yellow fever'],
   ].flat();
@@ -67,6 +66,7 @@ test('load a BEAST file as an analysis: its data and its models, with a report o
     'A table of what the file says of each taxon, "yellow_fever_taxa": date, country, place.1 and place.2',
     '1 partition: YFV',
     '1 taxon set: Americas',
+    '1 timeline: skygrid',
     'Substitution model: GTR',
     'Among-site rate heterogeneity: Gamma',
     'Molecular clock: Uncorrelated relaxed clock',

@@ -164,8 +164,10 @@ test('partition, choose models, edit priors and operators, then save and reopen 
 
   await go(page, 'Tree prior');
   await main.locator('section.card').filter({ has: page.getByRole('heading', { name: 'Tree prior', exact: true }) }).getByLabel('Model', { exact: true }).selectOption('treePrior.skygrid');
-  await page.getByLabel('Number of population sizes').fill('20');
-  await expect(preview).toContainText('id="skygrid.logPopSize" dimension="20"');
+  // the skygrid is given a timeline, made for it to fit the dates: fifty epochs back to 1.5 times their span
+  await expect(page.getByLabel('Timeline', { exact: true })).toHaveValue('timeline-skygrid');
+  await expect(preview).toContainText('id="skygrid.logPopSize" dimension="50"');
+  await expect(preview).toContainText('<epochs id="skygrid.epochs" epochCount="50" duration="2.1" units="years">');
 
   // priors: an invalid value is reported, a valid one reaches the XML
   await go(page, 'Priors');
@@ -806,7 +808,8 @@ test('only small whole numbers have a spinner, and any number can be typed in th
     .filter({ has: page.getByRole('heading', { name: 'Tree prior', exact: true }) })
     .getByLabel('Model', { exact: true })
     .selectOption('treePrior.skygrid');
-  await expect(page.getByLabel('Number of population sizes')).toHaveAttribute('type', 'number');
+  await go(page, 'Partitions');
+  await expect(page.getByLabel('Number of rate categories')).toHaveAttribute('type', 'number');
   await go(page, 'MCMC');
   await expect(page.getByLabel('Chain length')).toHaveAttribute('type', 'text');
 

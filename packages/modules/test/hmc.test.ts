@@ -27,6 +27,8 @@ ACGAACGTCA
 
 function project(settings: Record<string, string> = {}, hmc = true): AnalysisDocument {
   const doc = bindData(defaultTemplate(), [alignmentFromFasta(FASTA, 'a1', 'genomes')]);
+  // a timeline of ten epochs, for a skygrid
+  doc.timelines = [{ id: 'timeline-grid', name: 'grid', kind: 'regular', epochCount: 10, duration: 0.1, units: 'years' }];
   if (hmc) setSetting(doc, registry, 'mcmc.operatorStrategy', 'hmc');
   for (const [path, value] of Object.entries(settings)) setSetting(doc, registry, path, value);
   return doc;
@@ -60,7 +62,7 @@ describe('the HMC operator strategy', () => {
   });
 
   it('moves the skygrid by HMC, with its precision prior defined before the operators', () => {
-    const settings = { 'models.treePrior.module': 'treePrior.skygrid', 'models.treePrior.gridPoints': '10' };
+    const settings = { 'models.treePrior.module': 'treePrior.skygrid', 'models.treePrior.timeline': 'grid' };
     const standard = operatorsOf(project(settings, false));
     expect(standard).toContain('gmrfGridBlockUpdate(skygrid.logPopSize, skygrid.precision)');
 
@@ -191,7 +193,7 @@ describe('the HMC operator strategy', () => {
   });
 
   it('lets the step size and weight of an HMC operator be changed, or the operator switched off', () => {
-    const doc = project({ 'models.treePrior.module': 'treePrior.skygrid' });
+    const doc = project({ 'models.treePrior.module': 'treePrior.skygrid', 'models.treePrior.timeline': 'grid' });
     doc.operators['treePrior/skygrid.hmc'] = { tuning: 0.05, weight: 5 };
     expect(xmlOf(doc)).toMatch(/<hamiltonianMonteCarloOperator stepSize="0.05" [^>]*weight="5">/);
     doc.operators['treePrior/skygrid.hmc'] = { disabled: true };

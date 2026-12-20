@@ -1,4 +1,5 @@
-import type { AnalysisDocument } from '@beautique/core';
+import { deriveTaxa, type AnalysisDocument } from '@beautique/core';
+import { skygridTimeline } from './skygrid';
 
 /**
  * A project or template saved by an earlier version, brought up to date where the built-in models have changed
@@ -9,6 +10,8 @@ import type { AnalysisDocument } from '@beautique/core';
  * - A continuous trait's model was told by a box whether its two values were a latitude and a longitude; it
  *   now says what its values are: a latitude and a longitude, two coordinates on a plane, or any number of
  *   values (multivariate).
+ * - A skygrid had a number of population sizes and a time of its last grid point (by default 1.5 times the
+ *   span of the dates of the taxa); it now has a timeline, which is made to have the same grid.
  */
 export function upgradeProject(doc: AnalysisDocument): AnalysisDocument {
   for (const instance of doc.components) {
@@ -21,6 +24,27 @@ export function upgradeProject(doc: AnalysisDocument): AnalysisDocument {
       }
       delete options.latLong;
     }
+    if (instance.module === 'treePrior.skygrid' && options.timeline === undefined) {
+      const timeline = skygridTimeline(doc);
+      const sizes = typeof options.gridPoints === 'number' ? options.gridPoints : 50;
+      const cutOff = typeof options.cutOff === 'number' ? options.cutOff : datedSpan(doc) * 1.5;
+      if (cutOff > 0) Object.assign(timeline, { epochCount: sizes, duration: Number((cutOff / (sizes - 1)).toPrecision(12)) });
+      (doc.timelines ??= []).push(timeline);
+      options.timeline = timeline.id;
+    }
+    if (instance.module === 'treePrior.skygrid') {
+      delete options.gridPoints;
+      delete options.cutOff;
+    }
   }
   return doc;
+}
+
+/** The time from the first sample to the last, when every taxon is dated; otherwise 0. */
+function datedSpan(doc: AnalysisDocument): number {
+  if (doc.data.alignments.length === 0) return 0;
+  const dates = deriveTaxa(doc.data).taxa.map((taxon) => taxon.date);
+  if (dates.length < 2 || dates.some((date) => date === undefined)) return 0;
+  const known = dates as number[];
+  return Math.max(...known) - Math.min(...known);
 }

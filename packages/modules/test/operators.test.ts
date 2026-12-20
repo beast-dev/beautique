@@ -16,6 +16,8 @@ ACGAACGTCA
 
 function project(settings: Record<string, string> = {}): AnalysisDocument {
   const doc = bindData(defaultTemplate(), [alignmentFromFasta(FASTA, 'a1', 'genomes')]);
+  // a timeline of ten epochs, for a skygrid
+  doc.timelines = [{ id: 'timeline-grid', name: 'grid', kind: 'regular', epochCount: 10, duration: 0.1, units: 'years' }];
   for (const [path, value] of Object.entries(settings)) setSetting(doc, registry, path, value);
   return doc;
 }
@@ -51,7 +53,7 @@ describe('the weight of an operator', () => {
   });
 
   it('can be a multiple of the number of values of the parameters the operator moves', () => {
-    const doc = project({ 'models.treePrior.module': 'treePrior.skygrid', 'models.treePrior.gridPoints': '10' });
+    const doc = project({ 'models.treePrior.module': 'treePrior.skygrid', 'models.treePrior.timeline': 'grid' });
     const before = generate(doc, registry);
     // the frequencies are four values; kappa is one, so its operator has no dimension to multiply by
     const frequencies = before.operators.find((o) => o.label.startsWith('deltaExchange')) as ResolvedOperator;
@@ -99,7 +101,7 @@ describe('the adaptation of an operator', () => {
 });
 
 describe('the other options of an operator', () => {
-  const hmc = (): AnalysisDocument => project({ 'models.treePrior.module': 'treePrior.skygrid', 'mcmc.operatorStrategy': 'hmc' });
+  const hmc = (): AnalysisDocument => project({ 'models.treePrior.module': 'treePrior.skygrid', 'models.treePrior.timeline': 'grid', 'mcmc.operatorStrategy': 'hmc' });
   const KEY = 'treePrior/skygrid.hmc';
   const DEFAULT =
     '<hamiltonianMonteCarloOperator stepSize="0.01" nSteps="50" mode="vanilla" autoOptimize="true" gradientCheckCount="0" gradientCheckTolerance="0.1" preconditioning="none" preconditioningUpdateFrequency="100" weight="2">';

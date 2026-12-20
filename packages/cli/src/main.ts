@@ -63,6 +63,7 @@ import {
   templateSource,
   templateTitle,
   upgradeProject,
+  giveSkygridTimeline,
 } from '@beautique/modules';
 
 const USAGE = `BEAUtique v${BEAUTIQUE_VERSION}: generate BEAST X analysis files
@@ -584,6 +585,8 @@ async function main(argv: string[]): Promise<number> {
 
   if (values.name) setSetting(doc, registry, 'name', values.name);
   const given = new Set<string>([...(values.name ? ['name'] : []), ...applySettings(doc, registry, values.set ?? [])]);
+  // a skygrid with no timeline (chosen with --set, or of a template) is given one that fits the dates
+  if (doc.data.alignments.length > 0) giveSkygridTimeline(doc, doc.tree.treePrior);
 
   const unanswered = (values.template && dataPaths.length > 0 ? (doc.template?.ask ?? []) : []).filter((path) => !given.has(path));
   if (unanswered.length > 0) {

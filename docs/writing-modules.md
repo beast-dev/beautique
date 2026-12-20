@@ -318,7 +318,7 @@ A block is not a template. A template is a whole design saved without data, whic
 
 **Facts.** `facts` publishes plain values for other modules, read with `ctx.fact(name)`. The birth-death tree priors publish `startingRootHeight` so that the starting tree is built below their time of origin.
 
-**Checks.** `validate(ctx)` returns issues that the option schema cannot express, each with a severity, a message and, from `ctx.optionPath(name)`, the setting it concerns, so that the app can lead the user to it. The skygrid uses it to ask for a cut-off when the tips are not dated.
+**Checks.** `validate(ctx)` returns issues that the option schema cannot express, each with a severity, a message and, from `ctx.optionPath(name)`, the setting it concerns, so that the app can lead the user to it. The model of local clocks in epochs uses it to ask for dated tips.
 
 **The data.** `ctx.data` has the number of taxa, whether every tip is dated, and the range of dates. Modules do not see sequences.
 

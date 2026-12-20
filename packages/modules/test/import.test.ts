@@ -21,7 +21,7 @@ import {
   type ImportReport,
   type ModelInstance,
 } from '@beautique/core';
-import { addBeastData, createRegistry, defaultTemplate, findTemplate, importBeastXml } from '../src/index';
+import { addBeastData, createRegistry, defaultTemplate, findTemplate, importBeastXml, useSkygrid } from '../src/index';
 
 const registry = createRegistry();
 
@@ -143,13 +143,13 @@ describe('a file that BEAUtique wrote', () => {
     setInstanceModule(doc, 'substitution', 'substitution.gtr');
     setInstanceModule(doc, 'siteHeterogeneity', 'siteHeterogeneity.freerates');
     setInstanceModule(doc, 'clock', 'clock.uncorrelated');
+    doc.timelines = [{ id: 'timeline-grid', name: 'grid', kind: 'regular', epochCount: 20, duration: 0.125, units: 'years' }];
     setInstanceModule(doc, 'treePrior', 'treePrior.skygrid');
     set(doc, {
       'models.substitution.frequencies': 'equal',
       'models.siteHeterogeneity.categories': 5,
       'models.clock.distribution': 'gamma',
-      'models.treePrior.gridPoints': 20,
-      'models.treePrior.cutOff': 2.5,
+      'models.treePrior.timeline': 'grid',
     });
     const back = roundTrip(doc).doc;
     expect(back.components.map((c) => [c.module, c.options])).toEqual([
@@ -158,8 +158,24 @@ describe('a file that BEAUtique wrote', () => {
       ['clock.uncorrelated', { distribution: 'gamma' }],
       ['tree.timeTree', {}],
       ['startingTree.random', {}],
-      ['treePrior.skygrid', { gridPoints: 20, cutOff: 2.5 }],
+      ['treePrior.skygrid', { timeline: 'timeline-grid' }],
     ]);
+    // the skygrid's grid is the timeline whose transition times it takes
+    expect(back.timelines).toEqual(doc.timelines);
+  });
+
+  it.each([
+    ['numGridPoints and cutOff', '<numGridPoints><parameter value="19"/></numGridPoints><cutOff><parameter value="2.5"/></cutOff>', { kind: 'regular', epochCount: 20, duration: Number((2.5 / 19).toPrecision(12)), units: 'years' }],
+    ['gridPoints', '<gridPoints><parameter value="0.5 1 2"/></gridPoints>', { kind: 'heights', heights: [0.5, 1, 2] }],
+  ])('makes a timeline of the grid of a skygrid that has its own (%s)', (_, grid, timeline) => {
+    const doc = project();
+    useSkygrid(doc, 'treePrior');
+    const xml = (generate(doc, registry).xml as string)
+      .replace(/<epochs id="skygrid.epochs"[\s\S]*?<\/epochs>/, '')
+      .replace(/<gridPoints>[\s\S]*?<\/gridPoints>/, grid);
+    const back = importBeastXml(xml, 'old.xml', registry).doc;
+    expect(back.timelines).toEqual([{ id: 'timeline-skygrid', name: 'skygrid', ...timeline }]);
+    expect(back.components.find((c) => c.id === 'treePrior')).toMatchObject({ module: 'treePrior.skygrid', options: { timeline: 'timeline-skygrid' } });
   });
 
   it.each([
@@ -417,7 +433,7 @@ describe('a file that BEAUtique wrote', () => {
 
     set(doc, { 'mcmc.checkpointFinal': true, 'mcmc.operatorStrategy': 'hmc' });
     setInstanceModule(doc, 'clock', 'clock.uncorrelated');
-    setInstanceModule(doc, 'treePrior', 'treePrior.skygrid');
+    useSkygrid(doc, 'treePrior');
     back = roundTrip(doc).doc;
     expect(back.mcmc).toMatchObject({ checkpointFinal: true, checkpointRegularly: false, operatorStrategy: 'hmc' });
     expect(back.components.find((c) => c.id === 'clock')).toMatchObject({ module: 'clock.uncorrelated', options: { distribution: 'lognormal' } });
@@ -670,7 +686,7 @@ describe('the data of a BEAST file, added to an analysis', () => {
     const doc = project();
     setInstanceModule(doc, 'substitution', 'substitution.gtr');
     setInstanceModule(doc, 'clock', 'clock.uncorrelated');
-    setInstanceModule(doc, 'treePrior', 'treePrior.skygrid');
+    useSkygrid(doc, 'treePrior');
     setCodonScheme(doc, doc.data.alignments[0], '12+3');
     setCodonLinks(doc, partitionRows(doc)[0].id, { substitution: true });
     addTrait(doc, { name: 'country', type: 'discrete', sources: [{ kind: 'column', table: 'table-1', column: 'country' }], module: 'trait.discrete' });
@@ -839,8 +855,9 @@ describe('the data of a BEAST file, added to an analysis', () => {
       { id: 'trait-location', name: 'location', type: 'discrete', sources: [{ kind: 'column', table: 'table-1', column: 'location' }], model: 'trait-location' },
     ]);
     expect(doc.data.dates).toEqual({ mode: 'column', delimiter: '|', field: -1, table: 'table-1', column: 'date' });
-    // the models are the template's: that of the trait is not the one in the file
-    expect(models(doc)).toEqual(design);
+    // the models are the template's: that of the trait is not the one in the file; its skygrid is given a timeline that fits the dates
+    expect(models(doc)).toEqual({ ...design, treePrior: ['treePrior.skygrid', { timeline: 'timeline-skygrid' }] });
+    expect(doc.timelines?.map((t) => t.name)).toEqual(['skygrid']);
     expect(loaded(report)).toContain('1 trait: location');
     expect(notes(report)).toEqual([]);
     expect(errorsOf(doc)).toEqual([]);

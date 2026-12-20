@@ -47,7 +47,7 @@ export const builtinTemplates: BuiltinTemplate[] = [
     title: 'Population history (skygrid)',
     make: build(
       'For an endemic or long-sampled virus: GTR + gamma, uncorrelated lognormal relaxed clock and a Bayesian skygrid of population size through time.',
-      ['models.treePrior.gridPoints', 'models.treePrior.cutOff'],
+      ['models.treePrior.timeline'],
       (doc) => {
         setInstanceModule(doc, 'substitution', 'substitution.gtr');
         setInstanceModule(doc, 'clock', 'clock.uncorrelated');
@@ -60,7 +60,7 @@ export const builtinTemplates: BuiltinTemplate[] = [
     title: 'Coding sequence, by codon position',
     make: build(
       'For an in-frame protein-coding alignment: codon positions 1+2 and 3 each have their own HKY + gamma model and relative rate, with a strict clock and a Bayesian skygrid.',
-      ['models.treePrior.gridPoints', 'models.treePrior.cutOff'],
+      ['models.treePrior.timeline'],
       (doc) => {
         setInstanceModule(doc, 'treePrior', 'treePrior.skygrid');
         // the split is made on a stand-in alignment and left unbound
@@ -82,7 +82,7 @@ export const builtinTemplates: BuiltinTemplate[] = [
         'models.trait-location.randomEffects',
         'models.trait-location.ancestralStates',
         'models.trait-location.markovJumps',
-        'models.treePrior.cutOff',
+        'models.treePrior.timeline',
       ],
       (doc) => {
         setInstanceModule(doc, 'treePrior', 'treePrior.skygrid');
@@ -103,7 +103,7 @@ export const builtinTemplates: BuiltinTemplate[] = [
     title: 'Continuous phylogeography',
     make: build(
       'How lineages spread over a landscape. Needs a metadata table whose first column is the taxon and which has columns called latitude and longitude. HKY + gamma, strict clock, skygrid, and a Cauchy relaxed random walk.',
-      ['models.trait-location.rates', 'models.trait-location.jitter', 'models.treePrior.cutOff'],
+      ['models.trait-location.rates', 'models.trait-location.jitter', 'models.treePrior.timeline'],
       (doc) => {
         setInstanceModule(doc, 'treePrior', 'treePrior.skygrid');
         addTrait(doc, {

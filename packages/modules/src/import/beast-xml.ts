@@ -70,6 +70,7 @@ import {
   type XmlElement,
 } from '@beautique/core';
 import { defaultTemplate } from '../index';
+import { giveSkygridTimeline, skygridTimeline } from '../skygrid';
 
 export interface ImportResult {
   /** The analysis, with its data. */
@@ -818,6 +819,36 @@ class Importer {
   /** The height that the file gives the root of its starting tree, where it gives one. */
   private startingHeight: number | undefined;
 
+  /**
+   * The timeline of a skygrid's grid: the one whose transition times it takes as its grid points, a new one
+   * with transitions at the grid points it gives, or with as many epochs as it has grid points, of the same
+   * length up to its cut-off. Undefined when the file gives no grid that can be read.
+   */
+  private skygridGrid(skygrid: XmlElement): Timeline | undefined {
+    const { xml, doc } = this;
+    const timelines = (doc.timelines ??= []);
+    const add = (made: Omit<Timeline, 'id' | 'name'>): Timeline => {
+      const { name } = skygridTimeline(doc);
+      const timeline = { id: `timeline-${name}`, name, ...made } as Timeline;
+      timelines.push(timeline);
+      this.loaded.push(msg('import.loaded.timelines', { count: 1, names: [name] }));
+      return timeline;
+    };
+    const grid = xml.inside(skygrid, 'gridPoints');
+    if (grid) {
+      const id = attr(grid, 'id');
+      const of = timelines.find((timeline) => id !== undefined && id === `${timeline.name}.epochs.times`);
+      if (of) return of;
+      const heights = numbers(attr(grid, 'value'));
+      return heights.length > 0 && heights.every((h) => Number.isFinite(h) && h > 0) ? add({ kind: 'heights', heights }) : undefined;
+    }
+    const [points] = numbers(attr(xml.inside(skygrid, 'numGridPoints') ?? skygrid, 'value'));
+    const [cutOff] = numbers(attr(xml.inside(skygrid, 'cutOff') ?? skygrid, 'value'));
+    if (!Number.isInteger(points) || points < 1 || !Number.isFinite(cutOff) || cutOff <= 0) return undefined;
+    // BEAST puts the grid points at equal steps up to the cut-off: one epoch more than there are of them
+    return add({ kind: 'regular', epochCount: points + 1, duration: Number((cutOff / points).toPrecision(12)), units: 'years' });
+  }
+
   private readTreePrior(): void {
     const { xml, doc } = this;
     const instance = this.instance(doc.tree.treePrior) as ModelInstance;
@@ -829,10 +860,7 @@ class Importer {
     const skygrid = xml.all('gmrfSkyGridLikelihood')[0];
     if (skygrid) {
       choose('treePrior.skygrid', skygrid);
-      const [points] = numbers(attr(xml.inside(skygrid, 'numGridPoints') ?? skygrid, 'value'));
-      const [cutOff] = numbers(attr(xml.inside(skygrid, 'cutOff') ?? skygrid, 'value'));
-      if (Number.isFinite(points)) instance.options.gridPoints = Math.round(points) + 1;
-      if (Number.isFinite(cutOff) && cutOff > 0) instance.options.cutOff = cutOff;
+      instance.options.timeline = this.skygridGrid(skygrid)?.id ?? null;
       return;
     }
     for (const likelihood of xml.all('coalescentLikelihood')) {
@@ -1203,5 +1231,7 @@ export function addBeastData(doc: AnalysisDocument, text: string, fileName: stri
   if (xml.taxa.length === 0) throw new LocalisedError(msg('import.noTaxa'));
   const importer = new Importer(xml, registry, stemOf(fileName), doc);
   importer.addData();
+  // a skygrid with no timeline yet (of a template) is given one that fits the dates
+  giveSkygridTimeline(doc, doc.tree.treePrior);
   return reportOf(xml, fileName, importer, []);
 }

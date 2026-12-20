@@ -40,7 +40,6 @@ test('switch on Hamiltonian Monte Carlo operators for the models that have them'
     .filter({ has: page.getByRole('heading', { name: 'Tree prior', exact: true }) })
     .getByLabel('Model', { exact: true })
     .selectOption('treePrior.skygrid');
-  await page.getByLabel('Number of population sizes').fill('20');
 
   // which operators are used is chosen in the Operators step, and not in the MCMC step
   await go(page, 'MCMC');

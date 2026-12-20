@@ -16,7 +16,7 @@ import {
   templateRequirements,
   type AnalysisDocument,
 } from '@beautique/core';
-import { builtinTemplates, createRegistry, defaultTemplate, findTemplate } from '../src/index';
+import { builtinTemplates, createRegistry, defaultTemplate, findTemplate, giveSkygridTimeline } from '../src/index';
 
 const registry = createRegistry();
 
@@ -42,6 +42,8 @@ const alignment = () => alignmentFromFasta(FASTA, 'alignment-1', 'genomes');
 function apply(template: AnalysisDocument): AnalysisDocument {
   const doc = bindData(template, [alignment()]);
   doc.data.tables = [parseTable(TABLE, 'table-1', 'places')];
+  // as the app and the command line do when a template is given data: a skygrid is given a timeline that fits the dates
+  giveSkygridTimeline(doc, doc.tree.treePrior);
   return doc;
 }
 
@@ -120,12 +122,15 @@ describe('making a template from a project', () => {
     const doc = apply(defaultTemplate());
     doc.name = 'ebola';
     setCodonScheme(doc, alignment(), '12+3');
-    setSetting(doc, registry, 'models.treePrior.module', 'treePrior.skygrid');
-    setSetting(doc, registry, 'models.treePrior.gridPoints', '10');
     setSetting(doc, registry, 'mcmc.chainLength', '5000');
     const keys = deriveTaxa(doc.data).taxa.map((t) => t.key);
     doc.taxonSets = [{ id: 'taxonset-1', name: 'Guinea', taxa: keys.slice(0, 2), monophyletic: true }];
-    doc.timelines = [{ id: 'timeline-1', name: 'halves', kind: 'regular', epochCount: 2, duration: 6, units: 'months' }];
+    doc.timelines = [
+      { id: 'timeline-1', name: 'halves', kind: 'regular', epochCount: 2, duration: 6, units: 'months' },
+      { id: 'timeline-2', name: 'grid', kind: 'regular', epochCount: 10, duration: 0.1, units: 'years' },
+    ];
+    setSetting(doc, registry, 'models.treePrior.module', 'treePrior.skygrid');
+    setSetting(doc, registry, 'models.treePrior.timeline', 'grid');
     setSetting(doc, registry, 'models.clock.module', 'clock.epoch');
     setSetting(doc, registry, 'models.clock.timeline', 'halves');
     addTrait(doc, {
@@ -142,7 +147,7 @@ describe('making a template from a project', () => {
   }
 
   it('drops the data and keeps the design', () => {
-    const template = makeTemplate(project(), { description: 'Mine', ask: ['name', 'models.treePrior.gridPoints'] });
+    const template = makeTemplate(project(), { description: 'Mine', ask: ['name', 'models.treePrior.timeline'] });
     expect(template.kind).toBe('template');
     expect(template.data.alignments).toEqual([]);
     expect(template.data.tables).toEqual([]);
@@ -152,10 +157,10 @@ describe('making a template from a project', () => {
       ['CP3', null],
     ]);
     expect(template.taxonSets).toEqual([{ id: 'taxonset-1', name: 'Guinea', taxa: [], monophyletic: true }]);
-    expect(template.template).toEqual({ description: 'Mine', ask: ['name', 'models.treePrior.gridPoints'] });
+    expect(template.template).toEqual({ description: 'Mine', ask: ['name', 'models.treePrior.timeline'] });
     expect(openSettings(template, registry).map((s) => [s.path, s.value])).toEqual([
       ['name', 'analysis'],
-      ['models.treePrior.gridPoints', 10],
+      ['models.treePrior.timeline', 'timeline-2'],
     ]);
     expect(templateRequirements(template).map(String)).toEqual([
       'Sampling dates in the last field of the taxon labels, split on "|"',

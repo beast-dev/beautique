@@ -40,7 +40,7 @@ import {
   type Slot,
 } from '@beautique/core';
 import { addBuiltinTranslations, builtinBlocks,
-  builtinModules, defaultTemplate, addBeastData, findTemplate, importBeastXml, templateTitle, upgradeProject, type ImportResult } from '@beautique/modules';
+  builtinModules, defaultTemplate, addBeastData, findTemplate, giveSkygridTimeline, importBeastXml, templateTitle, upgradeProject, type ImportResult } from '@beautique/modules';
 
 /** A registry that the interface follows: what is drawn from it is redrawn when a module is added. */
 class ReactiveRegistry extends ModuleRegistry {
@@ -411,6 +411,8 @@ class AppState {
         this.alignments = [...this.alignments, alignment];
         this.doc.kind = 'project';
         if (this.doc.data.dates.mode === 'auto') this.detectDates();
+        // a skygrid with no timeline yet (of a template) is given one that fits the dates
+        giveSkygridTimeline(this.doc, this.doc.tree.treePrior, this.document.data);
         // the partitions it was made: one, or one for each character set of a NEXUS file
         const partitions = partitionRows(this.doc).filter((row) => row.alignment === alignment.id).map((row) => row.name || alignment.name);
         const size = { sequences: alignment.sequences.length, sites: alignment.sequences[0]?.sequence.length ?? 0 };
@@ -527,6 +529,8 @@ class AppState {
     }
     this.doc = doc;
     if (this.alignments.length > 0 && doc.data.dates.mode === 'auto') this.detectDates();
+    // a skygrid of the template is given a timeline that fits the dates
+    if (this.alignments.length > 0) giveSkygridTimeline(this.doc, this.doc.tree.treePrior, this.document.data);
     this.templateId = id;
     this.guided = guided;
     this.templated = guided || id !== null;

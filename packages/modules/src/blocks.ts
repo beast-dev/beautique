@@ -16,6 +16,7 @@ import {
   type BlockDefinition,
   type Slot,
 } from '@beautique/core';
+import { useSkygrid } from './skygrid';
 
 const instances = (doc: AnalysisDocument, slot: Slot) => doc.components.filter((c) => c.slot === slot);
 const moduleOf = (doc: AnalysisDocument, id: string | null): string | undefined => doc.components.find((c) => c.id === id)?.module;
@@ -102,7 +103,16 @@ export const builtinBlocks: BlockDefinition[] = [
   // ---- tree models
   model('tree', 'treePrior', 'constant', 'treePrior.constant', 'Constant population', 'A coalescent with a population of constant size. A quick first look.'),
   model('tree', 'treePrior', 'exponential', 'treePrior.exponential', 'Exponential growth', 'A coalescent with an exponentially growing population, for a recent outbreak. Reports the growth rate.'),
-  model('tree', 'treePrior', 'skygrid', 'treePrior.skygrid', 'Skygrid', 'A coalescent with a population size that changes through time, without assuming how.'),
+  {
+    id: 'tree.skygrid',
+    category: 'tree',
+    title: 'Skygrid',
+    description: 'A coalescent with a population size that changes through time, without assuming how: from epoch to epoch of a timeline, made for it unless the model has one.',
+    apply(doc) {
+      for (const instance of instances(doc, 'treePrior')) useSkygrid(doc, instance.id);
+    },
+    isOn: (doc) => instances(doc, 'treePrior').every((instance) => instance.module === 'treePrior.skygrid'),
+  },
   model('tree', 'treePrior', 'birthDeath', 'treePrior.birthDeathSampling', 'Birth-death-sampling', 'Lineages are born, die and are sampled at constant rates.'),
   {
     id: 'tree.birthDeathEpochs',
