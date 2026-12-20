@@ -4,6 +4,7 @@
   import TaxaTable, { type TaxaColumn } from '../lib/TaxaTable.svelte';
   import { app } from '../lib/state.svelte';
   import ErrorMessage from '../lib/ErrorMessage.svelte';
+  import LoadedFiles from '../lib/LoadedFiles.svelte';
   import { t } from '../lib/i18n.svelte';
   import Info from '../lib/Info.svelte';
   import T from '../lib/T.svelte';
@@ -14,12 +15,13 @@
   function drop(event: DragEvent): void {
     event.preventDefault();
     dragging = false;
-    if (event.dataTransfer?.files.length) void app.importFiles(event.dataTransfer.files);
+    // a BEAST file that is put here is loaded for its data, which is added to the data there is
+    if (event.dataTransfer?.files.length) void app.importFiles(event.dataTransfer.files, 'data');
   }
 
   function picked(event: Event): void {
     const input = event.currentTarget as HTMLInputElement;
-    if (input.files?.length) void app.importFiles(input.files);
+    if (input.files?.length) void app.importFiles(input.files, 'data');
     input.value = '';
   }
 
@@ -159,11 +161,14 @@
   ondragleave={() => (dragging = false)}
   ondrop={drop}
 >
-  <input type="file" accept=".fasta,.fas,.fa,.fna,.nex,.nexus,.nxs,.txt,.csv,.tsv,.tab" multiple onchange={picked} />
+  <input type="file" accept=".fasta,.fas,.fa,.fna,.nex,.nexus,.nxs,.txt,.csv,.tsv,.tab,.xml" multiple onchange={picked} />
   <T key="data.drop" />
   <span class="help">{t('data.drop.help')}</span>
 </label>
 <ErrorMessage message={app.importError} ondismiss={() => (app.importError = null)} />
+{#if app.loaded.length > 0}
+  <LoadedFiles reports={app.loaded} ondismiss={() => (app.loaded = [])} />
+{/if}
 
 {#if app.alignments.length > 0}
 <section class="card">

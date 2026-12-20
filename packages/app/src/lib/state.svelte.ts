@@ -12,8 +12,10 @@ import {
   makeTemplate,
   ModuleRegistry,
   errorText,
+  msg,
   readModuleFile,
   parseTable,
+  partitionRows,
   schemaRefs,
   settingField,
   type AlignmentData,
@@ -38,7 +40,7 @@ import {
   type Slot,
 } from '@beautique/core';
 import { addBuiltinTranslations, builtinBlocks,
-  builtinModules, defaultTemplate, findTemplate, importBeastXml, templateTitle, type ImportResult } from '@beautique/modules';
+  builtinModules, defaultTemplate, addBeastData, findTemplate, importBeastXml, templateTitle, type ImportResult } from '@beautique/modules';
 
 /** A registry that the interface follows: what is drawn from it is redrawn when a module is added. */
 class ReactiveRegistry extends ModuleRegistry {
@@ -179,6 +181,14 @@ function download(content: string, fileName: string, type: string): void {
 }
 
 /** A module file was given where data files are taken. */
+/** What was loaded from a file of data, in outline. */
+export interface LoadReport {
+  file: string;
+  loaded: Msg[];
+  /** What a BEAST file has of data that could not be loaded. */
+  notLoaded: Msg[];
+}
+
 class DroppedModule extends Error {
   constructor(readonly file: string) {
     super(`${file} looks like a module`);
@@ -203,6 +213,8 @@ class AppState {
   importError = $state<FileError | null>(null);
   /** What was made of the BEAST file that the analysis was loaded from, until it is dismissed. */
   importReport = $state.raw<ImportReport | null>(null);
+  /** What was loaded from each of the files of data that were last loaded, in outline, until it is dismissed. */
+  loaded = $state.raw<LoadReport[]>([]);
   /** The columns chosen for the table of taxa of the Data step; null until any are, when some are shown to start with. */
   taxaColumns = $state<string[] | null>(null);
   moduleFiles = $state<LoadedModuleFile[]>([]);
@@ -347,10 +359,12 @@ class AppState {
 
   /**
    * Import FASTA or NEXUS alignments or metadata tables (CSV, TSV), or open a project or template (JSON),
-   * or load a BEAST file (XML) as an analysis. Every file is imported, whatever mixture of kinds they are;
-   * one that cannot be read is reported and does not stop the others.
+   * or load a BEAST file (XML): as an analysis, which takes the place of the one there is, or for its
+   * data alone, which is added to the data there is. Every file is imported, whatever mixture of kinds
+   * they are; one that cannot be read is reported and does not stop the others. What was loaded from
+   * each file of data is kept, in outline, for the Data step to show.
    */
-  async importFiles(files: Iterable<File>): Promise<void> {
+  async importFiles(files: Iterable<File>, beastFile: 'analysis' | 'data' = 'analysis'): Promise<void> {
     this.importError = null;
     // Copied first: a file input's list is emptied when the input is reset, before the files are read.
     const list = [...files];
@@ -358,6 +372,7 @@ class AppState {
     // a drop be read once the input is reset or the drop is over.
     const contents = await Promise.all(list.map((file) => file.text().catch((e: unknown) => (e instanceof Error ? e : new Error(String(e))))));
     const wasAuto = this.doc.data.dates.mode === 'auto';
+    const reports: LoadReport[] = [];
     let failure: unknown;
     list.forEach((file, i) => {
       try {
@@ -366,17 +381,28 @@ class AppState {
         if (/\.m?js$/i.test(file.name)) throw new DroppedModule(file.name);
         if (/^\s*\{/.test(content)) {
           this.open(content);
-          return;
-        }
-        if (/\.xml$/i.test(file.name) || /^\s*</.test(content)) {
-          this.openImported(importBeastXml(content, file.name, registry));
+          // what was loaded before it has gone
+          reports.length = 0;
           return;
         }
         const name = file.name.replace(/\.[^.]+$/, '').replace(/\s+/g, '_');
+        if (/\.xml$/i.test(file.name) || /^\s*</.test(content)) {
+          if (beastFile === 'data') {
+            const { loaded, notLoaded } = this.addBeastData(content, file.name, name);
+            reports.push({ file: file.name, loaded, notLoaded });
+          } else {
+            this.openImported(importBeastXml(content, file.name, registry));
+            reports.length = 0;
+          }
+          return;
+        }
         if (/\.(csv|tsv|tab)$/i.test(file.name) || looksLikeTable(content)) {
           let n = 1;
           while (this.tables.some((t) => t.id === `table-${n}`)) n++;
-          this.tables = [...this.tables, parseTable(content, `table-${n}`, name)];
+          const table = parseTable(content, `table-${n}`, name);
+          this.tables = [...this.tables, table];
+          const size = { rows: table.rows.length, columns: table.columns.length };
+          reports.push({ file: file.name, loaded: [msg('import.loaded.metadata', { name: table.name, ...size })], notLoaded: [] });
           return;
         }
         const alignment = alignmentFromText(content, this.newAlignmentId(), name);
@@ -385,13 +411,39 @@ class AppState {
         this.alignments = [...this.alignments, alignment];
         this.doc.kind = 'project';
         if (this.doc.data.dates.mode === 'auto') this.detectDates();
+        // the partitions it was made: one, or one for each character set of a NEXUS file
+        const partitions = partitionRows(this.doc).filter((row) => row.alignment === alignment.id).map((row) => row.name || alignment.name);
+        const size = { sequences: alignment.sequences.length, sites: alignment.sequences[0]?.sequence.length ?? 0 };
+        reports.push({
+          file: file.name,
+          loaded: [msg('import.loaded.alignment', { name: alignment.name, ...size }), msg('import.loaded.partitions', { count: partitions.length, names: partitions })],
+          notLoaded: [],
+        });
       } catch (e) {
         failure ??= e;
       }
     });
     // dates that were to be detected are looked for again with everything loaded: they may be in a table that came after the sequences
     if (wasAuto && this.alignments.length > 0 && this.doc.data.dates.mode === 'none') this.detectDates();
+    if (reports.length > 0) this.loaded = reports;
     if (failure !== undefined) this.importError = failure instanceof DroppedModule ? { file: failure.file, text: '' } : { text: errorText(failure) };
+  }
+
+  /**
+   * Add the data of a BEAST file to the analysis: its taxa, its sequences as partitions, and its traits.
+   * The models and the settings stay as they are. The file is read into a copy of the analysis, so that
+   * one that cannot be read leaves the analysis as it was.
+   */
+  private addBeastData(content: string, fileName: string, name: string): ImportReport {
+    const doc = this.document;
+    const report = addBeastData(doc, content, fileName, registry);
+    // an analysis that has no name is named after its first sequences, as it is from any file of them
+    if (this.alignments.length === 0 && doc.data.alignments.length > 0 && doc.name === 'analysis') doc.name = name;
+    this.alignments = doc.data.alignments;
+    this.tables = doc.data.tables ?? [];
+    this.doc = emptyLists(doc);
+    if (this.alignments.length > 0 && this.doc.data.dates.mode === 'auto') this.detectDates();
+    return report;
   }
 
   removeAlignment(id: string): void {
@@ -438,6 +490,7 @@ class AppState {
     this.guided = false;
     this.templated = false;
     this.importReport = null;
+    this.loaded = [];
     this.step = 'data';
     this.markSaved();
   }
@@ -454,6 +507,7 @@ class AppState {
     this.guided = false;
     this.templated = false;
     this.importReport = result.report;
+    this.loaded = [];
     this.current = 'start';
   }
 
@@ -587,6 +641,7 @@ class AppState {
     this.current = 'start';
     this.importError = null;
     this.importReport = null;
+    this.loaded = [];
     this.markSaved();
   }
 }

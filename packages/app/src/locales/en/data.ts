@@ -1,13 +1,16 @@
 /** The Data step and the Tip dates step. */
 export const dataSteps = {
   // ---- Data
-  'data.drop': '<strong>Choose FASTA, NEXUS, CSV or TSV files</strong> or drop them here',
-  'data.drop.help': 'FASTA or NEXUS alignments; CSV or TSV tables of metadata.',
+  'data.drop': '<strong>Choose FASTA, NEXUS, CSV, TSV or BEAST XML files</strong> or drop them here',
+  'data.drop.help': 'FASTA or NEXUS alignments; CSV or TSV tables of metadata; BEAST XML files, for their taxa, sequences and traits.',
+  'data.loaded.title': '{count, plural, one {File loaded} other {Files loaded}}',
+  'data.loaded.notLoaded': 'Not loaded',
+  'data.loaded.dismiss': 'Dismiss this list',
 
   'data.sequences.title': 'Sequence data',
   'data.sequences.about': 'the files that can be loaded',
   'data.sequences.info':
-    'FASTA and NEXUS files are aligned sequences; character sets in a NEXUS file become partitions. CSV and TSV files are tables of metadata about the taxa, such as dates, locations and coordinates.',
+    'FASTA and NEXUS files are aligned sequences; character sets in a NEXUS file become partitions. CSV and TSV files are tables of metadata about the taxa, such as dates, locations and coordinates. A BEAST XML file gives its taxa, with their dates and whatever else it says of them as a table of metadata; its sequences, as the partitions they are in the file; and its traits. The models and the settings of the analysis are not changed by it: to load those of the file as well, open it in the Project step.',
   'data.sequences.name': 'Name',
   'data.sequences.sequences': 'Sequences',
   'data.sequences.sites': 'Sites',

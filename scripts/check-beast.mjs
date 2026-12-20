@@ -5,6 +5,9 @@
  * rejects any file. Usage: node scripts/check-beast.mjs [BEAST dir]
  * Build the CLI first (npm run build:cli).
  *
+ * The last cases take files written by earlier ones as their data (--data
+ * with a BEAST file), under the models of a new analysis or of a template.
+ *
  * Each file is then loaded as an analysis ("import") and written again. Where
  * every model of the analysis is one that import recognises, the two files are
  * the same; where one is not, the second file is run in BEAST as well, since
@@ -99,6 +102,12 @@ const cases = {
   'checkpoint-at-the-end-only': [...S('mcmc.checkpointRegularly', 'false')],
   'checkpoint-every-500-not-at-the-end': [...S('mcmc.checkpointFinal', 'false'), ...S('mcmc.checkpointEvery', '500')],
   'no-checkpoints-no-operator-analysis': [...S('mcmc.checkpointFinal', 'false'), ...S('mcmc.checkpointRegularly', 'false'), ...S('mcmc.operatorAnalysis', 'false')],
+  // BEAST files that were written above, given as data: their taxa, sequences and traits, with the models of a new analysis or of a template
+  'beast-file-as-data': ['-d', 'out/check/discrete-and-continuous-skygrid-ucln.xml'],
+  'beast-file-as-data-ages': ['-d', 'out/check/time-scale-age-epochs.xml'],
+  'beast-file-as-data-coding-template': ['-t', 'coding-skygrid', '-d', 'out/check/codon1+2+3-gtr-ucln-skygrid.xml'],
+  'beast-file-as-data-discrete-template': ['-t', 'discrete-phylogeography', '-d', 'out/check/template-discrete-phylogeography.xml'],
+  'beast-file-as-data-continuous-template': ['-t', 'continuous-phylogeography', '-d', 'out/check/continuous-lognormal.xml'],
 };
 
 /** Run a file in BEAST: what went wrong, or nothing. */

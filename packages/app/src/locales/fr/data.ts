@@ -3,13 +3,16 @@ import type { dataSteps as en } from '../en/data';
 /** The Data step and the Tip dates step. */
 export const dataSteps: Partial<Record<keyof typeof en, string>> = {
   // ---- Data
-  'data.drop': '<strong>Choisissez des fichiers FASTA, NEXUS, CSV ou TSV</strong> ou déposez-les ici',
-  'data.drop.help': 'Alignements FASTA ou NEXUS ; tables de métadonnées CSV ou TSV.',
+  'data.drop': '<strong>Choisissez des fichiers FASTA, NEXUS, CSV, TSV ou XML de BEAST</strong> ou déposez-les ici',
+  'data.drop.help': 'Alignements FASTA ou NEXUS ; tables de métadonnées CSV ou TSV ; fichiers XML de BEAST, pour leurs taxons, leurs séquences et leurs traits.',
+  'data.loaded.title': '{count, plural, one {Fichier chargé} other {Fichiers chargés}}',
+  'data.loaded.notLoaded': 'Non chargé',
+  'data.loaded.dismiss': 'Fermer cette liste',
 
   'data.sequences.title': 'Données de séquences',
   'data.sequences.about': 'les fichiers pouvant être chargés',
   'data.sequences.info':
-    'Les fichiers FASTA et NEXUS contiennent des séquences alignées ; les ensembles de caractères d’un fichier NEXUS deviennent des partitions. Les fichiers CSV et TSV sont des tables de métadonnées sur les taxons, telles que dates, lieux et coordonnées.',
+    'Les fichiers FASTA et NEXUS contiennent des séquences alignées ; les ensembles de caractères d’un fichier NEXUS deviennent des partitions. Les fichiers CSV et TSV sont des tables de métadonnées sur les taxons, telles que dates, lieux et coordonnées. Un fichier XML de BEAST donne ses taxons, avec leurs dates et tout ce qu’il dit d’eux sous forme de table de métadonnées ; ses séquences, dans les partitions qu’elles ont dans le fichier ; et ses traits. Il ne change ni les modèles ni les réglages de l’analyse : pour charger aussi ceux du fichier, ouvrez-le à l’étape Projet.',
   'data.sequences.name': 'Nom',
   'data.sequences.sequences': 'Séquences',
   'data.sequences.sites': 'Sites',

@@ -127,6 +127,25 @@ test('the report of a BEAST file that was loaded has been through a catalog', as
   expect(await untranslated(page, [...ALWAYS_ENGLISH, ...names])).toEqual([]);
 });
 
+test('the list of what was loaded from files of data has been through a catalog', async ({ page }) => {
+  await page.goto('/?lang=en-XA');
+  await page.getByRole('navigation').getByRole('button').nth(1).click();
+  // a file of each kind; the BEAST file has something that is not loaded, so that every part of the list is drawn
+  const text = readFileSync('packages/modules/test/fixtures/beauti-10.5.xml', 'utf8').replace('direction="forwards" units="years"/>', 'direction="forwards" units="years" uncertainty="0.5"/>');
+  await page.locator('.dropzone input[type=file]').setInputFiles([
+    { name: 'YFV.fasta', mimeType: 'text/plain', buffer: readFileSync(FASTA) },
+    { name: 'YFV_metadata.tsv', mimeType: 'text/plain', buffer: readFileSync(METADATA) },
+    { name: 'WNV.xml', mimeType: 'text/xml', buffer: Buffer.from(text) },
+  ]);
+  const loaded = page.getByRole('main').locator('.import-report');
+  await expect(loaded.locator('h3')).toHaveCount(3);
+  await expect(loaded.locator('h4')).toHaveCount(1);
+  await expect(loaded.locator('li')).toHaveCount(9);
+  // the names of the BEAST file: its taxa and its table, a column of the table
+  const names = [/\bWNV(_taxa)?\b/g, /\bdate\b/g];
+  expect(await untranslated(page, [...ALWAYS_ENGLISH, ...names])).toEqual([]);
+});
+
 test('the language is chosen from the menu and remembered', async ({ page }) => {
   await page.goto('/?lang=en-XA');
   const menu = page.locator('header select.language');

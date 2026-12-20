@@ -14,6 +14,9 @@
  *
  * Nothing that the file holds is dropped without a word: the report lists what was loaded, what was
  * not and why, and the elements of the file that nothing was made of.
+ *
+ * A file can also be loaded for its data alone (`addBeastData`): its taxa, its sequences and its
+ * traits are added to an analysis, whose models and settings are left as they are.
  */
 
 import {
@@ -21,6 +24,7 @@ import {
   attachAlignment,
   attr,
   BeastXml,
+  deriveTaxa,
   elementsOf,
   fileStemOf,
   generate,
@@ -31,6 +35,7 @@ import {
   parseDate,
   partitionRows,
   priorFromElement,
+  resolveTrait,
   samePrior,
   setCodonLinks,
   setInstanceModule,
@@ -47,6 +52,7 @@ import {
   type BeastPatterns,
   type CodonLinks,
   type CodonScheme,
+  type DataSection,
   type ImportReport,
   type MetadataTable,
   type ModelInstance,
@@ -55,9 +61,12 @@ import {
   type Partition,
   type SiteRange,
   type Slot,
+  type Taxon,
   type Timeline,
   type TimeScale,
   type TimeUnit,
+  type Trait,
+  type TraitType,
   type XmlElement,
 } from '@beautique/core';
 import { defaultTemplate } from '../index';
@@ -92,7 +101,19 @@ const REGENERATED = new Set([
 /** How a starting tree is given when it is not a random one. */
 const GIVEN_TREES = ['newick', 'upgmaTree', 'neighborJoiningTree', 'rescaledTree', 'empiricalTreeDistributionModel'];
 
-const TABLE_ID = 'table-1';
+/** A name that is not among those taken: the one wanted, or that with a number after it. */
+function unique(wanted: string, taken: Iterable<string>): string {
+  const names = new Set(taken);
+  let name = wanted;
+  for (let n = 2; names.has(name); n++) name = `${wanted}_${n}`;
+  return name;
+}
+
+/** The first of the ids `stem-1`, `stem-2`... that is not taken. */
+function numbered(stem: string, taken: Iterable<string>): string {
+  const ids = new Set(taken);
+  for (let n = 1; ; n++) if (!ids.has(`${stem}-${n}`)) return `${stem}-${n}`;
+}
 
 /** A number as a decimal year that `parseDate` reads: never in exponent form, and always with a decimal point. */
 const decimal = (value: number): string =>
@@ -124,17 +145,31 @@ class Importer {
   /** The columns of the table that hold each attribute of the taxa. */
   private readonly attributeColumns = new Map<string, string[]>();
   private dated = false;
+  /** How the dates of the file are written: as dates, or as times before the present. */
+  private scale: TimeScale = 'decimal';
+  /**
+   * The data and the taxa that the analysis had, where the data of the file is added to an analysis:
+   * its models and settings are then left as they are.
+   */
+  private readonly before: { data: DataSection; taxa: Taxon[] } | undefined;
 
+  /** Without an analysis to add the data of the file to, one is made from the file. */
   constructor(
     private readonly xml: BeastXml,
     private readonly registry: ModuleRegistry,
     private readonly stem: string,
+    into?: AnalysisDocument,
   ) {
-    this.doc = defaultTemplate();
-    this.doc.kind = 'project';
-    this.doc.name = stem;
-    // as a project is when the app saves it: nothing of a template to ask for
-    this.doc.template = { description: '', ask: [] };
+    if (into) {
+      this.doc = into;
+      this.before = { data: { ...into.data }, taxa: deriveTaxa(into.data).taxa };
+    } else {
+      this.doc = defaultTemplate();
+      this.doc.kind = 'project';
+      this.doc.name = stem;
+      // as a project is when the app saves it: nothing of a template to ask for
+      this.doc.template = { description: '', ask: [] };
+    }
     for (const operators of xml.all('operators')) this.collectReferences(operators);
     this.hasOperators = this.moved.size > 0;
   }
@@ -165,6 +200,14 @@ class Importer {
     this.readMcmc();
     this.readPriors();
     if (this.xml.all('operators').length > 0) this.notLoaded.push(msg('import.operators'));
+  }
+
+  /** The data alone: the taxa, the sequences as partitions, and the traits. */
+  addData(): void {
+    this.readData();
+    this.readPartitions();
+    this.readTraits();
+    if (this.alignmentIds.size > 0) this.doc.kind = 'project';
   }
 
   // ---- what the file says of itself ---------------------------------------
@@ -205,6 +248,8 @@ class Importer {
   private readData(): void {
     const { xml, doc } = this;
     const alignments: AlignmentData[] = [];
+    // beside any that the analysis has
+    const had = doc.data.alignments;
     for (const alignment of xml.alignments) {
       xml.use(alignment.element);
       if (alignment.sequences.length === 0) continue;
@@ -219,12 +264,13 @@ class Importer {
       }
       // the name BEAUtique wrote beside it; failing that, one alignment is the data of the file and is named
       // after it, and several are told apart by their ids
-      const before = xml.root.children[xml.root.children.indexOf(alignment.element) - 1];
-      const written = before?.kind === 'comment' ? /Sequence alignment "(.+)"\. ntax=/.exec(before.text)?.[1] : undefined;
-      const name = written ?? (xml.alignments.length === 1 ? this.stem : alignment.id);
+      const previous = xml.root.children[xml.root.children.indexOf(alignment.element) - 1];
+      const written = previous?.kind === 'comment' ? /Sequence alignment "(.+)"\. ntax=/.exec(previous.text)?.[1] : undefined;
+      const wanted = written ?? (xml.alignments.length === 1 ? this.stem : alignment.id);
+      const names = [...had, ...alignments].map((other) => other.name);
       alignments.push({
-        id: `alignment-${alignments.length + 1}`,
-        name: alignments.some((other) => other.name === name) ? alignment.id : name,
+        id: numbered('alignment', [...had, ...alignments].map((other) => other.id)),
+        name: unique(names.includes(wanted) && !names.includes(alignment.id) ? alignment.id : wanted, names),
         dataType: 'nucleotide',
         // the name of a taxon is all of it: the ids of the file are kept as they are
         labelRule: { delimiter: '', keyField: 'label' },
@@ -233,9 +279,9 @@ class Importer {
       this.alignmentIds.set(alignment.id, alignments[alignments.length - 1]);
       this.loaded.push(msg('import.loaded.alignment', { name: alignments[alignments.length - 1].name, sequences: alignment.sequences.length, sites: length }));
     }
-    doc.data.alignments = alignments;
-    doc.data.taxonIdStyle = 'label';
-    if (alignments.length === 0) this.notLoaded.push(msg('import.noSequences'));
+    doc.data.alignments = [...had, ...alignments];
+    if (!this.before) doc.data.taxonIdStyle = 'label';
+    if (alignments.length === 0) this.notLoaded.push(msg(this.before ? 'import.data.noSequences' : 'import.noSequences'));
 
     this.readTaxaTable();
     const dated = this.dated ? xml.taxa.filter((taxon) => taxon.date).length : 0;
@@ -254,18 +300,13 @@ class Importer {
     const dates = this.dateTexts();
     const names: string[] = [];
     for (const taxon of xml.taxa) for (const name of Object.keys(taxon.attributes)) if (!names.includes(name)) names.push(name);
-    doc.data.dates = { mode: 'none', delimiter: '|', field: -1 };
+    if (!this.before) doc.data.dates = { mode: 'none', delimiter: '|', field: -1 };
     // taxa that have no sequence are in the analysis by being in the table
-    const sequenced = new Set(doc.data.alignments.flatMap((alignment) => alignment.sequences.map((record) => record.label)));
+    const sequenced = new Set([...this.alignmentIds.values()].flatMap((alignment) => alignment.sequences.map((record) => record.label)));
     if (!dates && names.length === 0 && xml.taxa.every((taxon) => sequenced.has(taxon.id))) return;
 
     const columns = ['taxon'];
     const cells: ((id: string) => string)[] = [(id) => id];
-    const unique = (wanted: string): string => {
-      let name = wanted;
-      for (let n = 2; columns.includes(name); n++) name = `${wanted}_${n}`;
-      return name;
-    };
     if (dates) {
       columns.push('date');
       cells.push((id) => dates.get(id) ?? '');
@@ -278,7 +319,7 @@ class Importer {
       const numeric = (part: string): boolean => part === '?' || part === 'NA' || Number.isFinite(Number(part));
       const several = width > 1 && values.every((parts) => parts.length === width && parts.every(numeric));
       if (!several) {
-        const column = unique(name);
+        const column = unique(name, columns);
         columns.push(column);
         cells.push((id) => byId.get(id)?.attributes[name] ?? '');
         this.attributeColumns.set(name, [column]);
@@ -286,17 +327,38 @@ class Importer {
       }
       const made: string[] = [];
       for (let i = 0; i < width; i++) {
-        const column = unique(`${name}.${i + 1}`);
+        const column = unique(`${name}.${i + 1}`, columns);
         columns.push(column);
         made.push(column);
         cells.push((id) => byId.get(id)?.attributes[name]?.split(/\s+/)[i] ?? '');
       }
       this.attributeColumns.set(name, made);
     }
-    this.table = { id: TABLE_ID, name: `${this.stem}_taxa`, columns, rows: xml.taxa.map((taxon) => cells.map((cell) => cell(taxon.id))), keyColumn: 0 };
-    doc.data.tables = [this.table];
-    if (dates) doc.data.dates = { mode: 'column', delimiter: '|', field: -1, table: TABLE_ID, column: 'date' };
+    const tables = doc.data.tables ?? [];
+    const id = numbered('table', tables.map((table) => table.id));
+    this.table = { id, name: `${this.stem}_taxa`, columns, rows: xml.taxa.map((taxon) => cells.map((cell) => cell(taxon.id))), keyColumn: 0 };
+    doc.data.tables = [...tables, this.table];
     if (columns.length > 1) this.loaded.push(msg('import.loaded.table', { name: this.table.name, columns: columns.slice(1) }));
+    if (!dates) return;
+
+    const fromTable = { mode: 'column' as const, delimiter: '|', field: -1, table: id, column: 'date' };
+    if (!this.before) {
+      doc.data.dates = fromTable;
+      doc.timeScale = this.scale;
+      return;
+    }
+    // Where the dates are read from is a setting of the analysis, and stays as it is, unless the analysis
+    // has no dates of its own: it is still to find them, or the way it reads them (that of a template,
+    // chosen before there was any data) finds none in the taxa there now are.
+    const spec = doc.data.dates;
+    const undated = spec.mode === 'auto' || (spec.mode !== 'none' && deriveTaxa(doc.data).taxa.every((taxon) => taxon.date === undefined));
+    if (undated && this.alignmentIds.size > 0) {
+      doc.data.dates = fromTable;
+      // times before the present are read as such: they are not dates of any calendar
+      if (this.scale === 'age') doc.timeScale = 'age';
+    } else if (spec.mode !== 'auto') {
+      this.notLoaded.push(msg('import.data.dates.unused', { table: this.table.name }));
+    }
   }
 
   /**
@@ -305,7 +367,7 @@ class Importer {
    * kept as times after the oldest of them, which gives the same ages again.
    */
   private dateTexts(): Map<string, string> | undefined {
-    const { xml, doc } = this;
+    const { xml } = this;
     const dated = xml.taxa.filter((taxon) => taxon.date);
     if (dated.length === 0) return undefined;
     // taxa that are all of one time are not dated: there is nothing in their dates to load
@@ -325,7 +387,6 @@ class Importer {
       this.notLoaded.push(msg('import.dates.unreadable', { value }));
       return undefined;
     };
-    let scale: TimeScale = 'decimal';
     if (backwards) {
       const ages = dated.map((taxon) => Number(taxon.date?.value));
       const bad = dated.find((_, i) => !Number.isFinite(ages[i]) || ages[i] < 0);
@@ -333,7 +394,7 @@ class Importer {
       const oldest = ages.reduce((a, b) => Math.max(a, b), 0);
       if (parseDate(decimal(oldest)) === null) return unreadable(String(oldest));
       dated.forEach((taxon, i) => texts.set(taxon.id, decimal(oldest - ages[i])));
-      scale = 'age';
+      this.scale = 'age';
       // ages are counted back from the most recent taxon here: a file that counts them from a later time loses that
       const youngest = ages.reduce((a, b) => Math.min(a, b), oldest);
       if (youngest > 0) this.notLoaded.push(msg('import.dates.offset', { youngest }));
@@ -346,20 +407,19 @@ class Importer {
           text = value !== '' && Number.isFinite(n) && n >= 0 ? decimal(n) : '';
         }
         if (parseDate(text) === null) return unreadable(value);
-        if (text.includes('-')) scale = 'calendar';
+        if (text.includes('-')) this.scale = 'calendar';
         texts.set(taxon.id, text);
       }
     }
-    doc.timeScale = scale;
     if (dated.some((taxon) => taxon.date?.uncertainty !== undefined)) this.notLoaded.push(msg('import.dates.uncertainty'));
     if (xml.all('treeModel').some((tree) => elementsOf(tree, 'leafHeight').length > 0)) this.notLoaded.push(msg('import.dates.sampled'));
 
     // the date that stands as the present, where the file gives one in place of the most recent sample
-    const origin = xml.get('origin');
+    const origin = this.before ? undefined : xml.get('origin');
     if (origin?.name === 'date') {
       const value = attr(origin, 'value') ?? '';
       const text = parseDate(value) ? value : Number.isFinite(Number(value)) ? decimal(Number(value)) : '';
-      if (!backwards && parseDate(text) !== null) doc.timeOrigin = text;
+      if (!backwards && parseDate(text) !== null) this.doc.timeOrigin = text;
       xml.use(origin);
     }
     this.dated = true;
@@ -387,31 +447,34 @@ class Importer {
     const inUse = xml.patterns.filter((patterns) => (inLikelihoods.size > 0 ? inLikelihoods.has(patterns.id) : !parts.has(patterns.id)));
     for (const patterns of xml.patterns) xml.use(patterns.element);
 
+    // the names are told apart from each other, and from those of the partitions that the analysis has
+    const bound = doc.partitions.filter((partition) => partition.alignment !== null);
+    const taken = [...bound.map((partition) => partition.name), ...bound.flatMap((partition) => partition.codon?.name ?? [])];
     const names: string[] = [];
+    const distinct = (wanted: string): string => {
+      const name = unique(wanted, [...taken, ...names]);
+      names.push(name);
+      return name;
+    };
     for (const [id, alignment] of this.alignmentIds) {
       const rows = this.rowsOf(inUse.filter((patterns) => patterns.alignment === id), alignment.name);
       const whole = rows.length <= 1 && rows.every((row) => row.sites === undefined);
-      for (const row of rows) {
-        let name = row.name;
-        for (let n = 2; names.includes(name); n++) name = `${row.name}_${n}`;
-        row.name = name;
-        names.push(name);
-      }
+      for (const row of rows) row.name = distinct(row.name);
       if (!whole) alignment.charsets = rows.map((row) => ({ name: row.name, ranges: row.sites ?? [{ from: 1 }] }));
       // a partition of all the sites has the name of its patterns, where they have one
-      attachAlignment(doc, { id: alignment.id, name: rows[0]?.name ?? alignment.name, ...(alignment.charsets ? { charsets: alignment.charsets } : {}) });
+      attachAlignment(doc, { id: alignment.id, name: rows[0]?.name ?? distinct(alignment.name), ...(alignment.charsets ? { charsets: alignment.charsets } : {}) });
       const made = partitionRows(doc).filter((row) => row.alignment === alignment.id);
       rows.forEach((row, i) => {
         const base = made[i];
         if (!base) return;
-        if (row.scheme !== 'none') setRowCodonScheme(doc, base.id, row.scheme);
+        // a partition that the analysis splits by codon position already (a template's) keeps its split
+        if (row.scheme !== 'none' && base.scheme === 'none') setRowCodonScheme(doc, base.id, row.scheme);
         const split = partitionRows(doc).find((candidate) => candidate.id === base.id);
         split?.partitions.forEach((partition, k) => {
           if (row.classes[k]) this.partitionOf.set(row.classes[k].id, partition);
         });
         this.rows.push({ id: base.id, scheme: row.scheme, classes: row.classes });
       });
-      if (rows.length === 0) names.push(alignment.name);
     }
     if (names.length > 0) this.loaded.push(msg('import.loaded.partitions', { count: names.length, names }));
   }
@@ -821,89 +884,131 @@ class Importer {
   // ---- traits -------------------------------------------------------------
 
   private readTraits(): void {
-    const { xml, doc } = this;
+    const { xml } = this;
     const names: string[] = [];
-    const source = (column: string) => ({ kind: 'column' as const, table: TABLE_ID, column });
+    /** The names of the traits of the file that have been looked at. */
+    const seen: string[] = [];
 
     // discrete: a data type of states, the patterns of an attribute of the taxa, and a model of the changes between the states
     for (const patterns of xml.all('attributePatterns')) {
       const name = attr(patterns, 'attribute');
-      const id = attr(patterns, 'id');
       const columns = name === undefined ? undefined : this.attributeColumns.get(name);
       if (name === undefined || !columns || columns.length !== 1) {
         if (name !== undefined) this.notLoaded.push(msg('import.trait.noValues', { name }));
         continue;
       }
-      const trait = addTrait(doc, { name, type: 'discrete', sources: [source(columns[0])], module: 'trait.discrete' });
-      const options = (this.instance(trait.model) as ModelInstance).options;
-      names.push(name);
+      seen.push(name);
       xml.use(patterns, xml.child(patterns, 'generalDataType'));
-
-      const refers = (element: XmlElement): boolean => elementsOf(element).some((child) => (child.name === 'attributePatterns' && xml.idOf(child) === id) || (child.name === 'partition' && refers(child)));
-      const likelihood = ['treeDataLikelihood', 'ancestralTreeLikelihood', 'markovJumpsTreeLikelihood'].flatMap((element) => xml.all(element)).find(refers);
-      if (!likelihood) continue;
-      const holders = [likelihood, ...elementsOf(likelihood, 'partition')];
-      const siteModel = holders.flatMap((holder) => xml.child(holder, 'siteModel') ?? [])[0];
-      const model =
-        (siteModel && xml.inside(siteModel, 'substitutionModel')) ?? holders.flatMap((holder) => elementsOf(holder)).map((child) => xml.resolve(child)).find((child) => /SubstitutionModel$/.test(child.name));
-      options.markovJumps = likelihood.name === 'markovJumpsTreeLikelihood';
-      options.ancestralStates = likelihood.name === 'ancestralTreeLikelihood' || xml.all('trait').some((logged) => attr(logged, 'name') === `${name}.states`);
-      xml.use(likelihood, siteModel, ...elementsOf(likelihood).map((child) => xml.resolve(child)).filter((child) => /BranchRates$/.test(child.name)));
-      if (model?.name === 'generalSubstitutionModel') {
-        xml.use(model);
-        const rates = elementsOf(model, 'rates')[0];
-        const states = elementsOf(xml.child(patterns, 'generalDataType') ?? patterns, 'state').length;
-        const parameter = rates && this.parametersIn(rates)[0];
-        const dimension = Number(parameter ? attr(parameter, 'dimension') : undefined);
-        // a rate for each pair of states, or one for each direction between them
-        const duplicated = rates !== undefined && elementsOf(rates, 'duplicatedParameter').length > 0;
-        const asymmetric = !duplicated && states > 1 && (dimension === states * (states - 1) || (dimension !== (states * (states - 1)) / 2 && attr(model, 'randomizeIndicator') === 'false'));
-        options.structure = asymmetric ? 'asymmetric' : 'symmetric';
-        options.bssvs = elementsOf(model, 'rateIndicator').length > 0;
-      } else if (model?.name === 'glmSubstitutionModel') {
-        this.notLoaded.push(msg('import.glm', { name }));
-      } else if (model) {
-        this.unknown('trait', model, 'trait.discrete');
-      }
+      const trait = this.traitFor(name, 'discrete', columns);
+      if (!trait) continue;
+      names.push(name);
+      if (!this.before) this.readDiscreteModel(trait, patterns);
     }
 
     // continuous: a likelihood of the values of an attribute under a model of diffusion
     for (const likelihood of xml.all('traitDataLikelihood')) {
       const name = attr(likelihood, 'traitName');
       const columns = name === undefined ? undefined : this.attributeColumns.get(name);
-      if (name === undefined || !columns || names.includes(name)) {
-        if (name !== undefined && !names.includes(name)) this.notLoaded.push(msg('import.trait.noValues', { name }));
+      if (name === undefined || !columns || seen.includes(name)) {
+        if (name !== undefined && !seen.includes(name)) this.notLoaded.push(msg('import.trait.noValues', { name }));
         continue;
       }
-      const trait = addTrait(doc, { name, type: 'continuous', sources: columns.map(source), module: 'trait.continuous' });
-      const options = (this.instance(trait.model) as ModelInstance).options;
+      seen.push(name);
+      const trait = this.traitFor(name, 'continuous', columns);
+      if (!trait) continue;
       names.push(name);
-      const diffusion = xml.child(likelihood, 'multivariateDiffusionModel');
-      const branchRates = xml.child(likelihood, 'arbitraryBranchRates');
-      xml.use(likelihood, diffusion, branchRates);
-      const precision = diffusion && xml.inside(diffusion, 'precisionMatrix');
-      xml.use(...xml.all('multivariateWishartPrior').filter((prior) => precision !== undefined && xml.inside(prior, 'data') === precision));
-      options.rates = 'homogeneous';
-      if (branchRates) {
-        const rates = xml.inside(branchRates, 'rates');
-        const prior = xml.all('distributionLikelihood').find((candidate) => rates !== undefined && this.parametersIn(elementsOf(candidate, 'data')[0] ?? candidate).includes(rates));
-        const model = prior && xml.inside(prior, 'distribution');
-        xml.use(prior);
-        if (model?.name === 'logNormalDistributionModel') options.rates = 'lognormal';
-        else if (model?.name === 'onePGammaDistributionModel') options.rates = attr(xml.inside(model, 'shape') ?? model, 'id') !== undefined ? 'gamma' : 'cauchy';
-        else {
-          options.rates = 'cauchy';
-          this.unknown('trait', model ?? branchRates, 'trait.continuous');
-        }
-      }
-      const jitter = elementsOf(likelihood, 'jitter')[0];
-      const [window] = numbers(jitter && attr(jitter, 'window'));
-      options.jitter = jitter && Number.isFinite(window) ? window : 0;
-      const statistics = xml.all('traitDataContinuousDiffusionStatistic').filter((statistic) => attr(statistic, 'traitName') === name);
-      options.latLong = statistics.some((statistic) => attr(statistic, 'displacementScheme') === 'greatCircleDistance');
-      xml.use(...statistics, ...xml.all('correlation'), ...xml.all('matrixInverse'));
+      if (!this.before) this.readContinuousModel(trait, likelihood);
     }
     if (names.length > 0) this.loaded.push(msg('import.loaded.traits', { count: names.length, names }));
+  }
+
+  /**
+   * The trait of the analysis that has the values of a trait of the file: a new one, with the model of a
+   * new trait of its kind. Where the data of the file is added to an analysis that has a trait of that
+   * name, that trait takes the values if it is of the same kind and has none of its own (the trait of a
+   * template, which is waiting for its data); any other is left as it is.
+   */
+  private traitFor(name: string, type: TraitType, columns: string[]): Trait | undefined {
+    const { doc, before } = this;
+    const table = this.table as MetadataTable;
+    const sources = columns.map((column) => ({ kind: 'column' as const, table: table.id, column }));
+    const existing = (doc.traits ?? []).find((trait) => trait.name === name);
+    if (!existing) {
+      // the model that the Traits step gives a new trait
+      const module = before ? this.registry.bySlot('trait').find((candidate) => candidate.traitType === type)?.id : undefined;
+      return addTrait(doc, { name, type, sources, module: module ?? `trait.${type}` });
+    }
+    if (before && existing.type === type && resolveTrait(existing, before.data, before.taxa).values.size === 0) {
+      existing.sources = sources;
+      return existing;
+    }
+    this.notLoaded.push(msg('import.trait.taken', { name, table: table.name, count: columns.length, columns }));
+    return undefined;
+  }
+
+  /** How the states of a discrete trait change: the rates between them, and what is reconstructed of its history. */
+  private readDiscreteModel(trait: Trait, patterns: XmlElement): void {
+    const { xml } = this;
+    const { name } = trait;
+    const id = attr(patterns, 'id');
+    const options = (this.instance(trait.model) as ModelInstance).options;
+    const refers = (element: XmlElement): boolean => elementsOf(element).some((child) => (child.name === 'attributePatterns' && xml.idOf(child) === id) || (child.name === 'partition' && refers(child)));
+    const likelihood = ['treeDataLikelihood', 'ancestralTreeLikelihood', 'markovJumpsTreeLikelihood'].flatMap((element) => xml.all(element)).find(refers);
+    if (!likelihood) return;
+    const holders = [likelihood, ...elementsOf(likelihood, 'partition')];
+    const siteModel = holders.flatMap((holder) => xml.child(holder, 'siteModel') ?? [])[0];
+    const model =
+      (siteModel && xml.inside(siteModel, 'substitutionModel')) ?? holders.flatMap((holder) => elementsOf(holder)).map((child) => xml.resolve(child)).find((child) => /SubstitutionModel$/.test(child.name));
+    options.markovJumps = likelihood.name === 'markovJumpsTreeLikelihood';
+    options.ancestralStates = likelihood.name === 'ancestralTreeLikelihood' || xml.all('trait').some((logged) => attr(logged, 'name') === `${name}.states`);
+    xml.use(likelihood, siteModel, ...elementsOf(likelihood).map((child) => xml.resolve(child)).filter((child) => /BranchRates$/.test(child.name)));
+    if (model?.name === 'generalSubstitutionModel') {
+      xml.use(model);
+      const rates = elementsOf(model, 'rates')[0];
+      const states = elementsOf(xml.child(patterns, 'generalDataType') ?? patterns, 'state').length;
+      const parameter = rates && this.parametersIn(rates)[0];
+      const dimension = Number(parameter ? attr(parameter, 'dimension') : undefined);
+      // a rate for each pair of states, or one for each direction between them
+      const duplicated = rates !== undefined && elementsOf(rates, 'duplicatedParameter').length > 0;
+      const asymmetric = !duplicated && states > 1 && (dimension === states * (states - 1) || (dimension !== (states * (states - 1)) / 2 && attr(model, 'randomizeIndicator') === 'false'));
+      options.structure = asymmetric ? 'asymmetric' : 'symmetric';
+      options.bssvs = elementsOf(model, 'rateIndicator').length > 0;
+    } else if (model?.name === 'glmSubstitutionModel') {
+      this.notLoaded.push(msg('import.glm', { name }));
+    } else if (model) {
+      this.unknown('trait', model, 'trait.discrete');
+    }
+  }
+
+  /** How a continuous trait diffuses: at one rate or at a rate for each branch, and what is made of its values. */
+  private readContinuousModel(trait: Trait, likelihood: XmlElement): void {
+    const { xml } = this;
+    const { name } = trait;
+    const options = (this.instance(trait.model) as ModelInstance).options;
+    const diffusion = xml.child(likelihood, 'multivariateDiffusionModel');
+    const branchRates = xml.child(likelihood, 'arbitraryBranchRates');
+    xml.use(likelihood, diffusion, branchRates);
+    const precision = diffusion && xml.inside(diffusion, 'precisionMatrix');
+    xml.use(...xml.all('multivariateWishartPrior').filter((prior) => precision !== undefined && xml.inside(prior, 'data') === precision));
+    options.rates = 'homogeneous';
+    if (branchRates) {
+      const rates = xml.inside(branchRates, 'rates');
+      const prior = xml.all('distributionLikelihood').find((candidate) => rates !== undefined && this.parametersIn(elementsOf(candidate, 'data')[0] ?? candidate).includes(rates));
+      const model = prior && xml.inside(prior, 'distribution');
+      xml.use(prior);
+      if (model?.name === 'logNormalDistributionModel') options.rates = 'lognormal';
+      else if (model?.name === 'onePGammaDistributionModel') options.rates = attr(xml.inside(model, 'shape') ?? model, 'id') !== undefined ? 'gamma' : 'cauchy';
+      else {
+        options.rates = 'cauchy';
+        this.unknown('trait', model ?? branchRates, 'trait.continuous');
+      }
+    }
+    const jitter = elementsOf(likelihood, 'jitter')[0];
+    const [window] = numbers(jitter && attr(jitter, 'window'));
+    options.jitter = jitter && Number.isFinite(window) ? window : 0;
+    const statistics = xml.all('traitDataContinuousDiffusionStatistic').filter((statistic) => attr(statistic, 'traitName') === name);
+    options.latLong = statistics.some((statistic) => attr(statistic, 'displacementScheme') === 'greatCircleDistance');
+    xml.use(...statistics, ...xml.all('correlation'), ...xml.all('matrixInverse'));
   }
 
   // ---- the chain ----------------------------------------------------------
@@ -1045,6 +1150,29 @@ class Importer {
   }
 }
 
+/** The name that a file gives to what is loaded from it: its own, without the folder it is in or its extension. */
+function stemOf(fileName: string): string {
+  return (
+    fileName
+      .replace(/^.*[\\/]/, '')
+      .replace(/\.[^.]+$/, '')
+      .trim()
+      .replace(/\s+/g, '_') || 'analysis'
+  );
+}
+
+function reportOf(xml: BeastXml, fileName: string, importer: Importer, unread: ImportReport['unread']): ImportReport {
+  return {
+    file: fileName.replace(/^.*[\\/]/, ''),
+    ...(xml.version === undefined ? {} : { version: xml.version }),
+    ...(xml.generator === undefined ? {} : { generator: xml.generator }),
+    loaded: importer.loaded,
+    // a note that several partitions gave rise to is made once
+    notLoaded: importer.notLoaded.filter((note, i, notes) => notes.findIndex((other) => other.toString() === note.toString()) === i),
+    unread,
+  };
+}
+
 /**
  * Make an analysis from a BEAST file. `fileName` names the analysis and its data where the file does
  * not. A file that is not a BEAST file, or one with no taxa, is an error; anything else gives an
@@ -1053,24 +1181,26 @@ class Importer {
 export function importBeastXml(text: string, fileName: string, registry: ModuleRegistry): ImportResult {
   const xml = BeastXml.read(text);
   if (xml.taxa.length === 0) throw new LocalisedError(msg('import.noTaxa'));
-  const stem =
-    fileName
-      .replace(/^.*[\\/]/, '')
-      .replace(/\.[^.]+$/, '')
-      .trim()
-      .replace(/\s+/g, '_') || 'analysis';
-  const importer = new Importer(xml, registry, stem);
+  const importer = new Importer(xml, registry, stemOf(fileName));
   importer.run();
-  return {
-    doc: importer.doc,
-    report: {
-      file: fileName.replace(/^.*[\\/]/, ''),
-      ...(xml.version === undefined ? {} : { version: xml.version }),
-      ...(xml.generator === undefined ? {} : { generator: xml.generator }),
-      loaded: importer.loaded,
-      // a note that several partitions gave rise to is made once
-      notLoaded: importer.notLoaded.filter((note, i, notes) => notes.findIndex((other) => other.toString() === note.toString()) === i),
-      unread: importer.unread(),
-    },
-  };
+  return { doc: importer.doc, report: reportOf(xml, fileName, importer, importer.unread()) };
+}
+
+/**
+ * Add the data of a BEAST file to an analysis, beside the data it has: the taxa, with their dates and
+ * whatever else the file says of them as a table of metadata; the sequences, as partitions; and the
+ * traits. The models and the settings of the analysis are left as they are. The partitions have the
+ * models that those of any alignment added to the analysis have, a trait has the model of a new trait,
+ * and nothing is read of the models of the file, so the report has no elements that were not read.
+ *
+ * The analysis is changed in place: the alignments and the tables are added to `doc.data`, in new
+ * lists. A file that is not a BEAST file, or one with no taxa, is an error, and the analysis is then
+ * as it was.
+ */
+export function addBeastData(doc: AnalysisDocument, text: string, fileName: string, registry: ModuleRegistry): ImportReport {
+  const xml = BeastXml.read(text);
+  if (xml.taxa.length === 0) throw new LocalisedError(msg('import.noTaxa'));
+  const importer = new Importer(xml, registry, stemOf(fileName), doc);
+  importer.addData();
+  return reportOf(xml, fileName, importer, []);
 }

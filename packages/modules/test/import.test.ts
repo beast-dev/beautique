@@ -21,7 +21,7 @@ import {
   type ImportReport,
   type ModelInstance,
 } from '@beautique/core';
-import { createRegistry, defaultTemplate, importBeastXml } from '../src/index';
+import { addBeastData, createRegistry, defaultTemplate, findTemplate, importBeastXml } from '../src/index';
 
 const registry = createRegistry();
 
@@ -659,5 +659,252 @@ describe('other BEAST files', () => {
     expect(message('<beast version="10.5.0"><mcmc/></beast>')).toBe('The BEAST file has no taxa');
     expect(message('>A\nACGT\n')).toBe('Not an XML file: line 1 is not part of an element');
     expect(message('<beast><taxa id="taxa"><taxon id="a"/></taxa>')).toBe('The XML cannot be read: the element "beast" that starts on line 1 is never closed');
+  });
+});
+
+describe('the data of a BEAST file, added to an analysis', () => {
+  /** A file with something of every kind of data, and models and settings that are not those of a new analysis. */
+  function file(): string {
+    const doc = project();
+    setInstanceModule(doc, 'substitution', 'substitution.gtr');
+    setInstanceModule(doc, 'clock', 'clock.uncorrelated');
+    setInstanceModule(doc, 'treePrior', 'treePrior.skygrid');
+    setCodonScheme(doc, doc.data.alignments[0], '12+3');
+    setCodonLinks(doc, partitionRows(doc)[0].id, { substitution: true });
+    addTrait(doc, { name: 'country', type: 'discrete', sources: [{ kind: 'column', table: 'table-1', column: 'country' }], module: 'trait.discrete' });
+    const sources = ['lat', 'long'].map((column) => ({ kind: 'column' as const, table: 'table-1', column }));
+    addTrait(doc, { name: 'place', type: 'continuous', sources, module: 'trait.continuous' });
+    set(doc, { 'models.trait-country.structure': 'asymmetric', 'models.trait-place.rates': 'lognormal', 'mcmc.chainLength': 2000000 });
+    doc.taxonSets = [{ id: 's1', name: 'Guinea', taxa: ['A', 'B'], monophyletic: true }];
+    doc.timeScale = 'decimal';
+    expect(errorsOf(doc)).toEqual([]);
+    return generate(doc, registry).xml as string;
+  }
+
+  /** The models of an analysis: what each is, and its options. */
+  const models = (doc: AnalysisDocument) => Object.fromEntries(doc.components.map((c) => [c.id, [c.module, c.options]]));
+
+  it('gives an analysis its taxa, its sequences as partitions and its traits, and none of its models or settings', () => {
+    const doc = defaultTemplate();
+    const fresh = defaultTemplate();
+    const report = addBeastData(doc, file(), 'folder/ebola.xml', registry);
+
+    expect(doc.kind).toBe('project');
+    expect(doc.data.alignments).toEqual([
+      {
+        id: 'alignment-1',
+        name: 'genomes',
+        dataType: 'nucleotide',
+        labelRule: { delimiter: '', keyField: 'label' },
+        sequences: project().data.alignments[0].sequences,
+      },
+    ]);
+    expect(doc.data.tables).toMatchObject([{ id: 'table-1', name: 'ebola_taxa', columns: ['taxon', 'date', 'country', 'place.1', 'place.2'], keyColumn: 0 }]);
+    expect(doc.data.tables?.[0].rows[2]).toEqual(['C|Liberia|2014-09-30', '2014.74521', 'Liberia', '6.3', '-10.8']);
+    // an analysis that was still to find its dates has those of the file
+    expect(doc.data.dates).toEqual({ mode: 'column', delimiter: '|', field: -1, table: 'table-1', column: 'date' });
+
+    // the partition is split by codon position as it is in the file; what its positions share is a choice of model
+    expect(partitionRows(doc).map((row) => [row.name, row.alignment, row.scheme, row.links])).toEqual([
+      ['genomes', 'alignment-1', '12+3', { substitution: false, frequencies: false, heterogeneity: false }],
+    ]);
+    expect(doc.traits).toEqual([
+      { id: 'trait-country', name: 'country', type: 'discrete', sources: [{ kind: 'column', table: 'table-1', column: 'country' }], model: 'trait-country' },
+      {
+        id: 'trait-place',
+        name: 'place',
+        type: 'continuous',
+        sources: [
+          { kind: 'column', table: 'table-1', column: 'place.1' },
+          { kind: 'column', table: 'table-1', column: 'place.2' },
+        ],
+        model: 'trait-place',
+      },
+    ]);
+
+    // the models are those of a new analysis, and the traits have the models of new traits
+    expect(models(doc)).toEqual({
+      ...models(fresh),
+      'substitution-2': ['substitution.hky', {}],
+      'siteHeterogeneity-2': ['siteHeterogeneity.gamma', {}],
+      'trait-country': ['trait.discrete', {}],
+      'trait-place': ['trait.continuous', {}],
+    });
+    for (const key of ['name', 'mcmc', 'tree', 'parameters', 'operators', 'taxonSets', 'timelines', 'timeScale', 'timeOrigin', 'template'] as const) {
+      expect(doc[key], key).toEqual(fresh[key]);
+    }
+    expect(doc.data.taxonIdStyle).toBe(fresh.data.taxonIdStyle);
+
+    expect(report).toEqual({
+      file: 'ebola.xml',
+      version: expect.any(String),
+      generator: expect.stringMatching(/^BEAUtique v/),
+      loaded: expect.any(Array),
+      notLoaded: [],
+      unread: [],
+    });
+    expect(loaded(report)).toEqual([
+      '4 taxa, 4 with a date',
+      'The alignment "genomes": 4 sequences of 12 sites',
+      'A table of what the file says of each taxon, "ebola_taxa": date, country, place.1 and place.2',
+      '1 partition: genomes',
+      '2 traits: country and place',
+    ]);
+
+    expect(errorsOf(doc)).toEqual([]);
+    const xml = generate(doc, registry).xml as string;
+    expect(xml).toContain('<HKYModel id="CP1+2.hky">');
+    expect(xml).toContain('<strictClockBranchRates id="branchRates">');
+    expect(xml).toContain('chainLength="10000000"');
+    expect(xml).not.toMatch(/gtrModel|discretizedBranchRates|gmrfSkyGridLikelihood|monophylyStatistic/);
+  });
+
+  it('adds to the data that an analysis has, and leaves its models and settings as they are', () => {
+    const doc = bindData(defaultTemplate(), [alignmentFromText(NEXUS, 'alignment-1', 'genes')]);
+    setInstanceModule(doc, 'substitution', 'substitution.gtr');
+    set(doc, { 'mcmc.chainLength': 5000000 });
+    const before = structuredClone(doc);
+    const report = addBeastData(doc, file(), 'genomes.xml', registry);
+
+    expect(doc.data.alignments.map((a) => [a.id, a.name, a.sequences.length])).toEqual([
+      ['alignment-1', 'genes', 3],
+      ['alignment-2', 'genomes', 4],
+    ]);
+    expect(partitionRows(doc).map((row) => [row.name, row.alignment, row.scheme])).toEqual([
+      ['first', 'alignment-1', 'none'],
+      ['second', 'alignment-1', 'none'],
+      ['genomes', 'alignment-2', '12+3'],
+    ]);
+    // what was there is as it was: the partitions, their models, the settings, and where the dates are read from
+    expect(doc.partitions.slice(0, 2)).toEqual(before.partitions);
+    expect(models(doc)).toMatchObject(models(before));
+    expect(doc.mcmc).toEqual(before.mcmc);
+    expect(doc.data.dates).toEqual({ mode: 'labelField', delimiter: '|', field: -1 });
+    expect(doc.timeScale).toBe(before.timeScale);
+    // the new partitions have the models that those of any new alignment have: copies of those of the first
+    expect(doc.partitions.slice(2).map((p) => [p.name, doc.components.find((c) => c.id === p.substitution)?.module, p.clock])).toEqual([
+      ['genomes.CP1+2', 'substitution.gtr', 'clock'],
+      ['genomes.CP3', 'substitution.gtr', 'clock'],
+    ]);
+    expect(notes(report)).toEqual([
+      'The dates of the taxa: they are in the "date" column of the table "genomes_taxa", and the analysis is not set to read its dates from there',
+    ]);
+    expect(errorsOf(doc)).toEqual([]);
+
+    // the same file again: its alignment and its partition are told apart from those there are, and the traits are there already
+    const again = addBeastData(doc, file(), 'genomes.xml', registry);
+    expect(doc.data.alignments.map((a) => [a.id, a.name])).toEqual([
+      ['alignment-1', 'genes'],
+      ['alignment-2', 'genomes'],
+      ['alignment-3', 'alignment'],
+    ]);
+    expect(doc.data.tables?.map((t) => t.id)).toEqual(['table-1', 'table-2']);
+    expect(partitionRows(doc).map((row) => row.name)).toEqual(['first', 'second', 'genomes', 'alignment']);
+    expect(doc.traits?.map((t) => [t.name, t.sources.map((source) => (source.kind === 'column' ? source.table : ''))])).toEqual([
+      ['country', ['table-1']],
+      ['place', ['table-1', 'table-1']],
+    ]);
+    expect(loaded(again)).not.toContain('2 traits: country and place');
+    expect(notes(again)).toEqual([
+      'The dates of the taxa: they are in the "date" column of the table "genomes_taxa", and the analysis is not set to read its dates from there',
+      'The trait "country": the analysis has a trait of that name, which is left as it is. The values of the file are in the column country of the table "genomes_taxa"',
+      'The trait "place": the analysis has a trait of that name, which is left as it is. The values of the file are in the columns place.1 and place.2 of the table "genomes_taxa"',
+    ]);
+    expect(errorsOf(doc)).toEqual([]);
+  });
+
+  /** A file whose taxa have nothing in their names: their dates and their places are in the file alone. */
+  function plain(): string {
+    const template = defaultTemplate();
+    template.data.tables = [parseTable('taxon,when,location\na,2001.5,north\nb,2003.25,south\nc,2004.0,north\n', 'table-1', 'about')];
+    const doc = bindData(template, [alignmentFromFasta('>a\nACGTAC\n>b\nACGTAA\n>c\nACTTAA\n', 'alignment-1', 'plain')]);
+    doc.data.dates = { mode: 'column', delimiter: '|', field: -1, table: 'table-1', column: 'when' };
+    addTrait(doc, { name: 'location', type: 'discrete', sources: [{ kind: 'column', table: 'table-1', column: 'location' }], module: 'trait.discrete' });
+    set(doc, { 'models.trait-location.structure': 'asymmetric' });
+    expect(errorsOf(doc)).toEqual([]);
+    return generate(doc, registry).xml as string;
+  }
+
+  it('gives a template the data it is waiting for: the values of its trait, and its dates', () => {
+    const doc = findTemplate('discrete-phylogeography')?.make() as AnalysisDocument;
+    // the template reads the place and the date of each taxon from its name
+    expect(doc.data.dates.mode).toBe('labelField');
+    expect(doc.traits?.[0].sources).toEqual([{ kind: 'labelField', delimiter: '|', field: 1 }]);
+    const design = structuredClone(models(doc));
+    const report = addBeastData(doc, plain(), 'plain.xml', registry);
+
+    expect(doc.traits).toEqual([
+      { id: 'trait-location', name: 'location', type: 'discrete', sources: [{ kind: 'column', table: 'table-1', column: 'location' }], model: 'trait-location' },
+    ]);
+    expect(doc.data.dates).toEqual({ mode: 'column', delimiter: '|', field: -1, table: 'table-1', column: 'date' });
+    // the models are the template's: that of the trait is not the one in the file
+    expect(models(doc)).toEqual(design);
+    expect(loaded(report)).toContain('1 trait: location');
+    expect(notes(report)).toEqual([]);
+    expect(errorsOf(doc)).toEqual([]);
+  });
+
+  it('leaves a trait that has values, and dates that are read, as they are', () => {
+    // the names of these taxa have their places and their dates, as the template expects
+    const doc = bindData(findTemplate('discrete-phylogeography')?.make() as AnalysisDocument, [alignmentFromFasta(FASTA, 'alignment-1', 'genomes')]);
+    const report = addBeastData(doc, plain().replaceAll('north', 'Guinea').replaceAll('south', 'Liberia'), 'plain.xml', registry);
+    expect(doc.traits?.map((t) => [t.name, t.sources])).toEqual([['location', [{ kind: 'labelField', delimiter: '|', field: 1 }]]]);
+    expect(doc.data.dates).toEqual({ mode: 'labelField', delimiter: '|', field: -1 });
+    expect(notes(report)).toEqual([
+      'The dates of the taxa: they are in the "date" column of the table "plain_taxa", and the analysis is not set to read its dates from there',
+      'The trait "location": the analysis has a trait of that name, which is left as it is. The values of the file are in the column location of the table "plain_taxa"',
+    ]);
+    // the taxa of the file are in the analysis, which has still to be told their dates
+    expect(generate(doc, registry).taxa.map((t) => t.id)).toEqual(['A|Guinea|2014-03-01', 'B|Guinea|2014-06-15', 'C|Liberia|2014-09-30', 'D|Liberia|2015-01-20', 'a', 'b', 'c']);
+    expect(errorsOf(doc)).toContain('No date could be read from 3 of 7 taxon labels (a, b, c)');
+  });
+
+  it('keeps the codon positions that a template splits its partition by', () => {
+    const doc = findTemplate('coding-skygrid')?.make() as AnalysisDocument;
+    const scheme = partitionRows(doc)[0].scheme;
+    const written = project();
+    setCodonScheme(written, written.data.alignments[0], scheme === '12+3' ? '1+2+3' : '12+3');
+    addBeastData(doc, generate(written, registry).xml as string, 'coding.xml', registry);
+    expect(partitionRows(doc).map((row) => [row.alignment, row.scheme])).toEqual([['alignment-1', scheme]]);
+    expect(errorsOf(doc)).toEqual([]);
+  });
+
+  it('reads times before the present as such, in an analysis that had no dates', () => {
+    const doc = defaultTemplate();
+    const report = addBeastData(doc, OLD, 'old.xml', registry);
+    expect(doc.timeScale).toBe('age');
+    expect(doc.data.dates).toMatchObject({ mode: 'column', table: 'table-1', column: 'date' });
+    expect(doc.data.alignments.map((a) => [a.name, a.sequences.length])).toEqual([['alignment', 3]]);
+    // a taxon that has no sequence is in the analysis by being in the table
+    expect(doc.data.tables?.[0].rows.map((row) => row[0])).toEqual(['a', 'b', 'c', 'd']);
+    // nothing is said of the models of the file, or of what version of BEAST it is for
+    expect(notes(report)).toEqual(['The alignment "proteins": its data are of the type "amino acid", and only nucleotide sequences are loaded']);
+    expect(report.unread).toEqual([]);
+    expect(doc.taxonSets ?? []).toEqual([]);
+    expect(doc.mcmc).toEqual(defaultTemplate().mcmc);
+
+    // an analysis whose dates are dates keeps its time scale
+    const dated = project();
+    addBeastData(dated, OLD, 'old.xml', registry);
+    expect(dated.timeScale).toBeUndefined();
+    expect(dated.data.dates.mode).toBe('labelField');
+  });
+
+  it('adds the taxa of a file that has no sequences, and leaves the dates to be found with the sequences', () => {
+    const doc = defaultTemplate();
+    const report = addBeastData(doc, OLD.replace(/<alignment[\s\S]*<\/alignment>/, ''), 'old.xml', registry);
+    expect(doc.kind).toBe('template');
+    expect(doc.data.alignments).toEqual([]);
+    expect(doc.data.tables?.[0].columns).toEqual(['taxon', 'date', 'host', 'where.1', 'where.2']);
+    expect(doc.data.dates.mode).toBe('auto');
+    expect(notes(report)).toEqual(['Sequences: none were loaded from the file']);
+  });
+
+  it('refuses a file that is not a BEAST file, and leaves the analysis as it was', () => {
+    const doc = project();
+    const before = structuredClone(doc);
+    expect(() => addBeastData(doc, '<html><body/></html>', 'page.xml', registry)).toThrow('Not a BEAST file: its root element is "html", not "beast"');
+    expect(() => addBeastData(doc, '<beast version="10.5.0"><mcmc/></beast>', 'empty.xml', registry)).toThrow('The BEAST file has no taxa');
+    expect(doc).toEqual(before);
   });
 });

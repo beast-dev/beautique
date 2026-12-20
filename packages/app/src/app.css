@@ -1800,9 +1800,15 @@ pre.command {
   -webkit-user-select: text;
 }
 
-/* what was made of a BEAST file that was loaded: lists of what was and was not loaded */
+/* what was made of a BEAST file that was loaded, and what was loaded from files of data: lists of what was and was not loaded */
 .import-report h3 {
   margin: 0.7rem 0 0.25rem;
+}
+.import-report h4 {
+  margin: 0.35rem 0 0.15rem;
+  font-size: inherit;
+  font-weight: 600;
+  color: var(--muted);
 }
 .import-report ul {
   margin: 0;

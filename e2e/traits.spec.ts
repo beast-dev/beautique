@@ -273,6 +273,8 @@ test('the table of taxa of the Data step shows chosen metadata columns, and excl
   await page.locator('.dropzone input[type=file]').setInputFiles(FASTA);
   await expect(rows).toHaveCount(71);
   await expect(headings).toHaveText(['Label', 'Field 1', 'Field 2', 'Field 3', 'Field 4', 'Status']);
+  // the list of what was loaded is put away, which leaves the page to the tables
+  await main.getByRole('button', { name: 'Dismiss this list' }).click();
   // dragging over the rows and out of the table selects rows, and none of the text of the page
   const from = (await rows.nth(1).boundingBox())!;
   const to = (await rows.nth(4).boundingBox())!;
@@ -406,4 +408,20 @@ test('files of different kinds chosen together are all imported', async ({ page 
   await expect(main.getByRole('cell', { name: 'YFV', exact: true })).toBeVisible();
   await expect(main.getByText('71 taxa in total')).toBeVisible();
   await expect(main.getByRole('alert')).toBeVisible();
+  // what was loaded from each file is said in outline; the file that could not be read is not among them
+  const loaded = main.getByRole('region', { name: 'Files loaded' });
+  await expect(loaded.getByRole('heading', { level: 3 })).toHaveText(['YFV_metadata.tsv', 'YFV.fasta']);
+  await expect(loaded.getByRole('listitem')).toHaveText([
+    'The table of metadata "YFV_metadata": 71 rows and 5 columns',
+    'The alignment "YFV": 71 sequences of 654 sites',
+    '1 partition: YFV',
+  ]);
+  // a NEXUS file says the partitions that its character sets were made; the list is of the files last loaded
+  const nexus = '#NEXUS\nbegin data;\ndimensions ntax=2 nchar=6;\nformat datatype=dna;\nmatrix\nA ACGTAC\nB ACGTAA\n;\nend;\nbegin sets;\ncharset first = 1-3;\ncharset second = 4-6;\nend;\n';
+  await page.locator('.dropzone input[type=file]').setInputFiles({ name: 'two genes.nex', mimeType: 'text/plain', buffer: Buffer.from(nexus) });
+  const one = main.getByRole('region', { name: 'File loaded' });
+  await expect(one.getByRole('heading', { level: 3 })).toHaveText(['two genes.nex']);
+  await expect(one.getByRole('listitem')).toHaveText(['The alignment "two_genes": 2 sequences of 6 sites', '2 partitions: first and second']);
+  await one.getByRole('button', { name: 'Dismiss this list' }).click();
+  await expect(main.getByRole('region', { name: /loaded/ })).toHaveCount(0);
 });

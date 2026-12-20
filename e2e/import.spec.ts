@@ -195,3 +195,113 @@ test('a BEAST file from elsewhere gives its data, and says what was not made any
 
   expect(problems).toEqual([]);
 });
+
+test('add the data of a BEAST file to an analysis from the Data step: its taxa, sequences and traits, and none of its models', async ({ page }) => {
+  const problems = watchConsole(page);
+  const dir = mkdtempSync(join(tmpdir(), 'beautique-import-'));
+
+  // an analysis whose models and settings are not those of a new one
+  const written = join(dir, 'yfv.xml');
+  const design = [
+    ['--discrete-trait', 'country=country'],
+    ['--continuous-trait', 'place=latitude,longitude'],
+    ['--codon', '1+2+3'],
+    ['--codon-link', 'substitution'],
+    ['--clade', 'Americas=Brazil|Peru|Trinidad|Venezuela|Colombia|Ecuador|Bolivia|Panama'],
+    ['-s', 'models.substitution.module=substitution.gtr'],
+    ['-s', 'models.clock.module=clock.uncorrelated'],
+    ['-s', 'models.treePrior.module=treePrior.skygrid'],
+    ['-s', 'models.trait-country.structure=asymmetric'],
+    ['-s', 'mcmc.chainLength=2000000'],
+    ['-n', 'Yellow fever'],
+  ].flat();
+  execFileSync('node', [CLI, 'generate', '-d', FASTA, '--metadata', METADATA, ...design, '-o', written]);
+
+  await page.goto('/');
+  const main = page.getByRole('main');
+  await go(page, 'Data');
+  await expect(main.getByText('Choose FASTA, NEXUS, CSV, TSV or BEAST XML files')).toBeVisible();
+  await page.locator('.dropzone input[type=file]').setInputFiles(written);
+
+  // the data are there, in the Data step, with what was loaded from the file in outline, as for any file of data
+  await expect(page.getByRole('heading', { name: 'Data', level: 1 })).toBeVisible();
+  const report = main.getByRole('region', { name: 'File loaded' });
+  await expect(report.getByRole('heading', { level: 3 })).toHaveText(['yfv.xml']);
+  await expect(report.getByRole('listitem')).toHaveText([
+    '71 taxa, 71 with a date',
+    'The alignment "YFV": 71 sequences of 654 sites',
+    'A table of what the file says of each taxon, "yfv_taxa": date, country, place.1 and place.2',
+    '1 partition: YFV',
+    '2 traits: country and place',
+  ]);
+  await expect(report.getByRole('heading', { name: 'Not loaded' })).toHaveCount(0);
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'data-report.png'), fullPage: true });
+  await expect(page.locator('.doc-name')).toHaveText('yfv');
+  await expect(main.getByRole('cell', { name: 'YFV', exact: true })).toBeVisible();
+  await expect(main.getByRole('cell', { name: 'yfv_taxa', exact: true })).toBeVisible();
+  await expect(page.getByText('71 taxa in total')).toBeVisible();
+  await expect(page.getByRole('navigation').getByTitle('Problems to fix')).toHaveCount(0);
+
+  // the models and the settings are those of a new analysis
+  const preview = page.getByLabel('XML preview');
+  await expect(preview).toContainText('<HKYModel id="CP1.hky">');
+  await expect(preview).toContainText('<strictClockBranchRates id="branchRates">');
+  await expect(preview).toContainText('chainLength="10000000"');
+  await expect(preview).not.toContainText('gtrModel');
+  await expect(preview).not.toContainText('gmrfSkyGridLikelihood');
+  await expect(preview).not.toContainText('monophylyStatistic');
+
+  // the partition is split as it is in the file, its positions sharing nothing; the traits are traits, and the dates are read
+  await go(page, 'Partitions');
+  await expect(page.getByLabel('Partition into codon positions')).toHaveValue('1+2+3');
+  await expect(page.getByLabel('Unlink substitution rate parameters across codon positions')).toBeChecked();
+  await go(page, 'Tip dates');
+  await expect(page.getByText('71 of 71 taxa dated, from 1940.000 to 2009.000')).toBeVisible();
+  await go(page, 'Traits');
+  await expect(main.getByRole('button', { name: 'country', exact: true })).toBeVisible();
+  await expect(main.getByRole('button', { name: 'place', exact: true })).toBeVisible();
+  await go(page, 'Taxon sets');
+  await expect(main.getByText('Americas')).toHaveCount(0);
+
+  // the command line makes the same file of the data, given as data
+  const fromApp = join(dir, 'app.xml');
+  await go(page, 'Generate');
+  await saveDownload(page, 'Download yfv.xml', fromApp);
+  const fromCli = join(dir, 'cli.xml');
+  const said = execFileSync('node', [CLI, 'generate', '-d', written, '-o', fromCli], { stdio: 'pipe', encoding: 'utf8' });
+  expect(said).toBe('');
+  expect(readFileSync(fromApp, 'utf8')).toBe(readFileSync(fromCli, 'utf8'));
+
+  // another file is added to what there is: where the dates are read from is as it was, which is said with what was loaded
+  await go(page, 'Data');
+  await expect(report).toBeVisible();
+  await page.locator('.dropzone input[type=file]').setInputFiles(BEAUTI);
+  await expect(report.getByRole('heading', { level: 3 })).toHaveText(['beauti-10.5.xml']);
+  await expect(report.getByRole('heading', { name: 'Not loaded' })).toBeVisible();
+  await expect(report.getByRole('listitem')).toHaveText([
+    '6 taxa, 6 with a date',
+    'The alignment "beauti-10.5": 6 sequences of 60 sites',
+    'A table of what the file says of each taxon, "beauti-10.5_taxa": date',
+    '1 partition: beauti-10.5',
+    'The dates of the taxa: they are in the "date" column of the table "beauti-10.5_taxa", and the analysis is not set to read its dates from there',
+  ]);
+  await expect(page.locator('.doc-name')).toHaveText('yfv');
+  await expect(page.getByText('77 taxa in total')).toBeVisible();
+  await expect(main.getByRole('cell', { name: 'YFV', exact: true })).toBeVisible();
+  await expect(main.getByRole('cell', { name: 'beauti-10.5', exact: true })).toBeVisible();
+  // the new taxa have dates in the file, and the analysis asks where theirs are to be read from
+  await expect(preview).toContainText('No date could be read for 6 of 77 taxa (WG007_Hs_31.82_106.56_2005.59,');
+  await go(page, 'Tip dates');
+  await expect(page.getByText('71 of 77 taxa dated')).toBeVisible();
+
+  // XML that is not a BEAST file is refused, and what is loaded stays; the list of what was loaded is put away when it is dismissed
+  await go(page, 'Data');
+  await page.locator('.dropzone input[type=file]').setInputFiles({ name: 'page.xml', mimeType: 'text/xml', buffer: Buffer.from('<html><body/></html>') });
+  await expect(main.getByRole('alert')).toHaveText(/Not a BEAST file: its root element is "html", not "beast"/);
+  await expect(page.getByText('77 taxa in total')).toBeVisible();
+  await expect(report.getByRole('heading', { level: 3 })).toHaveText(['beauti-10.5.xml']);
+  await report.getByRole('button', { name: 'Dismiss this list' }).click();
+  await expect(main.getByRole('region')).toHaveCount(0);
+
+  expect(problems).toEqual([]);
+});

@@ -262,6 +262,9 @@ export const fr: CoreCatalog = {
   'import.dataType': 'L’alignement « {id} » : ses données sont de type « {type} », et seules les séquences nucléotidiques sont chargées',
   'import.ragged': 'L’alignement « {id} » : ses séquences n’ont pas toutes la même longueur',
   'import.noSequences': 'Séquences : aucune n’a été chargée, l’analyse ne contient donc que les taxons',
+  'import.data.noSequences': 'Séquences : aucune n’a été chargée depuis le fichier',
+  'import.data.dates.unused':
+    'Les dates des taxons : elles sont dans la colonne « date » de la table « {table} », et l’analyse n’est pas réglée pour y lire ses dates',
   'import.dates.units': 'Les dates des taxons : elles sont exprimées en {units}, et seules les dates en années sont chargées',
   'import.dates.mixed': 'Les dates des taxons : certaines sont des dates et d’autres des temps avant le présent',
   'import.dates.unreadable': 'Les dates des taxons : « {value} » ne peut pas être lu comme une date',
@@ -278,6 +281,8 @@ export const fr: CoreCatalog = {
   'import.manyTrees': 'Le fichier contient {count} arbres : l’analyse a un seul arbre pour toutes les partitions',
   'import.glm': 'Les prédicteurs du trait « {name} » (un modèle linéaire généralisé) : ses taux sont ceux d’un nouveau trait',
   'import.trait.noValues': 'Le trait « {name} » : les taxons n’ont pas de valeurs pour lui dans le fichier',
+  'import.trait.taken':
+    'Le trait « {name} » : l’analyse a déjà un trait de ce nom, qui est laissé tel quel. Les valeurs du fichier sont dans {count, plural, one {la colonne} other {les colonnes}} {columns} de la table « {table} »',
   'import.operators': 'Les opérateurs, avec leurs poids et leurs réglages : l’analyse a les siens',
   'import.priors.other':
     '{count, plural, one {Le prior} other {Les priors}} sur {parameters} : l’analyse n’a {count, plural, one {aucun paramètre de ce nom} other {aucun paramètre de ces noms}}',
@@ -289,7 +294,9 @@ export const fr: CoreCatalog = {
   'import.loaded.alignment':
     'L’alignement « {name} » : {sequences, plural, one {# séquence} other {# séquences}} de {sites, plural, one {# site} other {# sites}}',
   'import.loaded.partitions': '{count, plural, one {# partition :} other {# partitions :}} {names}',
-  'import.loaded.table': 'Un tableau de ce que le fichier dit de chaque taxon, « {name} » : {columns}',
+  'import.loaded.table': 'Une table de ce que le fichier dit de chaque taxon, « {name} » : {columns}',
+  'import.loaded.metadata':
+    'La table de métadonnées « {name} » : {rows, plural, one {# ligne} other {# lignes}} et {columns, plural, one {# colonne} other {# colonnes}}',
   'import.loaded.taxonSets': '{count, plural, one {# ensemble de taxons :} other {# ensembles de taxons :}} {names}',
   'import.loaded.timelines': '{count, plural, one {# timeline :} other {# timelines :}} {names}',
   'import.loaded.traits': '{count, plural, one {# trait :} other {# traits :}} {names}',

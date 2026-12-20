@@ -8,8 +8,9 @@ import {
   addTrait,
   alignmentFromText,
   assertDocument,
-  bindData,
+  attachAlignment,
   deriveTaxa,
+  detectDateSpec,
   generate,
   listSettings,
   looksLikeTable,
@@ -50,6 +51,7 @@ import {
   type TimeScale,
 } from '@beautique/core';
 import {
+  addBeastData,
   builtinTemplates,
   createRegistry,
   type BuiltinTemplate,
@@ -75,7 +77,10 @@ Usage:
 Options for generate:
   -t, --template <name>     A built-in template (see "templates"), or a template or project
                             file (JSON). Default: the template called "default"
-  -d, --data <file>         Aligned sequences (FASTA or NEXUS); repeat for several files
+  -d, --data <file>         Aligned sequences (FASTA or NEXUS), or a BEAST XML file for the data
+                            in it: its taxa with their dates, its sequences as the partitions
+                            they are in the file, and its traits (its models and settings are
+                            not read: see "import"); repeat for several files
       --metadata <file>     A table of metadata about the taxa (CSV or TSV with a header row;
                             the first column identifies the taxon); repeatable
       --discrete-trait <name=source>    Analyse a trait with discrete states. The source is the
@@ -136,7 +141,8 @@ Options for import:
   import loads the data of a BEAST XML file (taxa, dates, sequences, partitions, taxon sets,
   the values of traits) and the models in it that it recognises, and says what it did not load.
   The project is not a copy of the analysis in the file: open it in the app, or give it to
-  "generate" with --template, to carry on from it.
+  "generate" with --template, to carry on from it. To use only the data of a BEAST file, with
+  the models of a template, give the file to "generate" with --data.
 `;
 
 class UsageError extends Error {}
@@ -477,19 +483,38 @@ async function main(argv: string[]): Promise<number> {
 
   if (command !== 'generate') throw new UsageError(`Unknown command "${command}"`);
 
-  const fastaPaths = [...(values.data ?? []), ...(values.fasta ?? [])];
+  const dataPaths = [...(values.data ?? []), ...(values.fasta ?? [])];
   let doc = await loadDocument(values.template);
-  if (fastaPaths.length > 0) {
-    const alignments = [];
-    for (const [i, path] of fastaPaths.entries()) {
-      const name = basename(path, extname(path));
-      alignments.push(alignmentFromText(await readFile(path, 'utf8'), `alignment-${i + 1}`, name));
-    }
+  if (dataPaths.length > 0) {
     if (doc.data.alignments.length > 0) {
       throw new UsageError('The project already contains sequence data; --data can only be used with a template');
     }
-    if (doc.name === 'analysis' && !values.name) doc.name = alignments[0].name;
-    doc = bindData(doc, alignments);
+    // each file is added in turn: an alignment, or the data of a BEAST file
+    doc = structuredClone(doc);
+    doc.kind = 'project';
+    for (const path of dataPaths) {
+      const text = await readFile(path, 'utf8');
+      const name = basename(path, extname(path));
+      const had = doc.data.alignments.length;
+      if (/\.xml$/i.test(path) || /^\s*</.test(text)) {
+        try {
+          console.error(describeImport(addBeastData(doc, text, path, registry)));
+        } catch (e) {
+          throw new FileError(path, errorText(e));
+        }
+      } else {
+        let n = 1;
+        while (doc.data.alignments.some((a) => a.id === `alignment-${n}`)) n++;
+        const alignment = alignmentFromText(text, `alignment-${n}`, name);
+        attachAlignment(doc, alignment);
+        doc.data.alignments = [...doc.data.alignments, alignment];
+      }
+      // the analysis is named after the first file that gave it sequences
+      if (had === 0 && doc.data.alignments.length > 0 && doc.name === 'analysis' && !values.name) doc.name = name;
+    }
+    if (doc.data.dates.mode === 'auto') {
+      doc.data.dates = detectDateSpec(doc.data.alignments.flatMap((a) => a.sequences.map((s) => s.label)));
+    }
   } else if (doc.data.alignments.length === 0) {
     throw new UsageError('No sequence data: give at least one --data file');
   }
@@ -553,7 +578,7 @@ async function main(argv: string[]): Promise<number> {
   if (values.name) setSetting(doc, registry, 'name', values.name);
   const given = new Set<string>([...(values.name ? ['name'] : []), ...applySettings(doc, registry, values.set ?? [])]);
 
-  const unanswered = (values.template && fastaPaths.length > 0 ? (doc.template?.ask ?? []) : []).filter((path) => !given.has(path));
+  const unanswered = (values.template && dataPaths.length > 0 ? (doc.template?.ask ?? []) : []).filter((path) => !given.has(path));
   if (unanswered.length > 0) {
     console.error(`Note: using the template's values for: ${unanswered.join(', ')}`);
   }

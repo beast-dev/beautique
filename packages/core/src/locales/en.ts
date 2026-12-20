@@ -276,6 +276,8 @@ export const en = {
   'import.dataType': 'The alignment "{id}": its data are of the type "{type}", and only nucleotide sequences are loaded',
   'import.ragged': 'The alignment "{id}": its sequences are not all the same length',
   'import.noSequences': 'Sequences: none were loaded, so the analysis has only the taxa',
+  'import.data.noSequences': 'Sequences: none were loaded from the file',
+  'import.data.dates.unused': 'The dates of the taxa: they are in the "date" column of the table "{table}", and the analysis is not set to read its dates from there',
   'import.dates.units': 'The dates of the taxa: they are in {units}, and only dates in years are loaded',
   'import.dates.mixed': 'The dates of the taxa: some are dates and others are times before the present',
   'import.dates.unreadable': 'The dates of the taxa: "{value}" cannot be read as a date',
@@ -292,6 +294,8 @@ export const en = {
   'import.manyTrees': 'The file has {count} trees: the analysis has one tree for all the partitions',
   'import.glm': 'The predictors of the trait "{name}" (a generalised linear model): its rates are those of a new trait',
   'import.trait.noValues': 'The trait "{name}": the taxa have no values for it in the file',
+  'import.trait.taken':
+    'The trait "{name}": the analysis has a trait of that name, which is left as it is. The values of the file are in the {count, plural, one {column} other {columns}} {columns} of the table "{table}"',
   'import.operators': 'The operators, with their weights and tuning: the analysis has its own',
   'import.priors.other':
     '{count, plural, one {The prior} other {The priors}} on {parameters}: the analysis has no {count, plural, one {parameter of that name} other {parameters of those names}}',
@@ -304,6 +308,8 @@ export const en = {
     'The alignment "{name}": {sequences, plural, one {# sequence} other {# sequences}} of {sites, plural, one {# site} other {# sites}}',
   'import.loaded.partitions': '{count, plural, one {# partition:} other {# partitions:}} {names}',
   'import.loaded.table': 'A table of what the file says of each taxon, "{name}": {columns}',
+  'import.loaded.metadata':
+    'The table of metadata "{name}": {rows, plural, one {# row} other {# rows}} and {columns, plural, one {# column} other {# columns}}',
   'import.loaded.taxonSets': '{count, plural, one {# taxon set:} other {# taxon sets:}} {names}',
   'import.loaded.timelines': '{count, plural, one {# timeline:} other {# timelines:}} {names}',
   'import.loaded.traits': '{count, plural, one {# trait:} other {# traits:}} {names}',
