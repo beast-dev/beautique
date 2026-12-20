@@ -19,6 +19,7 @@
   } from '@beautique/core';
   import { t } from '../lib/i18n.svelte';
   import { app, LONG_TABLE } from '../lib/state.svelte';
+  import { stacks } from '../lib/stacking';
   import Info from '../lib/Info.svelte';
 
   const parameters = $derived(app.preview.parameters.filter((p) => p.decl.prior));
@@ -40,14 +41,18 @@
     upper: formatNumber(selected?.decl.upper ?? Infinity),
   });
 
+  /** Whether there is too little room for the descriptions as a column: each is then under its parameter. */
+  let stacked = $state(false);
+
   let table: HTMLTableElement;
   async function select(p: ResolvedParameter): Promise<void> {
     selectedKey = p.key;
-    // the cards that open take room from the table: keep the row in view, without moving the table sideways
+    // the cards that open take room from the table: keep the row in view (its description too), without moving the table sideways
     await tick();
     const scroller = table?.closest('.scroller');
     const across = scroller?.scrollLeft ?? 0;
-    table?.querySelector('tr.selected')?.scrollIntoView({ block: 'nearest' });
+    const rows = table ? [...table.querySelectorAll('tr.selected')] : [];
+    for (const row of rows.reverse()) row.scrollIntoView({ block: 'nearest' });
     if (scroller) scroller.scrollLeft = across;
   }
 
@@ -65,29 +70,38 @@
   }
 </script>
 
-<!-- the table is as wide as what is in it, and scrolls sideways when the card is narrower -->
-<section class="card wide fill across" class:long={parameters.length > LONG_TABLE}>
+<!-- the descriptions are a column where there is room for one, and are under their parameters where there is not -->
+<section class="card wide fill across" class:long={parameters.length * (stacked ? 2 : 1) > LONG_TABLE}>
   <Info corner about={t('priors.about')}>{t('priors.info')}</Info>
   <div class="scroller">
-  <table class="selectable" bind:this={table}>
+  <table class="selectable stackable priors" class:stacked bind:this={table} use:stacks={(now) => (stacked = now)}>
     <thead>
-      <tr><th>{t('priors.parameter')}</th><th>{t('priors.prior')}</th><th>{t('priors.initial')}</th><th>{t('priors.description')}</th><th class="action"></th></tr>
+      <tr>
+        <th>{t('priors.parameter')}</th><th>{t('priors.prior')}</th><th>{t('priors.initial')}</th><th class="prose">{t('priors.description')}</th>
+        <th class="action"></th>
+      </tr>
     </thead>
     <tbody>
       {#each parameters as p (p.key)}
         {@const problems = issues.filter((i) => i.path === `parameters.${p.key}`)}
+        {@const description = p.description ? t.text(p.description) : ''}
         <!-- the whole row selects; the name is a button, for the keyboard -->
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-        <tr class:changed={app.doc.parameters[p.key] !== undefined} class:selected={p === selected} onclick={() => select(p)}>
+        <tr
+          class:changed={app.doc.parameters[p.key] !== undefined}
+          class:selected={p === selected}
+          class:captioned={description !== ''}
+          onclick={() => select(p)}
+        >
           <td class="nowrap">
             <button class="link mono" aria-pressed={p === selected} onclick={() => select(p)}>{p.id}</button>
             {#each problems as issue (issue.message)}<span class="message block">{t.text(issueText(issue))}</span>{/each}
           </td>
           <td><span class="mono">{describe(p.prior as PriorSpec)}</span></td>
-          <td>
+          <td class="values">
             <span class="mono">{#if typeof p.value === 'number'}{p.value}{:else if Array.isArray(p.value)}{p.value.join(' ')}{/if}</span>
           </td>
-          <td>{#if p.description}{t.text(p.description)}{/if}</td>
+          <td class="prose">{description}</td>
           <td class="action">
             {#if app.doc.parameters[p.key] !== undefined}
               <button
@@ -100,6 +114,13 @@
             {/if}
           </td>
         </tr>
+        {#if description !== ''}
+          <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+          <tr class="caption" class:changed={app.doc.parameters[p.key] !== undefined} class:selected={p === selected} onclick={() => select(p)}>
+            <td colspan="3"><span>{description}</span></td>
+            <td class="action"></td>
+          </tr>
+        {/if}
       {/each}
     </tbody>
   </table>

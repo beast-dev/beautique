@@ -1276,8 +1276,10 @@ main > .card.fill.stack .scroller thead th {
   background: var(--surface);
 }
 /*
- * A table that is as wide as what is in it (.across): nothing in it is wrapped or cut short, and it
- * scrolls sideways under its headings, inside its card, when the card is narrower than it is.
+ * A table that shows what is in it (.across). It is as wide as its card. Its names and values are not
+ * broken (except a name at the places it is given), its headings are not wrapped, and nothing is cut
+ * short. Only when the card is narrower than the names and values themselves does the table scroll
+ * sideways, under its headings and inside its card.
  */
 main > .card.fill.across {
   display: flex;
@@ -1293,25 +1295,46 @@ main > .card.fill.across {
   /* the headings are as far below the top of the card as those of a table that does not scroll */
   margin-top: 0.4rem;
   overflow: auto;
+  /* lengths inside can be given in parts of the width that is in view (cqw) */
+  container-type: inline-size;
 }
 /* the explanation of the card stays over the headings that scroll under it */
 .card.across > .info.corner {
   z-index: 2;
 }
 .card.across .scroller table {
-  width: max-content;
-  min-width: 100%;
   margin: 0;
 }
-.card.across .scroller th,
-.card.across .scroller td {
+/* a heading is never wrapped, and the last of them stops short of the explanation in the corner of the card */
+.card.across .scroller th {
   white-space: nowrap;
+}
+.card.across .scroller thead th:last-child:not(.action) {
+  padding-right: 1.3rem;
 }
 main > .card.fill.across .scroller thead th {
   position: sticky;
   top: 0;
   z-index: 1;
   background: var(--surface);
+}
+.card.across .scroller td .mono {
+  white-space: nowrap;
+}
+/* a long name may be broken where it is given places to break, and at its spaces */
+.card.across .scroller td button.mono.breaks {
+  white-space: normal;
+  overflow-wrap: normal;
+  text-align: left;
+}
+/* several values are a few to a line; no one value is broken */
+.card.across .scroller td.values .mono {
+  display: inline-block;
+  width: max-content;
+  max-width: 11rem;
+  white-space: normal;
+  overflow-wrap: normal;
+  vertical-align: middle;
 }
 /* what is done to a row stays in view at the end of it, over what scrolls under */
 .card.across .scroller table.selectable td.action {
@@ -1322,6 +1345,59 @@ main > .card.fill.across .scroller thead th {
 /* the rows of tables whose rows are chosen are of one height, with a box to tick in them or without */
 table.selectable tbody td {
   height: 1.77rem;
+}
+
+/*
+ * A table with a column of words (.prose) that has no room for it (.stacked, see lib/stacking.ts): the
+ * column is left out, and the words of each row are under it instead (tr.caption), across the row.
+ * While the room that the columns need is measured (.measuring) the table is its columns, as narrow
+ * as they go.
+ */
+table.stackable tr.caption,
+table.stackable.stacked:not(.measuring) .prose {
+  display: none;
+}
+table.stackable.stacked:not(.measuring) tr.caption {
+  display: table-row;
+}
+table.stackable.measuring {
+  width: min-content;
+}
+/* with no column of words to give way, it is the lists of values that are fewer to a line where the table is narrow */
+table.stackable.stacked:not(.measuring) td.values .mono {
+  width: auto;
+}
+/* a row and its words are one row to the eye: no rule between them, and they light up together */
+table.stackable.stacked:not(.measuring) tr.captioned td {
+  border-bottom: none;
+}
+table.stackable tr.caption td {
+  height: auto;
+  padding-top: 0;
+  padding-bottom: 0.3rem;
+}
+/* the words are no wider than what is in view, and stay in view if the table is scrolled sideways */
+table.stackable tr.caption td > span {
+  display: block;
+  position: sticky;
+  left: 0.45rem;
+  width: max-content;
+  max-width: calc(100cqw - 4rem);
+}
+table.selectable tbody tr:not(.selected):hover + tr.caption td:not(.action),
+table.selectable tbody tr:not(.selected):has(+ tr.caption:hover) td:not(.action) {
+  background: var(--code-bg);
+}
+tr.caption.off td {
+  opacity: 0.5;
+}
+/* the descriptions of parameters are a column for as long as most of them fit on a line or two of it */
+table.priors th.prose {
+  min-width: 18rem;
+}
+/* the model of an operator is on one line; where the table is narrow it is the names of the operators that give way */
+table.operators td.prose {
+  white-space: nowrap;
 }
 
 /* a transition after the most recent tip, which the analysis does not use */

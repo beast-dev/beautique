@@ -194,29 +194,32 @@ test('partition, choose models, edit priors and operators, then save and reopen 
   await expect(stats).toHaveCount(0);
   await main.getByRole('button', { name: 'Close' }).click();
   await expect(main.getByText('Select a parameter to change its prior')).toBeVisible();
-  // the table of priors is as wide as what is in it: nothing is wrapped or cut short, and it scrolls sideways in its card
+  // Beside the preview there is no room for the descriptions as a column: each is under its parameter, in full,
+  // and no heading or value is cut short.
+  const priors = main.locator('table.priors');
   const stdev = main.getByRole('row').filter({ hasText: 'ucld.stdev' });
-  await expect(stdev).toContainText('Relaxed clock standard deviation: how much rates vary among branches');
+  const caption = main.locator('tr.caption').filter({ hasText: 'Relaxed clock standard deviation: how much rates vary among branches' });
+  await expect(priors).toContainClass('stacked');
+  await expect(main.getByRole('columnheader', { name: 'Description' })).toHaveCount(0);
+  await expect(caption).toBeInViewport({ ratio: 1 });
+  for (const heading of ['Parameter', 'Prior', 'Initial value']) await expect(main.getByRole('columnheader', { name: heading })).toBeInViewport({ ratio: 1 });
+  await expect(stdev.getByRole('button', { name: 'Reset' })).toBeInViewport({ ratio: 1 });
+  // a parameter and its description are chosen as one row, and choosing does not move the table sideways
   const scroller = main.locator('.card.across .scroller');
-  const widths = await scroller.evaluate((el) => ({ shown: el.clientWidth, whole: el.scrollWidth, card: el.parentElement?.clientWidth ?? 0, across: el.scrollLeft }));
-  expect(widths.whole).toBeGreaterThan(widths.shown);
-  expect(widths.shown).toBeLessThanOrEqual(widths.card);
-  // choosing rows has not moved it sideways
-  expect(widths.across).toBe(0);
-  await expect(stdev.getByRole('button', { name: 'ucld.stdev' })).toBeInViewport();
-  // what is done to a row stays in view at the end of it, however far the table is scrolled
-  await expect(stdev.getByRole('button', { name: 'Reset' })).toBeInViewport();
-  await scroller.evaluate((el) => (el.scrollLeft = el.scrollWidth));
-  await expect(stdev.getByRole('button', { name: 'Reset' })).toBeInViewport();
-  await expect(stdev.getByRole('button', { name: 'ucld.stdev' })).not.toBeInViewport();
-  // a row chosen where the table is scrolled to leaves it there
-  const across = await scroller.evaluate((el) => el.scrollLeft);
-  await main.getByRole('row').filter({ hasText: 'Mean substitution rate of the relaxed clock' }).click();
-  await expect(main.getByText('The CTMC rate reference prior depends on the tree')).toBeVisible();
-  expect(await scroller.evaluate((el) => el.scrollLeft)).toBe(across);
+  await caption.click();
+  await expect(stdev).toContainClass('selected');
+  await expect(caption).toContainClass('selected');
+  expect(await scroller.evaluate((el) => el.scrollLeft)).toBe(0);
   await main.getByRole('button', { name: 'Close' }).click();
-  await scroller.evaluate((el) => (el.scrollLeft = 0));
-  // its rows and its text are those of the table of operators
+  /** How a table is laid out: whether its words are under its rows, whether all of it is in view, and the lines of its rows. */
+  const layout = () =>
+    main.locator('table.selectable').evaluate((el) => {
+      const within = el.closest('.scroller') as HTMLElement;
+      // a row of one line is as high as the lowest of them
+      const heights = [...el.querySelectorAll('tbody tr')].map((row) => (row as HTMLElement).offsetHeight).filter((height) => height > 0);
+      return { stacked: el.classList.contains('stacked'), fits: within.scrollWidth <= within.clientWidth, tallest: Math.round(Math.max(...heights) / Math.min(...heights)) };
+    });
+  /** The text of a table, for comparing one with another: its sizes, faces and colours, and the height of a row. */
   const styleOf = (table: 'priors' | 'operators') =>
     main.locator('table.selectable').evaluate((el, which) => {
       const row = el.querySelector('tbody tr') as HTMLElement;
@@ -225,14 +228,43 @@ test('partition, choose models, edit priors and operators, then save and reopen 
         return `${style.fontSize} ${style.fontFamily} ${style.color}`;
       };
       // the name; a value in the BEAST file's own words; and text in words
-      const [value, words] = which === 'priors' ? ['td:nth-child(2) .mono', 'td:nth-child(4)'] : ['td:nth-child(4) .mono', 'td:nth-child(3)'];
+      const value = which === 'priors' ? 'td:nth-child(2) .mono' : 'td:nth-child(4) .mono';
       const heading = getComputedStyle(el.querySelector('th') as Element);
-      return { height: row.getBoundingClientRect().height, name: text('button.link.mono'), value: text(value), words: text(words), heading: `${heading.fontSize} ${heading.color}` };
+      return { height: row.getBoundingClientRect().height, name: text('button.link.mono'), value: text(value), words: text('td.prose'), heading: `${heading.fontSize} ${heading.color}` };
     }, table);
+  // with the preview closed there is room: the descriptions are a column, every row is one line, and all of it is in view
+  await page.getByRole('button', { name: 'XML preview' }).click();
+  await expect(priors).not.toContainClass('stacked');
+  await expect(main.getByRole('columnheader', { name: 'Description' })).toBeInViewport({ ratio: 1 });
+  await expect(stdev).toContainText('Relaxed clock standard deviation: how much rates vary among branches');
+  await expect(caption).toBeHidden();
+  expect(await layout()).toEqual({ stacked: false, fits: true, tallest: 1 });
   const priorsStyle = await styleOf('priors');
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'priors-wide.png') });
 
+  // the table of operators is the same: its rows and its text are those of the table of priors
   await go(page, 'Operators');
+  const operators = main.locator('table.operators');
+  await expect(operators).not.toContainClass('stacked');
+  expect(await layout()).toEqual({ stacked: false, fits: true, tallest: 1 });
   expect(await styleOf('operators')).toEqual(priorsStyle);
+  await expect(main.getByRole('row').filter({ hasText: 'scale(CP3.kappa)' })).toContainText('HKY (CP3)');
+  // beside the preview the models are under their operators, and the whole table is in view: nothing is cut short
+  await page.getByRole('button', { name: 'XML preview' }).click();
+  await expect(operators).toContainClass('stacked');
+  await expect(main.getByRole('columnheader', { name: 'Model' })).toHaveCount(0);
+  for (const heading of ['Use', 'Operator', 'Weight', 'Adaptation']) await expect(main.getByRole('columnheader', { name: heading, exact: true })).toBeInViewport({ ratio: 1 });
+  expect((await layout()).fits).toBe(true);
+  const model = main.locator('tr.caption').filter({ hasText: 'Uncorrelated relaxed clock' }).first();
+  await model.scrollIntoViewIfNeeded();
+  await expect(model).toBeInViewport({ ratio: 1 });
+  // a long name is broken after a bracket or a comma, and nowhere else
+  const long = main.getByRole('button', { name: 'gmrfGridBlockUpdate(skygrid.logPopSize, skygrid.precision)', exact: true });
+  expect(await long.evaluate((el) => [...el.childNodes].map((node) => (node.nodeType === 3 ? node.textContent : '')).filter((text) => text !== ''))).toEqual([
+    'gmrfGridBlockUpdate(',
+    'skygrid.logPopSize, skygrid.precision)',
+  ]);
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'operators-narrow.png') });
   // a row of the table opens the editor of its operator: its weight, its tuning and whether it adapts
   await main.getByRole('button', { name: 'scale(CP3.kappa)', exact: true }).click();
   await page.getByLabel('Weight of scale(CP3.kappa)').fill('4');

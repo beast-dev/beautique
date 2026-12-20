@@ -14,6 +14,7 @@
   } from '@beautique/core';
   import { t } from '../lib/i18n.svelte';
   import { app, LONG_TABLE, registry } from '../lib/state.svelte';
+  import { stacks } from '../lib/stacking';
   import SchemaForm from '../lib/SchemaForm.svelte';
 
   /** Which operators are used: the standard ones, or gradient-based ones for the models that have them. */
@@ -59,12 +60,25 @@
       ? t('operators.dimension.values', { n: o.dimension?.size ?? 1 })
       : t('operators.dimension.of', { n: o.dimension.size, of: t.text(o.dimension.of) });
 
+  /**
+   * The name of an operator in the pieces it may be broken into where the table is narrow: after an
+   * opening bracket and after a comma, and never inside the name of a parameter.
+   */
+  const pieces = (label: string): string[] => label.split(/(?<=[(,])(?=\S)/);
+
+  /** Whether there is too little room for the models as a column: each is then under its operator. */
+  let stacked = $state(false);
+
   let table: HTMLTableElement;
   async function select(o: ResolvedOperator): Promise<void> {
     selectedKey = o.key;
-    // the cards that open take room from the table: keep the row in view
+    // the cards that open take room from the table: keep the row in view (its model too), without moving the table sideways
     await tick();
-    table?.querySelector('tr.selected')?.scrollIntoView({ block: 'nearest' });
+    const scroller = table?.closest('.scroller');
+    const across = scroller?.scrollLeft ?? 0;
+    const rows = table ? [...table.querySelectorAll('tr.selected')] : [];
+    for (const row of rows.reverse()) row.scrollIntoView({ block: 'nearest' });
+    if (scroller) scroller.scrollLeft = across;
   }
 
   const use = (o: ResolvedOperator, on: boolean): void => app.overrideOperator(o.key, { disabled: on ? undefined : true });
@@ -108,17 +122,28 @@
   {/if}
 </section>
 
-<section class="card wide fill" class:long={operators.length > LONG_TABLE}>
+<!-- the models are a column where there is room for one, and are under their operators where there is not -->
+<section class="card wide fill across" class:long={operators.length * (stacked ? 2 : 1) > LONG_TABLE}>
   <Info corner about={t('operators.about')}>{t('operators.info')}</Info>
-  <table class="selectable" bind:this={table}>
+  <div class="scroller">
+  <table class="selectable stackable operators" class:stacked bind:this={table} use:stacks={(now) => (stacked = now)}>
     <thead>
-      <tr><th>{t('operators.use')}</th><th>{t('operators.operator')}</th><th>{t('operators.model')}</th><th>{t('operators.weight')}</th><th>{t('operators.adaptation')}</th></tr>
+      <tr>
+        <th>{t('operators.use')}</th><th>{t('operators.operator')}</th><th class="prose">{t('operators.model')}</th><th>{t('operators.weight')}</th>
+        <th>{t('operators.adaptation')}</th>
+      </tr>
     </thead>
     <tbody>
       {#each operators as o (o.key)}
         <!-- the whole row selects; the name is a button, for the keyboard -->
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-        <tr class:changed={app.doc.operators[o.key] !== undefined} class:off={o.disabled} class:selected={o === selected} onclick={() => select(o)}>
+        <tr
+          class="captioned"
+          class:changed={app.doc.operators[o.key] !== undefined}
+          class:off={o.disabled}
+          class:selected={o === selected}
+          onclick={() => select(o)}
+        >
           <td>
             <input
               type="checkbox"
@@ -129,10 +154,12 @@
             />
           </td>
           <td>
-            <button class="link mono" aria-pressed={o === selected} onclick={() => select(o)}>{o.label}</button>
+            <button class="link mono breaks" aria-pressed={o === selected} onclick={() => select(o)}
+              >{#each pieces(o.label) as piece, i (i)}{#if i > 0}<wbr />{/if}{piece}{/each}</button
+            >
             {#each problemsOf(o) as issue (issue.message)}<span class="message block">{t.text(issueText(issue))}</span>{/each}
           </td>
-          <td class="truncate" title={t.text(o.ownerText)}>{t.text(o.ownerText)}</td>
+          <td class="prose">{t.text(o.ownerText)}</td>
           <td class="nowrap">
             <span class="mono">{Number.isFinite(o.weight) ? o.weight : ''}</span>
           </td>
@@ -143,9 +170,15 @@
             {/if}
           </td>
         </tr>
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+        <tr class="caption" class:changed={app.doc.operators[o.key] !== undefined} class:off={o.disabled} class:selected={o === selected} onclick={() => select(o)}>
+          <td></td>
+          <td colspan="3"><span>{t.text(o.ownerText)}</span></td>
+        </tr>
       {/each}
     </tbody>
   </table>
+  </div>
 </section>
 
 {#if selected}
