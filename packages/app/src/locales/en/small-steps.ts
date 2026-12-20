@@ -60,7 +60,6 @@ export const smallSteps = {
   'priors.initial.of': 'Initial value of {parameter}',
   'priors.description': 'Description',
   'priors.select': 'Select a parameter to change its prior and to see the density of the prior.',
-  'priors.close': 'Close',
   'priors.default': '{prior} (default)',
   'priors.reset': 'Reset to the default',
   'priors.options': 'Options of the {prior} prior',

@@ -15,9 +15,14 @@ export function stacks(table: HTMLTableElement, report: (stacked: boolean) => vo
   const scroller = (table.closest('.scroller') ?? table.parentElement) as HTMLElement;
 
   const fit = (): void => {
+    // the table is shorter and narrower while it is measured, and what scrolls it would be left wherever
+    // that put it: it is put back where it was
+    const { scrollTop, scrollLeft } = scroller;
     table.classList.add('measuring');
     const needed = table.offsetWidth;
     table.classList.remove('measuring');
+    scroller.scrollTop = scrollTop;
+    scroller.scrollLeft = scrollLeft;
     report(needed > scroller.clientWidth);
   };
 

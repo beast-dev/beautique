@@ -1490,11 +1490,6 @@ header select.language:hover {
 .card.detail h2 .mono {
   font-size: 1rem;
 }
-.card.detail > button.corner {
-  position: absolute;
-  top: 0.6rem;
-  right: 0.85rem;
-}
 .card.detail .row {
   display: flex;
   flex-wrap: wrap;

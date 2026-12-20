@@ -60,7 +60,6 @@ export const smallSteps: Partial<Record<keyof typeof en, string>> = {
   'priors.initial.of': 'Valeur initiale de {parameter}',
   'priors.description': 'Description',
   'priors.select': 'Sélectionnez un paramètre pour modifier son prior et voir la densité du prior.',
-  'priors.close': 'Fermer',
   'priors.default': '{prior} (par défaut)',
   'priors.reset': 'Rétablir la valeur par défaut',
   'priors.options': 'Options du prior {prior}',

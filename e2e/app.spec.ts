@@ -155,7 +155,8 @@ test('partition, choose models, edit priors and operators, then save and reopen 
 
   // priors: an invalid value is reported, a valid one reaches the XML
   await go(page, 'Priors');
-  // a row of the table opens the editor of its prior: the kinds that suit the parameter, the options, the density
+  await expect(main.getByText('Select a parameter to change its prior')).toBeVisible();
+  // a row of the table opens the editor of its prior, in place of that hint: the kinds that suit the parameter, the options, the density
   await main.getByRole('button', { name: 'CP3.kappa', exact: true }).click();
   await expect(page.getByLabel('Prior for CP3.kappa', { exact: true }).locator('option')).toHaveText([
     'Lognormal (default)',
@@ -186,14 +187,14 @@ test('partition, choose models, edit priors and operators, then save and reopen 
   await page.getByLabel('Initial value of ucld.stdev').fill('0.5');
   await expect(preview).toContainText('id="ucld.stdev" value="0.5"');
   await expect(main.getByRole('row').filter({ hasText: 'ucld.stdev' })).toContainText('Gamma(shape=2, scale=1)');
+  // the cards of the prior take their room from the table, and the row they belong to stays in view
+  await expect(main.getByRole('row').filter({ hasText: 'ucld.stdev' })).toBeInViewport({ ratio: 1 });
   if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'priors-gamma.png') });
   // a prior that depends on the tree has no density to show
   await main.getByRole('button', { name: 'ucld.mean', exact: true }).click();
   await expect(main.getByText('The CTMC rate reference prior depends on the tree')).toBeVisible();
   if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'priors-ctmc.png') });
   await expect(stats).toHaveCount(0);
-  await main.getByRole('button', { name: 'Close' }).click();
-  await expect(main.getByText('Select a parameter to change its prior')).toBeVisible();
   // Beside the preview there is no room for the descriptions as a column: each is under its parameter, in full,
   // and no heading or value is cut short.
   const priors = main.locator('table.priors');
@@ -210,7 +211,6 @@ test('partition, choose models, edit priors and operators, then save and reopen 
   await expect(stdev).toContainClass('selected');
   await expect(caption).toContainClass('selected');
   expect(await scroller.evaluate((el) => el.scrollLeft)).toBe(0);
-  await main.getByRole('button', { name: 'Close' }).click();
   /** How a table is laid out: whether its words are under its rows, whether all of it is in view, and the lines of its rows. */
   const layout = () =>
     main.locator('table.selectable').evaluate((el) => {

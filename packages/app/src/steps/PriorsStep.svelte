@@ -45,9 +45,11 @@
   let stacked = $state(false);
 
   let table: HTMLTableElement;
-  async function select(p: ResolvedParameter): Promise<void> {
-    selectedKey = p.key;
-    // the cards that open take room from the table: keep the row in view (its description too), without moving the table sideways
+  /**
+   * Keeps the chosen row in view (its description too), without moving the table sideways. The cards under the
+   * table take their room from it, and they are taller for one kind of prior than for another.
+   */
+  async function reveal(): Promise<void> {
     await tick();
     const scroller = table?.closest('.scroller');
     const across = scroller?.scrollLeft ?? 0;
@@ -56,8 +58,14 @@
     if (scroller) scroller.scrollLeft = across;
   }
 
+  function select(p: ResolvedParameter): void {
+    selectedKey = p.key;
+    void reveal();
+  }
+
   function setType(p: ResolvedParameter, type: PriorType): void {
     app.overrideParameter(p.key, { prior: type === p.decl.prior?.type ? undefined : defaultPrior(type) });
+    void reveal();
   }
 
   function setParam(p: ResolvedParameter, name: string, value: number | undefined): void {
@@ -67,6 +75,7 @@
 
   function reset(p: ResolvedParameter): void {
     app.overrideParameter(p.key, { prior: undefined, value: undefined });
+    if (p.key === selectedKey) void reveal();
   }
 </script>
 
@@ -130,7 +139,6 @@
 {#if selected && prior}
   {@const p = selected}
   <section class="card detail">
-    <button class="link corner" onclick={() => (selectedKey = null)}>{t('priors.close')}</button>
     <h2><span class="mono">{p.id}</span><span class="qualifier">{t.text(p.ownerText)}</span></h2>
     {#if p.description}<p class="help">{t.text(p.description)}</p>{/if}
     <div class="row">
