@@ -71,6 +71,7 @@ import {
 } from '@beautique/core';
 import { defaultTemplate } from '../index';
 import { giveSkygridTimeline, skygridTimeline } from '../skygrid';
+import { DOUBLING_TIME_UNITS } from '../treePrior/doubling-time';
 
 export interface ImportResult {
   /** The analysis, with its data. */
@@ -370,7 +371,15 @@ class Importer {
   private dateTexts(): Map<string, string> | undefined {
     const { xml } = this;
     const dated = xml.taxa.filter((taxon) => taxon.date);
-    if (dated.length === 0) return undefined;
+    if (dated.length === 0) {
+      // taxa that have no dates are given one by an origin: timelines can then have their transitions at dates
+      const origin = this.originText();
+      if (origin !== undefined) {
+        this.doc.timeOrigin = origin;
+        this.doc.timeScale = origin.includes('-') ? 'calendar' : 'decimal';
+      }
+      return undefined;
+    }
     // taxa that are all of one time are not dated: there is nothing in their dates to load
     if (dated.length === xml.taxa.length && dated.every((taxon) => taxon.date?.value === dated[0].date?.value)) return undefined;
     const units = dated.find((taxon) => taxon.date?.units !== 'years')?.date?.units;
@@ -416,15 +425,23 @@ class Importer {
     if (xml.all('treeModel').some((tree) => elementsOf(tree, 'leafHeight').length > 0)) this.notLoaded.push(msg('import.dates.sampled'));
 
     // the date that stands as the present, where the file gives one in place of the most recent sample
-    const origin = this.before ? undefined : xml.get('origin');
-    if (origin?.name === 'date') {
-      const value = attr(origin, 'value') ?? '';
-      const text = parseDate(value) ? value : Number.isFinite(Number(value)) ? decimal(Number(value)) : '';
-      if (!backwards && parseDate(text) !== null) this.doc.timeOrigin = text;
-      xml.use(origin);
-    }
+    const origin = this.originText();
+    if (origin !== undefined && !backwards) this.doc.timeOrigin = origin;
     this.dated = true;
     return texts;
+  }
+
+  /**
+   * The origin of the time scale, where the file gives one that can be read as a date: the `<date>` with the
+   * id "origin". It is not read with data that are added to an analysis, which has its own.
+   */
+  private originText(): string | undefined {
+    const origin = this.before ? undefined : this.xml.get('origin');
+    if (origin?.name !== 'date') return undefined;
+    this.xml.use(origin);
+    const value = attr(origin, 'value') ?? '';
+    const text = parseDate(value) ? value : Number.isFinite(Number(value)) ? decimal(Number(value)) : '';
+    return attr(origin, 'direction') !== 'backwards' && parseDate(text) !== null ? text : undefined;
   }
 
   // ---- the partitions -----------------------------------------------------
@@ -866,9 +883,13 @@ class Importer {
     for (const likelihood of xml.all('coalescentLikelihood')) {
       const model = xml.inside(likelihood, 'model');
       if (model?.name === 'constantSize') return choose('treePrior.constant', likelihood, model);
-      if (model?.name === 'exponentialGrowth' && elementsOf(model, 'growthRate').length > 0) return choose('treePrior.exponential', likelihood, model);
+      if (model?.name === 'exponentialGrowth' && elementsOf(model, 'growthRate').length > 0) {
+        choose('treePrior.exponential', likelihood, model);
+        return this.readDoublingTime(instance, model);
+      }
       if (model?.name === 'logisticGrowth' && elementsOf(model, 'growthRate').length > 0 && elementsOf(model, 't50').length > 0) {
-        return choose('treePrior.logistic', likelihood, model);
+        choose('treePrior.logistic', likelihood, model);
+        return this.readDoublingTime(instance, model);
       }
       if (model) return this.unknown('treePrior', model, instance.module);
     }
@@ -878,6 +899,33 @@ class Importer {
       if (model) return this.unknown('treePrior', model, instance.module);
     }
     this.notLoaded.push(msg('import.model.none', { slot: slotLabel('treePrior'), model: this.label(instance.module) }));
+  }
+
+  /**
+   * Whether the doubling time of a growth model's growth rate is logged, and in what units: a `doublingTime`
+   * statistic of the growth rate, which is in days, and for other units a `productStatistic` of it and how
+   * many of the units there are in a day. A statistic of a growth rate that is not per year is left unread.
+   */
+  private readDoublingTime(instance: ModelInstance, model: XmlElement): void {
+    const { xml } = this;
+    const rate = xml.inside(model, 'growthRate');
+    const statistic = xml.all('doublingTime').find((element) => {
+      const holder = elementsOf(element, 'growthRate')[0];
+      return rate !== undefined && holder !== undefined && xml.inside(element, 'growthRate') === rate && (attr(holder, 'timeUnits') ?? 'years') === 'years';
+    });
+    if (!statistic) return;
+    instance.options.logDoublingTime = true;
+    xml.use(statistic);
+    const product = xml.all('productStatistic').find((element) => {
+      const parts = elementsOf(element);
+      return parts.length === 2 && xml.resolve(parts[0]) === statistic && parts[1].name === 'parameter';
+    });
+    if (!product) return;
+    const [perDay] = numbers(attr(elementsOf(product)[1], 'value'));
+    const units = Object.keys(DOUBLING_TIME_UNITS).find((unit) => Math.abs(DOUBLING_TIME_UNITS[unit] / perDay - 1) < 1e-9);
+    if (units === undefined) return;
+    instance.options.doublingTimeUnits = units;
+    xml.use(product);
   }
 
   private readStartingTree(): void {

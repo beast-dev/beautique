@@ -22,8 +22,17 @@
 
   const timelines = $derived(app.timelines);
   const selected = $derived(timelines.find((t) => t.id === selectedId) ?? timelines[0]);
-  const mostRecent = $derived(app.mostRecent);
-  const scale = $derived(app.timeScale);
+  /**
+   * The date at which the height of the tree is zero: that of the most recent sample, or the origin where it is
+   * the date of tips that have none. Without either there is no date for the present.
+   */
+  const mostRecent = $derived(app.mostRecent ?? app.tipDate);
+  /** The date that times are counted back from, where it is not the most recent sample. */
+  const origin = $derived(app.origin ?? app.tipDate);
+  /** How times are given: in years before present where there is no date for the present. */
+  const scale = $derived(mostRecent === undefined ? 'age' : app.timeScale);
+  /** Whether there are tips, and none of them has a date. */
+  const undated = $derived(app.preview.taxa.length > 0 && app.preview.taxa.every((taxon) => taxon.date === undefined));
   /** The way to give transitions that goes with the time scale. */
   const transitionKind = $derived<TimelineKind>(scale === 'age' ? 'heights' : 'dates');
   /** Equal epochs, transitions in the time scale, and the timeline's own kind if it is neither. */
@@ -37,10 +46,12 @@
             ? scale === 'calendar'
               ? t('timelines.kind.dates.calendar')
               : t('timelines.kind.dates.decimal')
-            : t(`timelines.kind.${kind}`),
+            : kind === 'heights' && undated
+              ? t('timelines.kind.heights.undated')
+              : t(`timelines.kind.${kind}`),
       })),
   );
-  const resolution = $derived(selected ? resolveTimeline($state.snapshot(selected), mostRecent, app.origin) : null);
+  const resolution = $derived(selected ? resolveTimeline($state.snapshot(selected), mostRecent, origin) : null);
   const problem = $derived(
     selected ? nameProblem(selected.name, timelines.filter((t) => t !== selected).map((t) => t.name), subject('timeline')) : null,
   );
@@ -83,10 +94,10 @@
   }
 
   /** The sampling dates of the tips, for the picture. */
-  const sampleDates = $derived(mostRecent === undefined ? [] : app.preview.taxa.map((t) => t.date as number));
+  const sampleDates = $derived(mostRecent === undefined ? [] : app.preview.taxa.map((t) => t.date ?? mostRecent));
 
   function add(): void {
-    const timeline = newTimeline(timelines, mostRecent === undefined && scale === 'age' ? 'heights' : 'regular');
+    const timeline = newTimeline(timelines, app.mostRecent === undefined && app.timeScale === 'age' ? 'heights' : 'regular');
     timelines.push(timeline);
     selectedId = timeline.id;
   }
@@ -99,7 +110,7 @@
 
   function describe(id: string): string {
     const timeline = timelines.find((t) => t.id === id);
-    const resolved = timeline && resolveTimeline($state.snapshot(timeline), mostRecent, app.origin).timeline;
+    const resolved = timeline && resolveTimeline($state.snapshot(timeline), mostRecent, origin).timeline;
     if (!resolved) return t('timelines.notComplete');
     return t('timelines.describe', { n: resolved.epochs.length, unused: resolved.after.length });
   }
@@ -125,7 +136,8 @@
   {/if}
   <p><button class="primary" onclick={add}>{t('timelines.add')}</button></p>
   <p class="help">
-    <T key="timelines.timesGiven" params={{ scale: t(`timelines.scale.${scale}`) }}>
+    <!-- tips without dates, and no origin to date them by: there is no date for the present -->
+    <T key={undated && mostRecent === undefined && app.timeScale !== 'age' ? 'timelines.timesGiven.undated' : 'timelines.timesGiven'} params={{ scale: t(`timelines.scale.${scale}`) }}>
       {#snippet step(text)}<button class="link" onclick={() => (app.step = 'dates')}>{text}</button>{/snippet}
     </T>
   </p>
@@ -173,7 +185,7 @@
       <fieldset class="checks">
         <legend>
           {t('timelines.dates')}
-          <Info about={t('timelines.dates.about')}>{t('timelines.dates.info', { scale })}</Info>
+          <Info about={t('timelines.dates.about')}>{t('timelines.dates.info', { scale, before: undated ? 'origin' : 'sample' })}</Info>
         </legend>
         {#each selected.dates ?? [] as _, i (i)}
           <div class="control">
@@ -190,7 +202,7 @@
       </fieldset>
     {:else}
       <fieldset class="checks">
-        <legend>{t('timelines.heights')}</legend>
+        <legend>{t(undated ? 'timelines.heights.undated' : 'timelines.heights')}</legend>
         {#each selected.heights ?? [] as _, i (i)}
           <div class="control">
             <NumberInput
@@ -219,7 +231,7 @@
       dated={selected.kind === 'dates'}
       tipDates={sampleDates}
       {mostRecent}
-      origin={app.origin}
+      {origin}
       {scale}
     />
     {#if resolution?.timeline}

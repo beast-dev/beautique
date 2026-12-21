@@ -1,5 +1,5 @@
-import { deriveTaxa, type AnalysisDocument } from '@beautique/core';
-import { skygridTimeline } from './skygrid';
+import type { AnalysisDocument } from '@beautique/core';
+import { datedSpan, skygridTimeline } from './skygrid';
 
 /**
  * A project or template saved by an earlier version, brought up to date where the built-in models have changed
@@ -11,7 +11,9 @@ import { skygridTimeline } from './skygrid';
  *   now says what its values are: a latitude and a longitude, two coordinates on a plane, or any number of
  *   values (multivariate).
  * - A skygrid had a number of population sizes and a time of its last grid point (by default 1.5 times the
- *   span of the dates of the taxa); it now has a timeline, which is made to have the same grid.
+ *   span of the dates of the taxa); it now has a timeline, which is made to have the same grid. Where there
+ *   was no such time to go by (none was set, and the taxa have no dates or are yet to be loaded) it is left
+ *   without one: a timeline is made for it when dated taxa are loaded, and is asked for otherwise.
  */
 export function upgradeProject(doc: AnalysisDocument): AnalysisDocument {
   for (const instance of doc.components) {
@@ -25,12 +27,13 @@ export function upgradeProject(doc: AnalysisDocument): AnalysisDocument {
       delete options.latLong;
     }
     if (instance.module === 'treePrior.skygrid' && options.timeline === undefined) {
-      const timeline = skygridTimeline(doc);
       const sizes = typeof options.gridPoints === 'number' ? options.gridPoints : 50;
-      const cutOff = typeof options.cutOff === 'number' ? options.cutOff : datedSpan(doc) * 1.5;
-      if (cutOff > 0) Object.assign(timeline, { epochCount: sizes, duration: Number((cutOff / (sizes - 1)).toPrecision(12)) });
-      (doc.timelines ??= []).push(timeline);
-      options.timeline = timeline.id;
+      const cutOff = typeof options.cutOff === 'number' ? options.cutOff : datedSpan(doc.data) * 1.5;
+      if (cutOff > 0) {
+        const timeline = { ...skygridTimeline(doc), epochCount: sizes, duration: Number((cutOff / (sizes - 1)).toPrecision(12)) };
+        (doc.timelines ??= []).push(timeline);
+        options.timeline = timeline.id;
+      }
     }
     if (instance.module === 'treePrior.skygrid') {
       delete options.gridPoints;
@@ -38,13 +41,4 @@ export function upgradeProject(doc: AnalysisDocument): AnalysisDocument {
     }
   }
   return doc;
-}
-
-/** The time from the first sample to the last, when every taxon is dated; otherwise 0. */
-function datedSpan(doc: AnalysisDocument): number {
-  if (doc.data.alignments.length === 0) return 0;
-  const dates = deriveTaxa(doc.data).taxa.map((taxon) => taxon.date);
-  if (dates.length < 2 || dates.some((date) => date === undefined)) return 0;
-  const known = dates as number[];
-  return Math.max(...known) - Math.min(...known);
 }

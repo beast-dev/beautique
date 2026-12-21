@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   coerceValue,
   convertTimeline,
+  epochsForm,
   formatCalendarDate,
   parseDate,
   taxonDateAttributes,
@@ -14,6 +15,7 @@ import {
   resolveTimeline,
   validateField,
   type FieldSchema,
+  type ResolvedTimeline,
   type SchemaRefs,
   type Timeline,
 } from '../src/index';
@@ -55,6 +57,45 @@ describe('resolveTimeline', () => {
     expect(resolved?.epochs).toHaveLength(3);
   });
 
+  it('takes an origin as the date of tips that have none, so that their timeline can be of dates', () => {
+    // the origin is given as the date of the most recent sample too: the tips are all at it
+    const timeline: Timeline = { ...base, kind: 'dates', dates: ['2019-07-02', '2020-01-01'] };
+    const { timeline: resolved } = resolveTimeline(timeline, 2020.5, 2020.5);
+    expect(resolved?.heights[0]).toBe(0.5);
+    expect(resolved?.transitions).toEqual(['2020-01-01', '2019-07-02']);
+    expect(resolved?.after).toEqual([]);
+    // a date that is not before the origin is not before the tips
+    expect(resolveTimeline({ ...base, kind: 'dates', dates: ['2020-09-01'] }, 2020.5, 2020.5).problems.map(String)).toEqual(['2020-09-01 is not before the origin']);
+    // the file has the dates, with the origin that BEAST takes as the time of the tips
+    const origin = { value: 2020.5, calendar: '2020-07-02' };
+    expect(epochsForm(timeline, resolved as ResolvedTimeline, 'calendar', undefined, undefined, origin)).toEqual({
+      form: 'dates',
+      dates: [
+        { value: '2020-01-01', calendar: true },
+        { value: '2019-07-02', calendar: true },
+      ],
+      origin: '2020-07-02',
+    });
+    expect(epochsForm({ ...timeline, dates: ['2019.5', '2020-01-01'] }, resolved as ResolvedTimeline, 'decimal', undefined, undefined, origin)).toEqual({
+      form: 'dates',
+      dates: [
+        { value: '2020-01-01', calendar: true },
+        { value: '2019.5', calendar: false },
+      ],
+      origin: '2020.5',
+    });
+    // epochs of equal duration and times before present are counted back from the tips, and need no origin
+    const regular: Timeline = { ...base, kind: 'regular', epochCount: 3, duration: 1, units: 'years' };
+    const counted = resolveTimeline(regular, 2020.5, 2020.5).timeline as ResolvedTimeline;
+    expect(counted.heights).toEqual([1, 2]);
+    expect(epochsForm(regular, counted, 'calendar', undefined, undefined, origin)).toEqual({ form: 'regular', epochCount: 3, duration: 1, units: 'years' });
+    const heights: Timeline = { ...base, kind: 'heights', heights: [0.5, 2] };
+    expect(epochsForm(heights, resolveTimeline(heights, 2020.5, 2020.5).timeline as ResolvedTimeline, 'calendar', undefined, undefined, origin)).toEqual({
+      form: 'heights',
+      heights: [0.5, 2],
+    });
+  });
+
   it('explains what is wrong', () => {
     const problems = (timeline: Timeline, mostRecent?: number): string[] => resolveTimeline(timeline, mostRecent).problems.map(String);
     expect(problems({ ...base, kind: 'regular', epochCount: 1, duration: 0 })).toEqual([
@@ -62,7 +103,7 @@ describe('resolveTimeline', () => {
       'the duration of an epoch must be greater than 0',
     ]);
     expect(problems({ ...base, kind: 'dates', dates: ['2020-01-01'] })).toEqual([
-      'transitions given as dates need the tips to be dated',
+      'transitions given as dates need the tips to be dated, or an origin date',
     ]);
     expect(problems({ ...base, kind: 'dates', dates: [] }, 2020)).toEqual(['add at least one transition date']);
     expect(problems({ ...base, kind: 'dates', dates: ['2021-01-01', 'soon', '2019-06'] }, 2020)).toEqual([

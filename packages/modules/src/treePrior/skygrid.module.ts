@@ -70,7 +70,7 @@ export default defineModule({
     timeline: {
       type: 'timelineRef',
       label: 'Timeline',
-      help: 'The times at which the population size can change: it has a value in each epoch of the timeline, and the last transition is the end of the grid. Timelines are made in the Timelines step.',
+      help: 'The times at which the population size can change: it has a value in each epoch of the timeline, and the last transition is the end of the grid. With dated tips a timeline is made to fit the dates; without dates one is to be chosen. Timelines are made in the Timelines step.',
       required: true,
     },
   },

@@ -1,4 +1,5 @@
 import { defineModule } from '@beautique/core';
+import { doublingTime, doublingTimeOptions } from './doubling-time';
 
 export default defineModule({
   apiVersion: 1,
@@ -8,6 +9,7 @@ export default defineModule({
   label: 'Coalescent: exponential growth',
   description: 'A coalescent tree prior with a population that grows (or declines) exponentially.',
   citation: 'Griffiths & Tavaré (1994) Phil Trans R Soc B 344:403-410',
+  options: { ...doublingTimeOptions },
   parameters: () => [
     {
       name: 'exponential.popSize',
@@ -42,6 +44,7 @@ export default defineModule({
   generate: (ctx) => {
     const { el, ref, comment } = ctx.xml;
     const likelihood = ref('coalescentLikelihood', 'coalescent');
+    const doubling = doublingTime(ctx, 'exponential');
     return {
       treePriorModel: [
         comment('An exponential growth coalescent model'),
@@ -49,6 +52,7 @@ export default defineModule({
           el('populationSize', {}, [ctx.param('exponential.popSize')]),
           el('growthRate', {}, [ctx.param('exponential.growthRate')]),
         ]),
+        ...doubling.statistic,
       ],
       treePrior: [
         comment('The coalescent likelihood of the tree'),
@@ -58,6 +62,7 @@ export default defineModule({
         ]),
       ],
       prior: [likelihood],
+      fileLog: doubling.logged,
       fileLogLikelihoods: [likelihood],
     };
   },

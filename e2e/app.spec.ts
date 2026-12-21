@@ -163,7 +163,20 @@ test('partition, choose models, edit priors and operators, then save and reopen 
   await expect(preview).toContainText('id="ucld.stdev"');
 
   await go(page, 'Tree prior');
-  await main.locator('section.card').filter({ has: page.getByRole('heading', { name: 'Tree prior', exact: true }) }).getByLabel('Model', { exact: true }).selectOption('treePrior.skygrid');
+  const treePrior = main.locator('section.card').filter({ has: page.getByRole('heading', { name: 'Tree prior', exact: true }) }).getByLabel('Model', { exact: true });
+  // a growth model can log the doubling time that its growth rate comes to: in days, or in units that are then asked for
+  await treePrior.selectOption('treePrior.exponential');
+  await expect(preview).toContainText('id="exponential.growthRate"');
+  await expect(preview).not.toContainText('doublingTime');
+  await expect(page.getByLabel('Units of the doubling time')).toHaveCount(0);
+  await page.getByLabel('Log the doubling time calculated from the growth rate').check();
+  await expect(preview).toContainText('<doublingTime id="exponential.doublingTime" timeUnits="days">');
+  await expect(page.getByLabel('Units of the doubling time').locator('option')).toHaveText(['Days', 'Weeks', 'Months', 'Years']);
+  await page.getByLabel('Units of the doubling time').selectOption('weeks');
+  await expect(preview).toContainText('<productStatistic id="exponential.doublingTime">');
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'page-tree-prior-doubling-time.png') });
+
+  await treePrior.selectOption('treePrior.skygrid');
   // the skygrid is given a timeline, made for it to fit the dates: fifty epochs back to 1.5 times their span
   await expect(page.getByLabel('Timeline', { exact: true })).toHaveValue('timeline-skygrid');
   await expect(preview).toContainText('id="skygrid.logPopSize" dimension="50"');
@@ -677,6 +690,78 @@ test('design taxon sets and a timeline, and use them in a local clock and a birt
   expect(readFileSync(fromApp, 'utf8')).toBe(readFileSync(fromCli, 'utf8'));
   if (process.env.SHOTS) execFileSync('cp', [fromApp, join(process.env.SHOTS, 'YFV_m3.xml')]);
 
+  expect(problems).toEqual([]);
+});
+
+test('tips without dates: a skygrid asks for a timeline, in years before the present unless an origin dates the tips', async ({ page }) => {
+  const problems = watchConsole(page);
+  const main = page.getByRole('main');
+  const preview = page.getByLabel('XML preview').locator('pre');
+
+  await page.goto('/');
+  await go(page, 'Data');
+  await page.locator('.dropzone input[type=file]').setInputFiles(FASTA);
+  await expect(page.getByText('71 taxa in total')).toBeVisible();
+  await go(page, 'Tip dates');
+  await page.getByLabel('Tip dates', { exact: true }).selectOption('none');
+  // an origin can be given all the same: it would be the date of the tips
+  await expect(page.getByLabel('Origin')).toHaveValue('');
+  await expect(main.getByText('none: times are in years before the present')).toBeVisible();
+
+  // with dated tips a skygrid is given a timeline that fits the dates; without dates it has none, and asks
+  await go(page, 'Tree prior');
+  await main.locator('section.card').filter({ has: page.getByRole('heading', { name: 'Tree prior', exact: true }) }).getByLabel('Model', { exact: true }).selectOption('treePrior.skygrid');
+  await expect(page.getByLabel('Timeline', { exact: true })).toHaveValue('');
+  await expect(main.getByText('Timeline needs a timeline')).toBeVisible();
+  await main.getByRole('button', { name: 'Edit timelines' }).click();
+
+  // no date for the present: epochs of equal duration, or transitions at times before the present
+  await expect(main.getByText('The tips have no dates, so times are given in years before the present.')).toBeVisible();
+  await expect(main.locator('table.selectable tbody tr')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Add timeline' }).click();
+  await expect(page.getByLabel('Epochs are given as').locator('option')).toHaveText(['Epochs of equal duration', 'Transitions at times before the present']);
+  await page.getByLabel('Epochs are given as').selectOption('heights');
+  await page.getByRole('button', { name: 'Add a time' }).click();
+  await page.getByRole('textbox', { name: 'Transition time 1' }).fill('0.05');
+  await expect(main.getByRole('columnheader', { name: 'From (years ago)' })).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'page-timelines-undated.png') });
+  await go(page, 'Tree prior');
+  await page.getByLabel('Timeline', { exact: true }).selectOption({ label: 'timeline1' });
+  await expect(main.getByText('Timeline needs a timeline')).toHaveCount(0);
+  await expect(preview).toContainText('<epochs id="timeline1.epochs" transitionTimes="0.05" units="years">');
+  await expect(preview).toContainText('id="skygrid.logPopSize" dimension="2"');
+  await expect(preview).not.toContainText('id="origin"');
+
+  // an origin is the date of the tips: transitions can then be at dates before it
+  await go(page, 'Tip dates');
+  await page.getByLabel('Origin').fill('2010-06-01');
+  await expect(preview).toContainText('<date id="origin" value="2010-06-01"/>');
+  await go(page, 'Timelines');
+  await expect(main.getByText('Times are given as calendar dates')).toBeVisible();
+  await expect(page.getByLabel('Epochs are given as').locator('option')).toHaveText([
+    'Epochs of equal duration',
+    'Transitions at calendar dates',
+    'Transitions at times before the present',
+  ]);
+  await page.getByLabel('Epochs are given as').selectOption('dates');
+  await page.getByRole('button', { name: 'Add a date' }).click();
+  await page.getByRole('textbox', { name: 'Transition date 1' }).fill('2010-09-01');
+  await expect(main.getByText('2010-09-01 is not before the origin')).toBeVisible();
+  await page.getByRole('textbox', { name: 'Transition date 1' }).fill('2009-06-15');
+  await page.getByRole('button', { name: 'Add a date' }).click();
+  await page.getByRole('textbox', { name: 'Transition date 2' }).fill('2005-01-01');
+  // the epochs are shown by their dates, with the tips all in the most recent
+  await expect(main.locator('.scroller tbody tr').first().getByRole('cell')).toHaveText(['1', '2009-06-15', '2010-06-01', '2009.4521', '2010.4137', '71']);
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'page-timelines-undated-origin.png') });
+  await expect(preview).toContainText('<epochs id="timeline1.epochs" origin="2010-06-01">');
+  await expect(preview).toContainText('<date value="2009-06-15"/>');
+  await expect(preview).toContainText('id="skygrid.logPopSize" dimension="3"');
+
+  // without the origin again, the dates have nothing to be counted from
+  await go(page, 'Tip dates');
+  await page.getByLabel('Origin').fill('');
+  await go(page, 'Timelines');
+  await expect(main.getByText('Transitions given as dates need the tips to be dated, or an origin date')).toBeVisible();
   expect(problems).toEqual([]);
 });
 

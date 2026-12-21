@@ -1,4 +1,5 @@
 import { defineModule, type ModuleContext } from '@beautique/core';
+import { doublingTime, doublingTimeOptions } from './doubling-time';
 import { startingRootHeight } from './origin';
 
 /**
@@ -18,6 +19,7 @@ export default defineModule({
   label: 'Coalescent: logistic growth',
   description:
     'A coalescent tree prior with a population that grew logistically: exponentially at first, then more slowly as it approached its size at the most recent sample. t50 is the time before the most recent sample at which the population was half that size.',
+  options: { ...doublingTimeOptions },
   parameters: (ctx) => [
     {
       name: 'logistic.popSize',
@@ -67,6 +69,7 @@ export default defineModule({
   generate: (ctx) => {
     const { el, ref, comment } = ctx.xml;
     const likelihood = ref('coalescentLikelihood', 'coalescent');
+    const doubling = doublingTime(ctx, 'logistic');
     return {
       treePriorModel: [
         comment('A logistic growth coalescent model'),
@@ -75,6 +78,7 @@ export default defineModule({
           el('growthRate', {}, [ctx.param('logistic.growthRate')]),
           el('t50', {}, [ctx.param('logistic.t50')]),
         ]),
+        ...doubling.statistic,
       ],
       treePrior: [
         comment('The coalescent likelihood of the tree'),
@@ -84,6 +88,7 @@ export default defineModule({
         ]),
       ],
       prior: [likelihood],
+      fileLog: doubling.logged,
       fileLogLikelihoods: [likelihood],
     };
   },

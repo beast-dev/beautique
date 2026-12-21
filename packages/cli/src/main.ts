@@ -121,7 +121,9 @@ Options for generate:
                             and the transitions of timelines: calendar (yyyy-MM-dd; the
                             default), decimal (decimal years) or age (years before the last sample)
       --origin <date>       A date (yyyy-MM-dd or a decimal year), not before the last sample, that
-                            stands as the present: ages and epochs are counted back from it
+                            stands as the present: ages and epochs are counted back from it. With
+                            taxa that have no dates it is the date they are taken to have, and a
+                            timeline can then be of dates; without it, of years before the present
   -s, --set <path=value>    Set a setting; repeatable (see "describe" for paths). Settings that
                             refer to taxon sets or timelines take their names. The model of a
                             trait is models.trait-<name>

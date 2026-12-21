@@ -123,7 +123,7 @@ export const en = {
   'scale.age': 'Time before present',
   'scale.age.help': 'Times are written in decimal years before the most recent sample, which is at 0.',
   'origin.notDate': '{subject} "{value}" is not a date (use yyyy-MM-dd or a decimal year)',
-  'origin.unused': 'The origin date is not used, because the tips are not dated',
+  'origin.unused': 'The origin date is not used, because only some of the tips are dated',
   'origin.early': 'The origin date ({origin}) is before the date of the most recent sample ({mostRecent}); it must be the same or later',
 
   // ---- timelines ---------------------------------------------------------------
@@ -133,7 +133,7 @@ export const en = {
   'timeline.epochCountMax': 'the number of epochs must be at most 1000',
   'timeline.duration': 'the duration of an epoch must be greater than 0',
   'timeline.unit': 'unknown unit of time "{unit}"',
-  'timeline.needsDates': 'transitions given as dates need the tips to be dated',
+  'timeline.needsDates': 'transitions given as dates need the tips to be dated, or an origin date',
   'timeline.noDates': 'add at least one transition date',
   'timeline.notDate': '"{text}" is not a date (use yyyy-MM-dd or a decimal year)',
   'timeline.notBeforeSample': '{text} is not before the most recent sample',
@@ -149,7 +149,7 @@ export const en = {
   'timeline.sentence.epochCountMax': 'The number of epochs must be at most 1000',
   'timeline.sentence.duration': 'The duration of an epoch must be greater than 0',
   'timeline.sentence.unit': 'Unknown unit of time "{unit}"',
-  'timeline.sentence.needsDates': 'Transitions given as dates need the tips to be dated',
+  'timeline.sentence.needsDates': 'Transitions given as dates need the tips to be dated, or an origin date',
   'timeline.sentence.noDates': 'Add at least one transition date',
   'timeline.sentence.notDate': '"{text}" is not a date (use yyyy-MM-dd or a decimal year)',
   'timeline.sentence.notBeforeSample': '{text} is not before the most recent sample',

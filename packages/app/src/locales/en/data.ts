@@ -72,7 +72,10 @@ export const dataSteps = {
   'dates.origin.about': 'the origin',
   'dates.origin.info':
     'An optional date that stands as the present, in place of the date of the most recent sample. Ages are counted back from it, and so are the epochs of timelines. It is written to the BEAST file as a date at the top. It is a calendar date (yyyy-MM-dd) or a decimal year, and cannot be before the most recent sample.',
+  'dates.origin.info.undated':
+    'An optional date for the tips, which have none: a calendar date (yyyy-MM-dd) or a decimal year. With it, the transitions of timelines can be given as dates, counted back from it. Without it there is no date for the present, and timelines are given in years before the present. It is written to the BEAST file as a date at the top.',
   'dates.origin.mostRecent': '{date}, the most recent sample',
+  'dates.origin.none': 'none: times are in years before the present',
   'dates.origin.early': 'The origin cannot be before the most recent sample',
 
   'dates.noData': 'Load sequence data first.',

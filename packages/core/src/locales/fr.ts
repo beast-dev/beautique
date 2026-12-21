@@ -109,7 +109,7 @@ export const fr: CoreCatalog = {
   'scale.age': 'Temps avant le présent',
   'scale.age.help': 'Les temps s’écrivent en années décimales avant l’échantillon le plus récent, qui est à 0.',
   'origin.notDate': '{subject} « {value} » n’est pas une date (utiliser yyyy-MM-dd ou une année décimale)',
-  'origin.unused': 'La date d’origine n’est pas utilisée, car les tips ne sont pas datés',
+  'origin.unused': 'La date d’origine n’est pas utilisée, car seuls certains tips sont datés',
   'origin.early': 'La date d’origine ({origin}) précède la date de l’échantillon le plus récent ({mostRecent}) ; elle doit être identique ou postérieure',
 
   // ---- timelines ---------------------------------------------------------------
@@ -119,7 +119,7 @@ export const fr: CoreCatalog = {
   'timeline.epochCountMax': 'le nombre d’époques ne doit pas dépasser 1000',
   'timeline.duration': 'la durée d’une époque doit être supérieure à 0',
   'timeline.unit': 'unité de temps inconnue « {unit} »',
-  'timeline.needsDates': 'les transitions données sous forme de dates exigent que les tips soient datés',
+  'timeline.needsDates': 'les transitions données sous forme de dates exigent que les tips soient datés, ou une date d’origine',
   'timeline.noDates': 'ajouter au moins une date de transition',
   'timeline.notDate': '« {text} » n’est pas une date (utiliser yyyy-MM-dd ou une année décimale)',
   'timeline.notBeforeSample': '{text} ne précède pas l’échantillon le plus récent',
@@ -135,7 +135,7 @@ export const fr: CoreCatalog = {
   'timeline.sentence.epochCountMax': 'Le nombre d’époques ne doit pas dépasser 1000',
   'timeline.sentence.duration': 'La durée d’une époque doit être supérieure à 0',
   'timeline.sentence.unit': 'Unité de temps inconnue « {unit} »',
-  'timeline.sentence.needsDates': 'Les transitions données sous forme de dates exigent que les tips soient datés',
+  'timeline.sentence.needsDates': 'Les transitions données sous forme de dates exigent que les tips soient datés, ou une date d’origine',
   'timeline.sentence.noDates': 'Ajouter au moins une date de transition',
   'timeline.sentence.notDate': '« {text} » n’est pas une date (utiliser yyyy-MM-dd ou une année décimale)',
   'timeline.sentence.notBeforeSample': '{text} ne précède pas l’échantillon le plus récent',

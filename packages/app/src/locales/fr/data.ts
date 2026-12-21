@@ -74,7 +74,10 @@ export const dataSteps: Partial<Record<keyof typeof en, string>> = {
   'dates.origin.about': 'l’origine',
   'dates.origin.info':
     'Date facultative qui tient lieu de présent, à la place de la date de l’échantillon le plus récent. Les âges sont comptés à rebours à partir d’elle, de même que les époques des timelines. Elle est écrite en tête du fichier BEAST sous forme de date. C’est une date calendaire (yyyy-MM-dd) ou une année décimale, et elle ne peut pas être antérieure à l’échantillon le plus récent.',
+  'dates.origin.info.undated':
+    'Date facultative pour les tips, qui n’en ont pas : une date calendaire (yyyy-MM-dd) ou une année décimale. Avec elle, les transitions des timelines peuvent être données sous forme de dates, comptées à rebours à partir d’elle. Sans elle, le présent n’a pas de date, et les timelines sont données en années avant le présent. Elle est écrite en tête du fichier BEAST sous forme de date.',
   'dates.origin.mostRecent': '{date}, l’échantillon le plus récent',
+  'dates.origin.none': 'aucune : les temps sont en années avant le présent',
   'dates.origin.early': 'L’origine ne peut pas être antérieure à l’échantillon le plus récent',
 
   'dates.noData': 'Chargez d’abord des données de séquences.',

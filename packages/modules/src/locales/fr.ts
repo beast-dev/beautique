@@ -19,6 +19,18 @@ const frequencies = {
 };
 
 /** The description of the time of origin of a birth-death process (`treePrior/origin.ts`). */
+const doublingTime = {
+  'options.logDoublingTime.label': 'Enregistrer le temps de doublement calculé à partir du taux de croissance',
+  'options.logDoublingTime.help':
+    'Le temps que met la population à doubler au taux de croissance, écrit dans le journal avec les paramètres. Le taux de croissance est supposé être par an. Le temps de doublement est enregistré comme 0 quand le taux de croissance est inférieur à 0.',
+  'options.doublingTimeUnits.label': 'Unités du temps de doublement',
+  'options.doublingTimeUnits.help': 'Une année compte ici 365 jours, un mois un douzième d’année et une semaine 7 jours.',
+  'options.doublingTimeUnits.choices.days': 'Jours',
+  'options.doublingTimeUnits.choices.weeks': 'Semaines',
+  'options.doublingTimeUnits.choices.months': 'Mois',
+  'options.doublingTimeUnits.choices.years': 'Années',
+};
+
 const origin = 'Temps d’origine du processus, avant l’échantillon le plus récent (doit être plus ancien que la racine)';
 
 const fr: BuiltinTranslations = {
@@ -126,6 +138,7 @@ const fr: BuiltinTranslations = {
       description: 'Un tree prior coalescent, avec une population en croissance (ou en déclin) exponentielle.',
       'parameters.exponential.popSize': 'Taille efficace de population au moment de l’échantillon le plus récent',
       'parameters.exponential.growthRate': 'Taux de croissance exponentielle par an',
+      ...doublingTime,
     },
     'treePrior.logistic': {
       description:
@@ -133,6 +146,7 @@ const fr: BuiltinTranslations = {
       'parameters.logistic.popSize': 'Taille efficace de population au moment de l’échantillon le plus récent',
       'parameters.logistic.growthRate': 'Taux de croissance logistique par an',
       'parameters.logistic.t50': 'Temps avant l’échantillon le plus récent auquel la population avait la moitié de sa taille d’alors',
+      ...doublingTime,
     },
     'treePrior.skygrid': {
       'messages.populationSizes': 'tailles de population',
@@ -140,7 +154,7 @@ const fr: BuiltinTranslations = {
         'Un prior coalescent non paramétrique : la taille efficace de population change aux transitions d’une timeline, d’une époque à la suivante, lissée par un champ aléatoire de Markov gaussien. Au-delà de la dernière transition, la taille est celle de la dernière époque.',
       'options.timeline.label': 'Timeline',
       'options.timeline.help':
-        'Les moments où la taille de population peut changer : elle a une valeur dans chaque époque de la timeline, et la dernière transition est la fin de la grille. Les timelines se créent à l’étape Timelines.',
+        'Les moments où la taille de population peut changer : elle a une valeur dans chaque époque de la timeline, et la dernière transition est la fin de la grille. Avec des tips datés, une timeline est créée d’après les dates ; sans dates, il faut en choisir une. Les timelines se créent à l’étape Timelines.',
       'parameters.skygrid.logPopSize': 'Logarithme de la taille efficace de population dans chaque époque de la timeline, la plus récente d’abord',
       'parameters.skygrid.precision': 'Précision du lissage entre tailles de population adjacentes',
     },

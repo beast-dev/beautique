@@ -171,18 +171,19 @@
         </div>
       </div>
     {/if}
-    {#if dates.mode !== 'none'}
-      {#if range}
-        <p>
-          {t('dates.summary', {
-            dated: dated.length,
-            taxa: taxa.length,
-            min: range.min.toFixed(3),
-            max: range.max.toFixed(3),
-            span: (range.max - range.min).toFixed(2),
-          })}
-        </p>
-      {/if}
+    {#if dates.mode !== 'none' && range}
+      <p>
+        {t('dates.summary', {
+          dated: dated.length,
+          taxa: taxa.length,
+          min: range.min.toFixed(3),
+          max: range.max.toFixed(3),
+          span: (range.max - range.min).toFixed(2),
+        })}
+      </p>
+    {/if}
+    <!-- for tips without dates too: an origin is then the date they are taken to have, and timelines can be given by dates -->
+    {#if dates.mode !== 'none' || taxa.length > 0}
       <div class="field">
         <label for="time-scale">{t('dates.scale.label')}</label>
         <Info about={t('dates.scale.about')}>{t('dates.scale.info', { help: scaleHelp(scale) })}</Info>
@@ -195,7 +196,7 @@
       {#if scale !== 'age'}
       <div class="field" class:invalid={originProblem !== null}>
         <label for="time-origin">{t('dates.origin.label')}</label>
-        <Info about={t('dates.origin.about')}>{t('dates.origin.info')}</Info>
+        <Info about={t('dates.origin.about')}>{t(dated.length === 0 ? 'dates.origin.info.undated' : 'dates.origin.info')}</Info>
         <div class="control">
           <input
             id="time-origin"
@@ -207,6 +208,8 @@
           />
           {#if range && app.doc.timeOrigin === undefined}
             <span class="help">{t('dates.origin.mostRecent', { date: calendar(range.max, mostRecentPrecision) })}</span>
+          {:else if dated.length === 0 && app.doc.timeOrigin === undefined}
+            <span class="help">{t('dates.origin.none')}</span>
           {/if}
         </div>
         {#if originProblem}<p class="message">{originProblem}</p>{/if}

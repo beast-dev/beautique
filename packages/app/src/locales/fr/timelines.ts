@@ -15,6 +15,8 @@ export const timelineSteps: Partial<Record<keyof typeof en, string>> = {
   'timelines.remove.of': 'Supprimer {name}',
   'timelines.add': 'Ajouter une timeline',
   'timelines.timesGiven': 'Les temps sont exprimés en {scale} ; ce choix se fait à l’étape <step>Dates des tips</step>.',
+  'timelines.timesGiven.undated':
+    'Les tips n’ont pas de dates : les temps sont donc exprimés en années avant le présent. Avec une date d’origine, définie à l’étape <step>Dates des tips</step>, ils peuvent être donnés sous forme de dates.',
   // the names of the time scales as they are written inside a sentence
   'timelines.scale.calendar': 'dates calendaires',
   'timelines.scale.decimal': 'années décimales',
@@ -27,6 +29,7 @@ export const timelineSteps: Partial<Record<keyof typeof en, string>> = {
   'timelines.kind.dates.calendar': 'Transitions à des dates calendaires',
   'timelines.kind.dates.decimal': 'Transitions à des années décimales',
   'timelines.kind.heights': 'Transitions à des temps avant l’échantillon le plus récent',
+  'timelines.kind.heights.undated': 'Transitions à des temps avant le présent',
   'timelines.count': 'Nombre d’époques',
   'timelines.count.about': 'le nombre d’époques',
   'timelines.count.info': 'Y compris l’époque la plus ancienne, qui n’a pas de fin.',
@@ -38,11 +41,12 @@ export const timelineSteps: Partial<Record<keyof typeof en, string>> = {
   'timelines.dates': 'Dates des transitions',
   'timelines.dates.about': 'les dates des transitions',
   'timelines.dates.info':
-    '{scale, select, calendar {Une date s’écrit yyyy-MM-dd} decimal {Une date est une année décimale, par exemple 2020.5} other {Une date s’écrit yyyy-MM-dd ou sous forme d’année décimale}} et doit être antérieure à l’échantillon le plus récent.',
+    '{scale, select, calendar {Une date s’écrit yyyy-MM-dd} decimal {Une date est une année décimale, par exemple 2020.5} other {Une date s’écrit yyyy-MM-dd ou sous forme d’année décimale}} et doit être antérieure à {before, select, origin {l’origine, qui est la date des tips} other {l’échantillon le plus récent}}.',
   'timelines.date.of': 'Date de la transition {n}',
   'timelines.date.remove': 'Supprimer la date de la transition {n}',
   'timelines.date.add': 'Ajouter une date',
   'timelines.heights': 'Temps des transitions, en années avant l’échantillon le plus récent',
+  'timelines.heights.undated': 'Temps des transitions, en années avant le présent',
   'timelines.height.of': 'Temps de la transition {n}',
   'timelines.height.remove': 'Supprimer le temps de la transition {n}',
   'timelines.height.add': 'Ajouter un temps',

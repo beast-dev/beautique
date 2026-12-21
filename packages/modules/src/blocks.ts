@@ -107,7 +107,7 @@ export const builtinBlocks: BlockDefinition[] = [
     id: 'tree.skygrid',
     category: 'tree',
     title: 'Skygrid',
-    description: 'A coalescent with a population size that changes through time, without assuming how: from epoch to epoch of a timeline, made for it unless the model has one.',
+    description: 'A coalescent with a population size that changes through time, without assuming how: from epoch to epoch of a timeline, made for it to fit the dates of the tips unless the model has one. Without dates a timeline is to be chosen.',
     apply(doc) {
       for (const instance of instances(doc, 'treePrior')) useSkygrid(doc, instance.id);
     },

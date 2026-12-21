@@ -28,7 +28,7 @@ import {
   type AnalysisDocument,
   type ModelInstance,
 } from '@beautique/core';
-import { builtinModules, createRegistry, defaultTemplate, upgradeProject, useSkygrid } from '../src/index';
+import { builtinModules, createRegistry, defaultTemplate, giveSkygridTimeline, upgradeProject, useSkygrid } from '../src/index';
 
 const registry = createRegistry();
 
@@ -401,6 +401,49 @@ describe('models', () => {
     expect(xml).toMatch(/<gammaPrior shape="0.001" scale="1000" offset="0">\s*<parameter idref="logistic.t50"\/>/);
   });
 
+  it.each([
+    ['treePrior.exponential', 'exponential'],
+    ['treePrior.logistic', 'logistic'],
+  ])('logs the doubling time of the growth rate of %s when asked to', (module, model) => {
+    const doc = withModule('treePrior', module);
+    const paths = (): string[] => listSettings(doc, registry).map((s) => s.path);
+    // not unless it is asked for, and the units are an option only then
+    expect(xmlOf(doc)).not.toContain('doublingTime');
+    expect(paths()).toContain('models.treePrior.logDoublingTime');
+    expect(paths()).not.toContain('models.treePrior.doublingTimeUnits');
+
+    // BEAST's statistic, given the growth rate per year, is the doubling time in days
+    setSetting(doc, registry, 'models.treePrior.logDoublingTime', true);
+    expect(paths()).toContain('models.treePrior.doublingTimeUnits');
+    const days = xmlOf(doc);
+    checkReferences(days);
+    expect(days).toMatch(
+      new RegExp(
+        `</${model}Growth>\\s*<!--[^>]*in days[^>]*-->\\s*<doublingTime id="${model}.doublingTime" timeUnits="days">\\s*<growthRate timeUnits="years">\\s*<parameter idref="${model}.growthRate"/>\\s*</growthRate>\\s*</doublingTime>`,
+      ),
+    );
+    expect(days).not.toContain('<productStatistic');
+    // it is in the log file after the parameters of the model, and not on the screen
+    expect(days).toMatch(new RegExp(`<log id="fileLog"[^>]*>[\\s\\S]*<parameter idref="${model}.growthRate"/>[\\s\\S]*<doublingTime idref="${model}.doublingTime"/>[\\s\\S]*?</log>`));
+    expect(/<log id="screenLog"[\s\S]*?<\/log>/.exec(days)?.[0]).not.toContain('doublingTime');
+
+    // other units are that statistic times how many of them there are in a day (a year being 365 days to BEAST)
+    for (const [units, perDay] of [['weeks', 1 / 7], ['months', 12 / 365], ['years', 1 / 365]] as const) {
+      setSetting(doc, registry, 'models.treePrior.doublingTimeUnits', units);
+      const xml = xmlOf(doc);
+      checkReferences(xml);
+      expect(xml).toMatch(
+        new RegExp(
+          `<!--[^>]*in ${units}[^>]*-->\\s*<doublingTime id="${model}.doublingTime.days" timeUnits="days">\\s*<growthRate timeUnits="years">\\s*<parameter idref="${model}.growthRate"/>\\s*</growthRate>\\s*</doublingTime>\\s*` +
+            `<productStatistic id="${model}.doublingTime">\\s*<doublingTime idref="${model}.doublingTime.days"/>\\s*<parameter value="${perDay}"/>\\s*</productStatistic>`,
+        ),
+      );
+      expect(xml).toMatch(new RegExp(`<log id="fileLog"[^>]*>[\\s\\S]*<productStatistic idref="${model}.doublingTime"/>[\\s\\S]*?</log>`));
+      expect(xml).not.toContain(`<doublingTime idref="${model}.doublingTime"/>`);
+    }
+    expect(() => setSetting(doc, registry, 'models.treePrior.doublingTimeUnits', 'hours')).toThrow();
+  });
+
   it('Bayesian skygrid', () => {
     const doc = project();
     doc.timelines = [{ id: 'timeline-1', name: 'grid', kind: 'regular', epochCount: 20, duration: 0.05, units: 'years' }];
@@ -421,7 +464,7 @@ describe('models', () => {
     expect(xml.indexOf('<epochs id="grid.epochs"')).toBeLessThan(xml.indexOf('<gmrfSkyGridLikelihood'));
   });
 
-  it('skygrid made with a timeline of its own: as long as one and a half times the span of the dates, or of years without dates', () => {
+  it('skygrid made with a timeline of its own, as long as one and a half times the span of the dates; without dates it asks for one', () => {
     const doc = project();
     useSkygrid(doc, 'treePrior');
     const [timeline] = doc.timelines ?? [];
@@ -440,10 +483,24 @@ describe('models', () => {
     useSkygrid(doc, 'treePrior');
     expect(doc.timelines).toHaveLength(1);
 
+    // tips without dates say nothing of how long a time the tree spans, or in what units: no timeline is made
     const undated = project(UNDATED);
     useSkygrid(undated, 'treePrior');
-    expect(undated.timelines?.[0]).toMatchObject({ epochCount: 50, duration: 1, units: 'years' });
-    expect(generate(undated, registry).xml).toBeDefined();
+    expect(undated.timelines ?? []).toEqual([]);
+    expect(undated.components.find((c) => c.id === 'treePrior')).toMatchObject({ module: 'treePrior.skygrid', options: {} });
+    const asked = generate(undated, registry);
+    expect(asked.xml).toBeUndefined();
+    expect(asked.issues[0]).toMatchObject({ severity: 'error', message: 'Coalescent: Bayesian skygrid: Timeline needs a timeline', path: 'models.treePrior.timeline' });
+    // one that is chosen for it is in years before the present
+    undated.timelines = [{ id: 'timeline-grid', name: 'grid', kind: 'heights', heights: [0.01, 0.02, 0.05] }];
+    setSetting(undated, registry, 'models.treePrior.timeline', 'grid');
+    const xml = xmlOf(undated);
+    checkReferences(xml);
+    expect(xml).toContain('<epochs id="grid.epochs" transitionTimes="0.01 0.02 0.05" units="years">');
+    expect(xml).toContain('<parameter id="skygrid.logPopSize" dimension="4" value="1"/>');
+    // and no timeline is made for it afterwards, with or without dates
+    giveSkygridTimeline(undated, 'treePrior');
+    expect(undated.timelines).toHaveLength(1);
   });
 
   it('skygrid of a project saved with a number of population sizes and a time of the last grid point', () => {
@@ -925,14 +982,62 @@ describe('the origin of the time scale', () => {
     expect(generate(doc, registry).issues.map((i) => i.message).join(' ')).toContain('2015-07-01 is not before the origin');
   });
 
-  it('is not kept in a template, and is left unused without dates', () => {
+  it('is not kept in a template', () => {
     const doc = withOrigin('2015-03-01');
     expect(makeTemplate(doc).timeOrigin).toBeUndefined();
+  });
+
+  it('is the date of tips that have none: without it a timeline is in years before the present, with it it can be of dates', () => {
     const undated = project(UNDATED);
+    undated.timelines = [
+      { id: 't1', name: 'eras', kind: 'dates', dates: ['2014-07-01', '2014-12-01'] },
+      { id: 't2', name: 'quarters', kind: 'regular', epochCount: 3, duration: 3, units: 'months' },
+      { id: 't3', name: 'ago', kind: 'heights', heights: [0.5, 0.25] },
+    ];
+    // a skygrid, which is given no timeline of its own without dates
+    setSetting(undated, registry, 'models.treePrior.module', 'treePrior.skygrid');
+    const messages = (): string => generate(undated, registry).issues.map((i) => i.message).join(' ');
+    // no origin: nothing dates the present, so times before it are all that can be given
+    setSetting(undated, registry, 'models.treePrior.timeline', 'eras');
+    expect(messages()).toContain('transitions given as dates need the tips to be dated, or an origin date');
+    setSetting(undated, registry, 'models.treePrior.timeline', 'ago');
+    const before = xmlOf(undated);
+    expect(before).not.toContain('origin');
+    expect(before).toContain('<epochs id="ago.epochs" transitionTimes="0.25 0.5" units="years">');
+    expect(before).toContain('<epochs id="quarters.epochs" epochCount="3" duration="3" units="months">');
+    expect(before).not.toContain('id="eras.epochs"');
+
+    // an origin: the tips are at it, and the transitions of a timeline can be at dates before it
     undated.timeOrigin = '2015-03-01';
+    setSetting(undated, registry, 'models.treePrior.timeline', 'eras');
     const result = generate(undated, registry);
-    expect(result.issues.map((i) => i.message)).toContain('The origin date is not used, because the tips are not dated');
-    expect(result.xml).not.toContain('id="origin"');
+    expect(result.issues).toEqual([]);
+    const xml = result.xml as string;
+    checkReferences(xml);
+    expect(xml).toMatch(/<!-- The origin of the time scale: the date that the tips, which have no dates, are taken to have -->\s*<date id="origin" value="2015-03-01"\/>/);
+    expect(xml).not.toMatch(/<taxon id="[^"]*">\s*<date/);
+    // BEAST takes the origin of dates as the time of tips that have none
+    expect(xml).toMatch(/<epochs id="eras.epochs" origin="2015-03-01">\s*<date value="2014-12-01"\/>\s*<date value="2014-07-01"\/>\s*<transitionTimes>/);
+    expect(xml).toContain('Timeline "eras": 3 epochs, with epoch 1 the most recent. Transitions are at these dates, with the tips at the origin');
+    expect(xml).toMatch(/<gridPoints>\s*<parameter idref="eras.epochs.times"\/>/);
+    expect(xml).toContain('<parameter id="skygrid.logPopSize" dimension="3" value="1"/>');
+    // the others are counted back from the tips as before, and are not told of the origin (BEAST would look for a dated tip)
+    expect(xml).toContain('<epochs id="ago.epochs" transitionTimes="0.25 0.5" units="years">');
+    expect(xml).toContain('<epochs id="quarters.epochs" epochCount="3" duration="3" units="months">');
+
+    // a date that is not before the origin is not before the tips
+    undated.timelines[0].dates = ['2015-07-01', '2014-12-01'];
+    expect(messages()).toContain('2015-07-01 is not before the origin');
+    undated.timelines[0].dates = ['2014-07-01', '2014-12-01'];
+
+    // as decimal years
+    undated.timeScale = 'decimal';
+    const decimal = xmlOf(undated);
+    expect(decimal).toContain('<date id="origin" value="2015.16164" direction="forwards" units="years"/>');
+    expect(decimal).toContain('<epochs id="eras.epochs" origin="2015.16164">');
+    // with times before present the origin is not used, as with dated tips, and nor can dates be
+    undated.timeScale = 'age';
+    expect(messages()).toContain('transitions given as dates need the tips to be dated, or an origin date');
   });
 });
 

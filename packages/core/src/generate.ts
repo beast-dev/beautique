@@ -319,13 +319,17 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
   }
 
   // ---- the origin of the time scale --------------------------------------------
-  // A date that stands as the present. It is used only when the tips are dated and it is not before the most recent of them;
-  // and not with times before present, which are counted back from the most recent sample.
+  // A date that stands as the present. With dated tips it is used when it is not before the most recent of them. Where no
+  // taxon has a date it is the date the tips are taken to have (`tipDate`), so that timelines can have transitions at dates.
+  // It is not used with times before present, which are counted back from the most recent sample.
   let origin: TimeOrigin | undefined;
+  let tipDate: TimeOrigin | undefined;
   const readOrigin = timeScaleOf(doc) === 'age' ? {} : parseOrigin(doc.timeOrigin, msg('subject.originDate'));
   if (readOrigin.problem) error(readOrigin.problem, 'dates');
   else if (readOrigin.origin && hasData) {
-    if (data.dateRange === undefined) {
+    if (taxa.every((t) => t.date === undefined)) {
+      tipDate = readOrigin.origin;
+    } else if (data.dateRange === undefined) {
       warning(msg('origin.unused'), 'dates');
     } else if (roundTime(readOrigin.origin.value) < roundTime(data.dateRange.max)) {
       error(msg('origin.early', { origin: (doc.timeOrigin as string).trim(), mostRecent: roundTime(data.dateRange.max) }), 'dates');
@@ -340,7 +344,7 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
     if (!timeline) return { problems: [msg('timeline.choose')] };
     let resolution = timelineCache.get(timeline.id);
     if (!resolution) {
-      resolution = resolveTimeline(timeline, data.dateRange?.max, origin?.value);
+      resolution = resolveTimeline(timeline, data.dateRange?.max ?? tipDate?.value, origin?.value ?? tipDate?.value);
       timelineCache.set(timeline.id, resolution);
     }
     return resolution;
@@ -853,6 +857,11 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
         comment('The origin of the time scale: the date that stands as the present, from which ages and epochs are counted back'),
         el('date', { id: 'origin', ...originDateAttributes(origin, timeScale) }),
       );
+    } else if (tipDate) {
+      top.push(
+        comment('The origin of the time scale: the date that the tips, which have no dates, are taken to have'),
+        el('date', { id: 'origin', ...originDateAttributes(tipDate, timeScale) }),
+      );
     }
     top.push(
       comment(`The list of taxa to be analysed. ntax=${taxa.length}`),
@@ -886,7 +895,7 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
     for (const timeline of doc.timelines ?? []) {
       const resolved = timelineOf(timeline.id).timeline;
       if (!resolved) continue;
-      const form = epochsForm(timeline, resolved, timeScale, data.dateRange?.max, origin);
+      const form = epochsForm(timeline, resolved, timeScale, data.dateRange?.max, origin, tipDate);
       const attributes: Record<string, string | number> =
         form.form === 'regular'
           ? { epochCount: form.epochCount, duration: form.duration, units: form.units, ...(form.origin ? { origin: form.origin } : {}) }
@@ -899,8 +908,8 @@ function assemble(doc: AnalysisDocument, registry: ModuleRegistry, options: Gene
         comment(
           `Timeline "${timeline.name}": ${resolved.epochs.length} epochs, with epoch 1 the most recent. ` +
             (form.form === 'regular' || form.form === 'heights'
-              ? `Transition times are counted back from ${origin ? 'the origin' : 'the most recent sample'}`
-              : 'Transitions are at these dates') +
+              ? `Transition times are counted back from ${origin ? 'the origin' : dated ? 'the most recent sample' : 'the tips'}`
+              : `Transitions are at these dates${tipDate ? ', with the tips at the origin' : ''}`) +
             (resolved.after.length > 0
               ? `. ${resolved.after.length === 1 ? 'A transition' : `${resolved.after.length} transitions`} after the most recent sample, where there is no tree, ${resolved.after.length === 1 ? 'is' : 'are'} left out`
               : ''),

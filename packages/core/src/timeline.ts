@@ -49,6 +49,10 @@ export const DEFAULT_TIME_SCALE: TimeScale = 'calendar';
 /**
  * The origin of the time scale: a date that stands as the present, in place of the date of the most
  * recent sample. Ages, and the transitions of timelines that are counted back, are counted from it.
+ *
+ * Where no taxon has a date, the origin is the date the tips are taken to have: timelines can then have
+ * their transitions at dates. Without it there is no date for the present, and times can only be given
+ * as times before it.
  */
 export interface TimeOrigin {
   /** The date as a decimal year. */
@@ -86,7 +90,7 @@ export interface Timeline {
   name: string;
   /**
    * regular: `epochCount` epochs of the same `duration`, counted back from the origin (the most recent sample, unless one is set);
-   * dates: transitions at the dates in `dates`, calendar dates or decimal years (needs dated tips);
+   * dates: transitions at the dates in `dates`, calendar dates or decimal years (needs dated tips, or an origin);
    * heights: transitions at the times in `heights`, in years before the origin.
    */
   kind: TimelineKind;
@@ -157,6 +161,9 @@ const tidy = roundTime;
  * before present are counted back from; the most recent sample when not given.
  * The heights worked out are always from the most recent sample, which is where
  * the height of the tree is zero.
+ *
+ * Where no taxon has a date and an origin is set, the origin is the date of the
+ * tips: it is given as both `mostRecent` and `origin`.
  */
 export function resolveTimeline(timeline: Timeline, mostRecent: number | undefined, origin?: number): TimelineResolution {
   const problems: Msg[] = [];
@@ -277,6 +284,11 @@ export type EpochsForm =
  * they are written as times before the origin. When an origin is set, the
  * element is told of it, so that BEAST counts back from it and not from the
  * most recent sample.
+ *
+ * `tipDate` is the origin where no taxon has a date (and `mostRecent` is then
+ * undefined): the date the tips are taken to have. Dates are then written as
+ * dates with that origin, which BEAST takes as the time of the tips; other
+ * transitions are counted back from the tips, and need no origin.
  */
 export function epochsForm(
   timeline: Timeline,
@@ -284,7 +296,19 @@ export function epochsForm(
   scale: TimeScale,
   mostRecent: number | undefined,
   origin?: TimeOrigin,
+  tipDate?: TimeOrigin,
 ): EpochsForm {
+  if (mostRecent === undefined && tipDate !== undefined && timeline.kind === 'dates' && scale !== 'age') {
+    // most recent first, as the epochs are numbered
+    const dates = (timeline.dates ?? [])
+      .map((text) => ({ text: text.trim(), value: (parseDate(text) as { value: number }).value }))
+      .sort((a, b) => b.value - a.value);
+    return {
+      form: 'dates',
+      dates: dates.map((d) => (isCalendarDay(d.text) ? { value: padCalendarDay(d.text), calendar: true } : { value: d.text, calendar: false })),
+      origin: scale === 'calendar' && tipDate.calendar ? tipDate.calendar : String(roundTime(tipDate.value)),
+    };
+  }
   const from = mostRecent === undefined ? undefined : origin;
   // the origin on the scale of the dates of the taxa
   const originText =

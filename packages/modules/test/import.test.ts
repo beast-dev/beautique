@@ -193,6 +193,66 @@ describe('a file that BEAUtique wrote', () => {
     expect(back.components.find((c) => c.id === 'treePrior')?.module).toBe(treePrior);
   });
 
+  it.each([
+    ['treePrior.exponential', 'days'],
+    ['treePrior.exponential', 'years'],
+    ['treePrior.logistic', 'weeks'],
+    ['treePrior.logistic', 'months'],
+  ])('keeps the logging of the doubling time of %s, in %s', (treePrior, units) => {
+    const doc = project();
+    setInstanceModule(doc, 'treePrior', treePrior);
+    set(doc, { 'models.treePrior.logDoublingTime': true, 'models.treePrior.doublingTimeUnits': units });
+    const options = roundTrip(doc).doc.components.find((c) => c.id === 'treePrior')?.options;
+    expect(options?.logDoublingTime).toBe(true);
+    expect(options?.doublingTimeUnits ?? 'days').toBe(units);
+  });
+
+  it('reads the doubling time statistic that BEAUti writes, and leaves one of a growth rate that is not per year', () => {
+    const doc = project();
+    setInstanceModule(doc, 'treePrior', 'treePrior.exponential');
+    const plain = generate(doc, registry).xml as string;
+    expect(importBeastXml(plain, 'plain.xml', registry).doc.components.find((c) => c.id === 'treePrior')?.options.logDoublingTime).toBeUndefined();
+
+    set(doc, { 'models.treePrior.logDoublingTime': true });
+    const written = generate(doc, registry).xml as string;
+    const beauti = written.replace(/"exponential\.doublingTime"/g, '"doublingTime"');
+    expect(beauti).toContain('<doublingTime id="doublingTime" timeUnits="days">');
+    const read = importBeastXml(beauti, 'beauti.xml', registry);
+    expect(read.doc.components.find((c) => c.id === 'treePrior')?.options).toMatchObject({ logDoublingTime: true });
+    expect(read.report.unread).toEqual([]);
+
+    const perDay = importBeastXml(written.replace('<growthRate timeUnits="years">', '<growthRate timeUnits="days">'), 'days.xml', registry);
+    expect(perDay.doc.components.find((c) => c.id === 'treePrior')).toMatchObject({ module: 'treePrior.exponential' });
+    expect(perDay.doc.components.find((c) => c.id === 'treePrior')?.options.logDoublingTime).toBeUndefined();
+    expect(perDay.report.unread).toEqual([{ element: 'doublingTime', ids: ['exponential.doublingTime'], count: 1 }]);
+  });
+
+  it.each([
+    ['calendar', '2015-03-01', ['2014-07-01', '2014-12-01']],
+    ['decimal', '2015.5', ['2014.25', '2015']],
+  ] as const)('keeps the origin that dates tips without dates, and a timeline of dates that it allows (%s)', (scale, origin, dates) => {
+    const doc = project();
+    doc.data.dates = { mode: 'none', delimiter: '|', field: -1 };
+    doc.timeScale = scale;
+    doc.timeOrigin = origin;
+    doc.timelines = [
+      { id: 'timeline-eras', name: 'eras', kind: 'dates', dates: [...dates] },
+      { id: 'timeline-ago', name: 'ago', kind: 'heights', heights: [0.25, 0.5] },
+    ];
+    setInstanceModule(doc, 'treePrior', 'treePrior.skygrid');
+    set(doc, { 'models.treePrior.timeline': 'eras' });
+    expect(generate(doc, registry).xml).toContain(`<epochs id="eras.epochs" origin="${origin}">`);
+    const back = roundTrip(doc).doc;
+    expect(back.data.dates.mode).toBe('none');
+    expect(back.timeOrigin).toBe(origin);
+    expect(back.timeScale).toBe(scale);
+    expect(back.timelines).toEqual([
+      { id: 'timeline-eras', name: 'eras', kind: 'dates', dates: [...dates] },
+      { id: 'timeline-ago', name: 'ago', kind: 'heights', heights: [0.25, 0.5] },
+    ]);
+    expect(back.components.find((c) => c.id === 'treePrior')).toMatchObject({ module: 'treePrior.skygrid', options: { timeline: 'timeline-eras' } });
+  });
+
   it('has no rate heterogeneity where the file has none', () => {
     const doc = project();
     doc.partitions[0].siteHeterogeneity = null;

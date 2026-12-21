@@ -309,9 +309,21 @@ class AppState {
     return origin && mostRecent !== undefined && origin.value >= mostRecent ? origin.value : undefined;
   }
 
+  /**
+   * The date that tips without dates are taken to have: the origin, when one is set, no taxon has a date and
+   * times are not given as times before present. Timelines can then have their transitions at dates; without
+   * it there is no date for the present, and they are given in years before it.
+   */
+  get tipDate(): number | undefined {
+    if (this.timeScale === 'age') return undefined;
+    const taxa = this.preview.taxa;
+    if (taxa.length === 0 || taxa.some((t) => t.date !== undefined)) return undefined;
+    return parseOrigin(this.doc.timeOrigin).origin?.value;
+  }
+
   /** The date that ages and epochs are counted back from: the origin, or the most recent sample. */
   get present(): number | undefined {
-    return this.origin ?? this.mostRecent;
+    return this.origin ?? this.mostRecent ?? this.tipDate;
   }
 
   /** How times are given in the timelines and in the dates of the taxa in the BEAST file. */

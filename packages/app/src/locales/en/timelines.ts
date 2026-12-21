@@ -13,6 +13,8 @@ export const timelineSteps = {
   'timelines.remove.of': 'Remove {name}',
   'timelines.add': 'Add timeline',
   'timelines.timesGiven': 'Times are given as {scale}; this is chosen in the <step>Tip dates</step> step.',
+  'timelines.timesGiven.undated':
+    'The tips have no dates, so times are given in years before the present. With an origin date, set in the <step>Tip dates</step> step, they can be given as dates.',
   // the names of the time scales as they are written inside a sentence
   'timelines.scale.calendar': 'calendar dates',
   'timelines.scale.decimal': 'decimal years',
@@ -25,6 +27,7 @@ export const timelineSteps = {
   'timelines.kind.dates.calendar': 'Transitions at calendar dates',
   'timelines.kind.dates.decimal': 'Transitions at decimal years',
   'timelines.kind.heights': 'Transitions at times before the most recent sample',
+  'timelines.kind.heights.undated': 'Transitions at times before the present',
   'timelines.count': 'Number of epochs',
   'timelines.count.about': 'the number of epochs',
   'timelines.count.info': 'Counting the oldest epoch, which has no end.',
@@ -36,11 +39,12 @@ export const timelineSteps = {
   'timelines.dates': 'Transition dates',
   'timelines.dates.about': 'transition dates',
   'timelines.dates.info':
-    '{scale, select, calendar {A date is yyyy-MM-dd} decimal {A date is a decimal year, such as 2020.5} other {A date is yyyy-MM-dd or a decimal year}}, and must be before the most recent sample.',
+    '{scale, select, calendar {A date is yyyy-MM-dd} decimal {A date is a decimal year, such as 2020.5} other {A date is yyyy-MM-dd or a decimal year}}, and must be before {before, select, origin {the origin, which is the date of the tips} other {the most recent sample}}.',
   'timelines.date.of': 'Transition date {n}',
   'timelines.date.remove': 'Remove transition date {n}',
   'timelines.date.add': 'Add a date',
   'timelines.heights': 'Transition times, in years before the most recent sample',
+  'timelines.heights.undated': 'Transition times, in years before the present',
   'timelines.height.of': 'Transition time {n}',
   'timelines.height.remove': 'Remove transition time {n}',
   'timelines.height.add': 'Add a time',
