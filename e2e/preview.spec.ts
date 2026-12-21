@@ -60,9 +60,10 @@ test('the XML preview shows an element that is repeated once, and the others whe
   // only a long list is hidden: the five columns of the screen log are all there, and the only controls are those of the taxa and the sequences
   expect(await count(listing, '<column label=')).toBe(5);
   await expect(shows).toHaveCount(2);
-  // over the listing is the name of the pane and nothing else: no option for the whole of it, and no note
-  await expect(pane.getByRole('heading')).toHaveText('XML preview');
-  await expect(pane.getByRole('checkbox')).toHaveCount(0);
+  // over the listing are the tabs of the panel and nothing else: no heading, no option for the whole of it, and no note
+  await expect(page.locator('aside').getByRole('tab', { selected: true })).toHaveText('XML preview');
+  await expect(page.locator('aside').getByRole('heading')).toHaveCount(0);
+  await expect(page.locator('aside').getByRole('checkbox')).toHaveCount(0);
   // what the controls say is not text of the listing: what is copied from it is the XML
   expect(await listing.innerText()).not.toMatch(/Show all|not shown|Hide the other/);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/preview-folded.png` });

@@ -126,7 +126,7 @@
   <section class="card"><p>{t('traits.noData')}</p></section>
 {:else}
   <section class="card">
-    <Info corner about={t('traits.about')}>{t('traits.info')}</Info>
+    <Info corner about={t('traits.about')} text={t('traits.info')} />
     {#if traits.length > 0}
       <table class="selectable">
         <thead><tr><th>{t('traits.name')}</th><th>{t('traits.type')}</th><th>{t('traits.model')}</th><th class="action"></th></tr></thead>

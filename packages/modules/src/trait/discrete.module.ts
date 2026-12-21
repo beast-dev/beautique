@@ -39,7 +39,20 @@ export default defineModule({
   label: 'Discrete trait model',
   description:
     'The trait changes along the branches of the tree as a continuous-time Markov chain between its states, and the states of ancestors can be reconstructed. For locations, this is discrete phylogeography.',
-  citation: 'Lemey, Rambaut, Drummond & Suchard (2009) PLoS Comput Biol 5:e1000520',
+  references: [
+    {
+      text: 'Lemey P, Rambaut A, Drummond AJ, Suchard MA (2009) Bayesian phylogeography finds its roots. PLoS Comput Biol 5:e1000520.',
+      doi: '10.1371/journal.pcbi.1000520',
+    },
+    {
+      text: 'Lemey P, Rambaut A, Bedford T, Faria N, Bielejec F, Baele G, Russell CA, Smith DJ, Pybus OG, Brockmann D, Suchard MA (2014) Unifying viral genetics and human transportation data to predict the global transmission dynamics of human influenza H3N2. PLoS Pathog 10:e1003932.',
+      doi: '10.1371/journal.ppat.1003932',
+    },
+    {
+      text: 'Minin VN, Suchard MA (2008) Counting labeled transitions in continuous-time Markov models of evolution. J Math Biol 56:391–412.',
+      doi: '10.1007/s00285-007-0120-8',
+    },
+  ],
   // each way of having the rates is a model to choose: a trait is not a place only, and the model is not named for one
   variants: 'structure',
   options: {

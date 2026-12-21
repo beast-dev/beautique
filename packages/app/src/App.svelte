@@ -4,6 +4,8 @@
   import { issueText, PSEUDO_LOCALE } from '@beautique/core';
   import { language, t } from './lib/i18n.svelte';
   import { app, type StepId } from './lib/state.svelte';
+  import Guide from './lib/Guide.svelte';
+  import { side, type SideTab } from './lib/side.svelte';
   import T from './lib/T.svelte';
   import XmlListing from './lib/XmlListing.svelte';
   import ErrorMessage from './lib/ErrorMessage.svelte';
@@ -22,7 +24,20 @@
   import TimelinesStep from './steps/TimelinesStep.svelte';
   import TraitsStep from './steps/TraitsStep.svelte';
 
-  let showPreview = $state(true);
+  /** The tabs of the panel on the right, in their order. */
+  const TABS: { id: SideTab; label: 'app.xmlPreview' | 'app.guide' }[] = [
+    { id: 'xml', label: 'app.xmlPreview' },
+    { id: 'guide', label: 'app.guide' },
+  ];
+
+  /** The arrow keys move between the tabs, as they do in any row of tabs. */
+  function tabKey(event: KeyboardEvent): void {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    const next = TABS[(TABS.findIndex((tab) => tab.id === side.tab) + (event.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length];
+    side.show(next.id);
+    document.getElementById(`tab-${next.id}`)?.focus();
+    event.preventDefault();
+  }
 
   function openProject(event: Event): void {
     const input = event.currentTarget as HTMLInputElement;
@@ -62,7 +77,7 @@
 
 <svelte:window onbeforeunload={leaving} />
 
-<div class="shell" class:with-preview={showPreview}>
+<div class="shell" class:with-preview={side.open}>
   <header>
     <img class="app-icon" src={beautiIcon} alt="" width="32" height="32" />
     <span class="wordmark">BEAUtique</span>
@@ -80,7 +95,10 @@
       <input type="file" accept=".json,.xml,application/json,application/xml,text/xml" onchange={openProject} />
     </label>
     <button onclick={() => app.saveProject()}>{t('app.saveProject')}</button>
-    <button onclick={() => (showPreview = !showPreview)} aria-pressed={showPreview}>{t('app.xmlPreview')}</button>
+    <!-- each brings its tab of the panel on the right to the front, or hides the panel when its tab is in front -->
+    {#each TABS as tab (tab.id)}
+      <button onclick={() => side.toggle(tab.id)} aria-pressed={side.open && side.tab === tab.id}>{t(tab.label)}</button>
+    {/each}
   </header>
 
   <nav aria-label={t('app.steps')}>
@@ -150,16 +168,36 @@
     {/if}
   </main>
 
-  {#if showPreview}
-    <aside aria-label={t('app.xmlPreview')}>
-      <h2>{t('app.xmlPreview')}</h2>
-      {#if app.preview.file !== undefined}
-        <XmlListing file={app.preview.file} />
-      {:else}
-        <ul class="issues">
-          {#each errors as issue (issue.message)}<li class="error">{t.text(issueText(issue))}</li>{/each}
-        </ul>
-      {/if}
+  {#if side.open}
+    <aside aria-label={t('app.side')}>
+      <div class="tabs" role="tablist" aria-label={t('app.side')}>
+        {#each TABS as tab (tab.id)}
+          <button
+            type="button"
+            role="tab"
+            id={`tab-${tab.id}`}
+            aria-selected={side.tab === tab.id}
+            aria-controls={`pane-${tab.id}`}
+            tabindex={side.tab === tab.id ? 0 : -1}
+            onkeydown={tabKey}
+            onclick={() => side.show(tab.id)}>{t(tab.label)}</button
+          >
+        {/each}
+      </div>
+      <!-- both panes are kept, the one behind hidden: each is where it was left when its tab comes forward again -->
+      <div class="pane" role="tabpanel" id="pane-xml" aria-labelledby="tab-xml" hidden={side.tab !== 'xml'}>
+        {#if app.preview.file !== undefined}
+          <XmlListing file={app.preview.file} />
+        {:else}
+          <ul class="issues">
+            {#each errors as issue (issue.message)}<li class="error">{t.text(issueText(issue))}</li>{/each}
+          </ul>
+        {/if}
+      </div>
+      <div class="pane" role="tabpanel" id="pane-guide" aria-labelledby="tab-guide" hidden={side.tab !== 'guide'}>
+        <!-- drawn from the first time it is looked at, so that what it needs (KaTeX, for mathematics) is not fetched before -->
+        {#if side.guideUsed}<Guide />{/if}
+      </div>
     </aside>
   {/if}
 </div>

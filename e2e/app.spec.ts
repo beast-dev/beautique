@@ -616,14 +616,15 @@ test('design taxon sets and a timeline, and use them in a local clock and a birt
   await expect(main.getByRole('row')).toHaveCount(2 + 4);
   await expect(page.getByLabel('Name')).toHaveValue('eras');
 
-  // the time scale is chosen in the Tip dates step; explanations open from the (i) buttons
+  // the time scale is chosen in the Tip dates step; explanations are in the Guide, which an (i) button brings to the front
   await expect(main.getByText('Times are given as calendar dates')).toBeVisible();
   await main.getByRole('button', { name: 'Tip dates' }).click();
   await main.getByTitle('About the time scale').click();
-  await expect(main.getByRole('note')).toContainText('how the sampling dates of the taxa are written');
-  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'page-dates.png') });
-  await page.keyboard.press('Escape');
+  await expect(page.locator('#pane-guide section.highlighted')).toContainText('how the sampling dates of the taxa are written');
   await expect(main.getByRole('note')).toHaveCount(0);
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'page-dates.png') });
+  await page.getByRole('tab', { name: 'XML preview' }).click();
+  await expect(page.locator('#pane-guide')).toBeHidden();
 
   // changing the time scale gives the transitions of the timelines in the new one
   await page.getByLabel('Dates specified as').selectOption('age');
@@ -779,11 +780,11 @@ test('choose whether BEAST writes the operator analysis, and when it saves check
   const atEnd = page.getByLabel('Save a checkpoint at the end of the chain');
   const asItRuns = page.getByLabel('Save a checkpoint as the chain runs');
   const every = page.getByLabel('Save a checkpoint every');
-  /** The files that the explanation of the stem says BEAST will write. */
+  /** The files that the explanation of the stem, in the Guide, says BEAST will write. */
   const files = async (): Promise<string> => {
-    await main.getByTitle('About Output filename stem').click();
-    const text = await main.getByRole('note').innerText();
-    await page.keyboard.press('Escape');
+    const info = main.getByTitle('About Output filename stem');
+    if ((await info.getAttribute('aria-expanded')) !== 'true') await info.click();
+    const text = await page.locator('#pane-guide section.highlighted p').first().innerText();
     return text.split('. ')[0];
   };
 

@@ -15,8 +15,13 @@
     onchange: (value: unknown) => void;
     /** The id of the model instance whose option the field is, for a field that needs to know (the predictors of a trait). */
     owner?: string;
+    /** The field is an option of a model: its entry in the Guide comes under the model's. */
+    sub?: boolean;
   }
-  let { name, field, value, onchange, owner }: Props = $props();
+  let { name, field, value, onchange, owner, sub = false }: Props = $props();
+
+  /** What the choices of the field mean, those of them that say. */
+  const choices = $derived(field.type === 'choice' ? field.choices.flatMap((c) => (c.help ? [{ label: c.label, help: c.help }] : [])) : []);
 
   const isRef = $derived(field.type === 'taxonSetRef' || field.type === 'timelineRef');
   // References are checked even when unset, so that a missing required one is reported.
@@ -43,11 +48,11 @@
 </script>
 
 {#snippet info()}
-  {#if field.help}<Info about={field.label}>{field.help}</Info>{/if}
+  {#if field.help || field.guide || choices.length > 0}<Info about={field.label} title={field.label} text={field.help} guide={field.guide} {choices} {sub} />{/if}
 {/snippet}
 
 {#if field.type === 'predictors'}
-  <PredictorsField {name} {field} {value} {onchange} {owner} />
+  <PredictorsField {name} {field} {value} {onchange} {owner} {sub} />
 {:else}
 <div class="field" class:invalid={message !== null}>
   {#if field.type === 'boolean'}

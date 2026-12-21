@@ -26,7 +26,16 @@ export default defineModule({
   label: 'Birth-death-sampling in epochs',
   description:
     'A birth-death-sampling tree prior whose rates of birth, death and sampling each have a value in every epoch of a timeline. The effective reproductive number in each epoch is logged.',
-  citation: 'Stadler, Kühnert, Bonhoeffer & Drummond (2013) PNAS 110:228-233',
+  references: [
+    {
+      text: 'Stadler T, Kühnert D, Bonhoeffer S, Drummond AJ (2013) Birth–death skyline plot reveals temporal changes of epidemic spread in HIV and hepatitis C virus (HCV). Proc Natl Acad Sci USA 110:228–233.',
+      doi: '10.1073/pnas.1207965110',
+    },
+    {
+      text: 'Shao Y, Magee AF, Vasylyeva TI, Suchard MA (2024) Scalable gradients enable Hamiltonian Monte Carlo sampling for phylodynamic inference under episodic birth-death-sampling models. PLoS Comput Biol 20:e1011640.',
+      doi: '10.1371/journal.pcbi.1011640',
+    },
+  ],
   minBeast: '10.6.0',
   supportsHmc: true,
   options: {
@@ -46,6 +55,7 @@ export default defineModule({
     conditionOnSurvival: {
       type: 'boolean',
       label: 'Condition on the process surviving to be sampled',
+      help: 'The probability of the tree is then given that the process, begun at the origin, left at least one sample.',
       default: false,
     },
   },

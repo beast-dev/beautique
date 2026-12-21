@@ -103,7 +103,7 @@
 
 <section class="card">
   <h2>{t('start.blocks')}</h2>
-  <Info corner about={t('start.blocks.about')}>{t('start.blocks.info')}</Info>
+  <Info corner about={t('start.blocks.about')} text={t('start.blocks.info')} />
   <p>{t('start.blocks.intro')}</p>
   {#each categories as category (category)}
     <h3>{categoryTitle(category)}</h3>
@@ -141,7 +141,7 @@
 <section class="card">
   <h2>
     {t('start.modules')}
-    <Info about={t('start.modules.about')}>{t('start.modules.info')}</Info>
+    <Info about={t('start.modules.about')} text={t('start.modules.info')} />
   </h2>
   <div class="control">
     <label class="button">

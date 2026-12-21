@@ -19,6 +19,12 @@ export default defineModule({
   label: 'Coalescent: logistic growth',
   description:
     'A coalescent tree prior with a population that grew logistically: exponentially at first, then more slowly as it approached its size at the most recent sample. t50 is the time before the most recent sample at which the population was half that size.',
+  references: [
+    {
+      text: 'Pybus OG, Rambaut A (2002) GENIE: estimating demographic history from molecular phylogenies. Bioinformatics 18:1404–1405.',
+      doi: '10.1093/bioinformatics/18.10.1404',
+    },
+  ],
   options: { ...doublingTimeOptions },
   parameters: (ctx) => [
     {

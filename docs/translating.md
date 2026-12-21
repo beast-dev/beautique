@@ -11,7 +11,7 @@ Always English:
 - the BEAST file: its elements, ids and comments;
 - the names of parameters and operators (`kappa`, `scale(kappa)`), and of the parameters of priors (`mu`, `sigma`), because they are the names in the BEAST file and its logs;
 - setting paths (`models.clock.rateMode`), the values of choices, and command-line options, so that scripts and templates work in any language;
-- citations;
+- references to papers, and mathematics;
 - numbers and dates. A decimal is always written with a point and a date as `yyyy-MM-dd`, the same as they are typed and as they appear in the BEAST file.
 
 A string with no translation is shown in English. A language can therefore be added a part at a time, and a module with no translations still works inside a translated app.
@@ -53,6 +53,8 @@ Where the English says `{subject} needs a name`, the subject is itself a message
 | Core: problems, settings, the names of kinds of model | `packages/core/src/locales/en.ts` | `packages/core/src/locales/<code>.ts`, listed in `locales/index.ts` |
 | Built-in modules and templates | written in each module, and in `packages/modules/src/templates.ts` | `packages/modules/src/locales/<code>.ts` |
 | A module of your own | written in the module | its `translations`, or a separate translation file (see [writing-modules.md](writing-modules.md#translations)) |
+| The Guide: the background of each panel | `packages/app/src/locales/en/guide/<step>.md` | `packages/app/src/locales/<code>/guide/<step>.md` |
+| The Guide: a built-in model | `<name>.guide.md` beside its module, in `packages/modules/src/<slot>/` | `<name>.guide.<code>.md` beside it |
 
 `<code>` is the language's code: `fr`, or with a region `pt-BR`. Text is looked for under the code as given, then under the language alone (`pt`), then in English.
 
@@ -103,7 +105,9 @@ Where the English says `{subject} needs a name`, the subject is itself a message
 
    The keys of a module are listed in [writing-modules.md](writing-modules.md#translations).
 
-4. Run `npm test`. The tests check every language against its English: that each key exists, that each pattern can be read, and that it uses the same values and spans. They also check that the app's language names every step.
+4. **The Guide.** Its longer text is markdown, in files of its own (see the table above): a file for each panel, and one for each built-in model. They are translated whole, a file at a time, and a panel or model with no file in the language has the English. They are not patterns: braces and dollar signs in them are mathematics, which stays as it is, and so do the addresses of links (`step:dates`, `doi:…`). The short explanations, which become the entries of the Guide, are ordinary strings of the catalogs: the `*.info` keys of the app and the `help` of options.
+
+5. Run `npm test`. The tests check every language against its English: that each key exists, that each pattern can be read, and that it uses the same values and spans. They also check that the app's language names every step.
 
 ## Checking a language
 
@@ -139,6 +143,7 @@ When adding to the app:
 - One sentence is one message. Do not join translated pieces, and do not change the case of translated text; give each form its own key.
 - Use `plural` for anything counted, even where English would get away without it.
 - A sentence with a link or button inside is drawn with `lib/T.svelte`, with the span tagged in the message.
+- An explanation of a control is given to an (i) button, `<Info about={…} text={t('part.thing.info')} />`. It is then an entry of the Guide for as long as the button is on the page, and the button goes to it. It is read as markdown, so it can have emphasis, lists and paragraphs; a value put into it that is not text of the app (a name the user typed, a file name) goes through `literal` from `lib/guide-entries.svelte`, so that nothing in it is taken for markup. The background of a panel is the file `locales/en/guide/<step>.md`, where mathematics and links can be written.
 - Text from core or a module arrives as a message: show it with `t(message)`, or `t.text(value)` when it may be plain text. An issue is shown with `t.text(issueText(issue))`.
 - Nothing may depend on the words of a message. To tell which step a problem belongs to, give the issue a `path`.
 

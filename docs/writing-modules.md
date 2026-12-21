@@ -31,7 +31,6 @@ export default {
   slot: 'substitution',
   label: 'TN93',
   description: 'Separate rates for the two kinds of transition (A-G and C-T) relative to transversions.',
-  citation: 'Tamura & Nei (1993) Mol Biol Evol 10:512-526',
 
   refs: (ctx) => ({ substitutionModel: ctx.xml.ref('TN93Model', ctx.id('tn93')) }),
 
@@ -207,6 +206,46 @@ A file can hold several modules by exporting an array of them as its default.
 
 To make a module built-in instead, save it as `packages/modules/src/<slot>/<name>.module.ts` and wrap the object in `defineModule` from `@beautique/core` for type checking. Files with that name are found at build time; nothing else needs editing. Add a case to `packages/modules/test/generate.test.ts` and to `scripts/check-beast.mjs`.
 
+## Guide text
+
+The Guide is the tab beside the XML preview. It explains whatever is in the main window, and a module supplies what it says of its model:
+
+| Field | Where it is shown |
+|---|---|
+| `description` | under the name of the model: what the model is, in a sentence or two |
+| `guide` | after the description: as much as is worth saying. Markdown |
+| `references` | after the guide: what to cite, each a link to its DOI |
+| `help` of an option | an entry of its own under the model's, which the (i) beside the option goes to |
+| `guide` of an option | after its `help`. Markdown |
+| `help` of a choice | listed in the entry of its option |
+
+An entry is in the Guide for as long as its control is on the page. The entry of an option with `visibleWhen` comes and goes with the option, and the entries of a model are replaced when another model is chosen. Nothing has to be written for that.
+
+```js
+  description: 'Separate rates for the two kinds of transition (A-G and C-T) relative to transversions.',
+  guide: String.raw`TN93 gives each of the two kinds of transition a rate of its own, relative to the transversions: $\kappa_1$ for changes between A and G, and $\kappa_2$ for changes between C and T. The rate of change from base $i$ to base $j$ is
+
+$$
+q_{ij} \propto \begin{cases} \kappa_1\,\pi_j & \text{between A and G} \\ \kappa_2\,\pi_j & \text{between C and T} \\ \pi_j & \text{for a transversion} \end{cases}
+$$
+
+where $\pi_j$ is the frequency of base $j$. With $\kappa_1 = \kappa_2$ it is the HKY model.`,
+  references: [
+    {
+      text: 'Tamura K, Nei M (1993) Estimation of the number of nucleotide substitutions in the control region of mitochondrial DNA in humans and chimpanzees. Mol Biol Evol 10:512–526.',
+      doi: '10.1093/oxfordjournals.molbev.a040023',
+    },
+  ],
+```
+
+- **Markdown** is GitHub's: paragraphs, `**bold**`, `*italic*`, lists, `` `code` ``, headings, tables and links. HTML is not markup here, and is shown as it is written. Images are not shown.
+- **Mathematics** is TeX between dollar signs: `$\kappa$` within a line, and `$$ … $$` on lines of its own for a formula that is set out by itself. It is drawn by [KaTeX](https://katex.org/docs/supported), so what KaTeX reads is what can be written; TeX that it cannot read is shown as it was written. Give the guide as a `String.raw` template, as above, so that the backslashes are not taken by JavaScript. A dollar sign that is a dollar sign is `\$`.
+- **Links.** `[text](https://…)` opens in a new tab. `[Timelines](step:timelines)` goes to a panel of the app, by the id of its step: `start`, `data`, `dates`, `taxonSets`, `timelines`, `traits`, `partitions`, `clock`, `tree`, `priors`, `operators`, `mcmc`, `generate`, `saveTemplate`. A DOI written bare, `doi:10.1093/molbev/mss265`, is a link to the paper.
+- **References** are each the citation in full (`text`) and its DOI (`doi`: the DOI alone, with no `https://doi.org/` before it), or a `url` when it has no DOI. They are the same in every language. `citation`, a single line of text, is still read: it is shown as one reference with no link.
+- `description`, and the `help` of an option or a choice, are short, and are *patterns* (see [Translations](#translations)): braces have a meaning in them, so mathematics belongs in a `guide`, which is taken exactly as it is written.
+
+A built-in module keeps its guide out of its code. A file `<name>.guide.md` beside `<name>.module.ts` is its guide, and `<name>.guide.fr.md` is the same in French. `node scripts/check-references.mjs` looks up every DOI of the built-in and example modules at Crossref and checks that it is of the paper it is given for.
+
 ## Translations
 
 A module is written in English, as above. Its text can also be given in other languages; that is up to you, and anything not translated is shown in English. Add a `translations` object: for each language, the text by key.
@@ -228,14 +267,17 @@ The keys follow the definition:
 
 | Key | The text of |
 |---|---|
-| `label`, `description` | the module |
-| `options.<name>.label`, `.help`, `.units` | an option |
+| `label`, `description`, `guide` | the module |
+| `options.<name>.label`, `.help`, `.guide`, `.units` | an option |
 | `options.<name>.choices.<value>` | a choice of an option |
+| `options.<name>.choices.<value>.help` | what the choice means |
 | `parameters.<name>` | a parameter's `description`, when it is written as plain text |
 | `messages.<name>` | a message made with `ctx.msg` |
 | `values.<key>` | the name of a value of a continuous trait, from `traitValues` |
 
-Not translated: the names of parameters and operators, operator labels, citations, and anything in the BEAST file.
+Not translated: the names of parameters and operators, operator labels, references, and anything in the BEAST file.
+
+A `guide` is translated whole, as markdown, and is not a pattern: its braces are those of its mathematics.
 
 A translator may also choose to leave terms in English that are well established in the literature and in BEAST, the name of the model above all: leave `label` out and it is shown as you wrote it. See "What a translator may leave in English" in [translating.md](translating.md).
 

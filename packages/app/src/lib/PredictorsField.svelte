@@ -28,8 +28,10 @@
     onchange: (value: unknown) => void;
     /** The id of the model instance whose option this is: the model of the trait the predictors are for. */
     owner?: string;
+    /** The field is an option of a model: its entries in the Guide come under the model's. */
+    sub?: boolean;
   }
-  let { name, field, value, onchange, owner }: Props = $props();
+  let { name, field, value, onchange, owner, sub = false }: Props = $props();
 
   const list = $derived(isPredictorList(value) ? value : []);
   const trait = $derived(app.traits.find((candidate) => candidate.model === owner));
@@ -86,7 +88,7 @@
 </script>
 
 <div class="field predictors">
-  <span class="label" id={`field-${name}`}>{field.label}</span>{#if field.help}<Info about={field.label}>{field.help}</Info>{/if}
+  <span class="label" id={`field-${name}`}>{field.label}</span>{#if field.help || field.guide}<Info about={field.label} title={field.label} text={field.help} guide={field.guide} {sub} />{/if}
   {#if list.length > 0}
     <div class="table-scroll">
       <table aria-labelledby={`field-${name}`}>
@@ -196,7 +198,7 @@
       />
       {t('predictors.add')}
     </label>
-    <Info about={t('predictors.add')}>{t('predictors.formats')}</Info>
+    <Info about={t('predictors.add')} title={t('predictors.formats.title')} text={t('predictors.formats')} {sub} />
   </p>
   <ErrorMessage message={error} ondismiss={() => (error = null)} />
 </div>

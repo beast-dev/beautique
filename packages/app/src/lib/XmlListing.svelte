@@ -19,7 +19,7 @@
 </script>
 
 <!-- no space between the pieces: in a <pre> it would be part of the listing -->
-<pre>{#each parts as part, i (i)}{#if typeof part === 'string'}{part}{:else}<span class="fold" style:--depth={part.depth}
+<pre class="xml">{#each parts as part, i (i)}{#if typeof part === 'string'}{part}{:else}<span class="fold" style:--depth={part.depth}
         ><button
           type="button"
           data-label={part.open ? t('app.xmlPreview.hide', { count: part.count - 1 }) : t('app.xmlPreview.showAll')}

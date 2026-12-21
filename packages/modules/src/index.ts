@@ -8,9 +8,30 @@ import { builtinBlocks } from './blocks';
  */
 const discovered = import.meta.glob<ModuleDefinition>('./**/*.module.ts', { eager: true, import: 'default' });
 
+/**
+ * The guide of a built-in module is a markdown file beside it: `hky.guide.md` for `hky.module.ts`, and
+ * `hky.guide.fr.md` for the same in French. (A module in a file of its own gives its guide as a string.)
+ */
+const guides = import.meta.glob<string>('./**/*.guide*.md', { eager: true, query: '?raw', import: 'default' });
+
+/** The guide beside a module's file, in English (no language) or in a language. */
+const guideOf = (modulePath: string, language?: string): string | undefined =>
+  guides[modulePath.replace(/\.module\.ts$/, language ? `.guide.${language}.md` : '.guide.md')]?.trim();
+
 export const builtinModules: ModuleDefinition[] = Object.keys(discovered)
   .sort()
-  .map((path) => discovered[path]);
+  .map((path) => {
+    const guide = guideOf(path);
+    return guide === undefined ? discovered[path] : { ...discovered[path], guide };
+  });
+
+/** The guides of the built-in modules in other languages: by language, then by the id of the module. */
+const translatedGuides: Record<string, Record<string, Catalog>> = {};
+for (const path of Object.keys(guides)) {
+  const match = /^(.*)\.guide\.([A-Za-z-]+)\.md$/.exec(path);
+  const module = match && discovered[`${match[1]}.module.ts`];
+  if (match && module) ((translatedGuides[match[2]] ??= {})[module.id] ??= {}).guide = guides[path].trim();
+}
 
 /**
  * The built-in modules and templates in other languages: one file for each
@@ -47,6 +68,7 @@ export function addBuiltinTranslations(registry: ModuleRegistry): void {
     registry.addTranslations({ [locale]: translations.modules ?? {} });
     registry.addBlockTranslations({ [locale]: translations.blocks ?? {} });
   }
+  registry.addTranslations(translatedGuides);
 }
 
 /**

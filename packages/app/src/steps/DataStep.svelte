@@ -174,7 +174,7 @@
 <section class="card">
   <h2>
     {t('data.sequences.title')}
-    <Info about={t('data.sequences.about')}>{t('data.sequences.info')}</Info>
+    <Info about={t('data.sequences.about')} text={t('data.sequences.info')} />
   </h2>
 
     <div class="table-scroll">
@@ -224,7 +224,7 @@
   <section class="card">
     <h2>
       {t('data.metadata.title')}
-      <Info about={t('data.metadata.about')}>{t('data.metadata.info')}</Info>
+      <Info about={t('data.metadata.about')} text={t('data.metadata.info')} />
     </h2>
     <div class="table-scroll">
       <table>
@@ -290,7 +290,7 @@
     {#if app.doc.data.taxonIdStyle === 'label' && (app.tables.length > 0 || labelFields.length > 0)}
       <div class="field">
         <span class="label" id="label-fields">{t('data.taxa.label')}</span>
-        <Info about={t('data.taxa.label.about')}>{t('data.taxa.label.info')}</Info>
+        <Info about={t('data.taxa.label.about')} text={t('data.taxa.label.info')} />
         <div class="control label-builder" role="group" aria-labelledby="label-fields">
           <span class="chip fixed">{t('data.taxa.label.key')}</span>
           {#each labelFields as field (field.table + '\n' + field.column)}
@@ -337,7 +337,7 @@
         </p>
       </div>
     {/if}
-    <TaxaTable {columns} fields={available} info={t('taxa.excluding.info') + ' ' + t('data.taxa.columns.info')} total={false}>
+    <TaxaTable {columns} fields={available} info={[t('taxa.excluding.info'), t('data.taxa.columns.info')].join('\n\n')} total={false}>
       {#snippet tools()}
         <ColumnMenu options={available} chosen={shown} onchange={(chosen) => (app.taxaColumns = chosen)} />
       {/snippet}

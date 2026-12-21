@@ -20,6 +20,7 @@
   } from '@beautique/core';
   import InstanceCard from '../lib/InstanceCard.svelte';
   import { app, registry } from '../lib/state.svelte';
+  import { literal } from '../lib/guide-entries.svelte';
   import Info from '../lib/Info.svelte';
   import { t } from '../lib/i18n.svelte';
 
@@ -106,7 +107,7 @@
   <section class="card"><p>{t('partitions.noData')}</p></section>
 {:else}
   <section class="card wide">
-    <Info corner about={t('partitions.about')}>{t('partitions.info')}</Info>
+    <Info corner about={t('partitions.about')} text={t('partitions.info')} />
     <div class="table-scroll">
       <table class="selectable">
         <thead>
@@ -152,9 +153,7 @@
         <!-- with more than one partition, each has a name to tell it by, which can be changed -->
         <div class="field" class:invalid={problem !== null}>
           <label for="partition-name">{t('partitions.name')}</label>
-          <Info about={t('partitions.name.about')}>
-            {t('partitions.name.info', { named: selected.name ? 'yes' : 'no', name: selected.name })}
-          </Info>
+          <Info about={t('partitions.name.about')} text={t('partitions.name.info', { named: selected.name ? 'yes' : 'no', name: literal(selected.name) })} />
           <div class="control">
             <input
               id="partition-name"
@@ -189,7 +188,7 @@
       <div class="nested">
         <div class="field">
           <label for="codon-scheme">{t('partitions.codon')}</label>
-          <Info about={t('partitions.codon.about')}>{t('partitions.codon.info')}</Info>
+          <Info about={t('partitions.codon.about')} text={t('partitions.codon.info')} />
           <div class="control">
             <select
               id="codon-scheme"

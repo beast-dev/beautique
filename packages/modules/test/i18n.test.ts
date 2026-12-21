@@ -8,8 +8,10 @@ import {
   listSettings,
   localiseModule,
   ModuleRegistry,
+  moduleReferences,
   PSEUDO_LOCALE,
   readModuleFile,
+  referenceLink,
   setSetting,
   type AnalysisDocument,
   type ModuleDefinition,
@@ -31,14 +33,18 @@ const jc: ModuleDefinition = {
   slot: 'substitution',
   label: 'Test model',
   description: 'A model for testing.',
+  // a guide is markdown: its braces and angle brackets are its own, and are no part of a pattern
+  guide: 'The rate is $e^{-rt}$, with <b>no</b> {pattern}.',
+  references: [{ text: 'Someone A (2020) A paper. A Journal 1:1–2.', doi: '10.1234/a.paper' }],
   options: {
     mode: {
       type: 'choice',
       label: 'Mode',
       help: 'How it works.',
+      guide: 'More about the mode, with $x_{i}$.',
       default: 'a',
       choices: [
-        { value: 'a', label: 'First way' },
+        { value: 'a', label: 'First way', help: 'The first of them.' },
         { value: 'b', label: 'Second way' },
       ],
     },
@@ -69,6 +75,8 @@ const jc: ModuleDefinition = {
       label: 'Modèle d’essai',
       'options.mode.label': 'Mode',
       'options.mode.help': 'Comment il fonctionne.',
+      'options.mode.guide': 'Plus sur le mode, avec $x_{i}$.',
+      'options.mode.choices.a.help': 'La première.',
       'options.mode.choices.b': 'Seconde manière',
       'options.size.label': 'Taille',
       'options.size.units': 'sites',
@@ -117,6 +125,39 @@ describe('a module with translations', () => {
     expect(String(described.made)).toBe('Rate 1 of 3');
     expect(result.parameters.find((p) => p.id === 'plain')?.ownerLabel).toBe('Test model');
     expect(fr.text(result.parameters.find((p) => p.id === 'plain')?.ownerText ?? '')).toBe('Modèle d’essai');
+  });
+
+  it('gives its guide as it is written: in the language where it has one, and never read as a pattern', () => {
+    const local = localiseModule(jc, fr);
+    // the module's guide is not translated, so it is the English; the option's is
+    expect(local.guide).toBe('The rate is $e^{-rt}$, with <b>no</b> {pattern}.');
+    expect(local.options?.mode.guide).toBe('Plus sur le mode, avec $x_{i}$.');
+    const mode = local.options?.mode;
+    expect(mode?.type === 'choice' && mode.choices.map((c) => c.help)).toEqual(['La première.', undefined]);
+    registry.addTranslations({ fr: { 'substitution.test': { guide: 'Le taux est $e^{-rt}$.' } } });
+    expect(localiseModule(jc, createTranslator('fr', registry.source)).guide).toBe('Le taux est $e^{-rt}$.');
+    // the pseudo-language has the English, for whoever draws it to accent its words and leave its mathematics alone
+    const pseudo = localiseModule(jc, createTranslator(PSEUDO_LOCALE, registry.source));
+    expect(pseudo.guide).toBe(jc.guide);
+    expect(pseudo.options?.mode.guide).toBe('More about the mode, with $x_{i}$.');
+    expect(pseudo.options?.mode.help).toBe('⟦Ĥöŵ îţ ŵöŕķš.⟧');
+    // a module with no guide has none
+    expect(localiseModule({ ...jc, id: 'substitution.bare', guide: undefined }, fr).guide).toBeUndefined();
+  });
+
+  it('says what to cite, each reference with where it is a link to', () => {
+    expect(moduleReferences(jc)).toEqual(jc.references);
+    expect(moduleReferences(jc).map(referenceLink)).toEqual(['https://doi.org/10.1234/a.paper']);
+    // a citation in one line, as modules gave before, is a reference with no link
+    expect(moduleReferences({ ...jc, references: undefined, citation: 'Someone (2020) A Journal 1:1-2' })).toEqual([{ text: 'Someone (2020) A Journal 1:1-2' }]);
+    expect(moduleReferences({ ...jc, references: undefined })).toEqual([]);
+    // a DOI may be given as its address; what is not a DOI is no link, and an address is one only on the web
+    expect(referenceLink({ text: 'x', doi: 'https://doi.org/10.1016/0304-4149(82)90011-4' })).toBe('https://doi.org/10.1016/0304-4149(82)90011-4');
+    expect(referenceLink({ text: 'x', doi: 'doi:10.1093/molbev/mss265' })).toBe('https://doi.org/10.1093/molbev/mss265');
+    expect(referenceLink({ text: 'x', doi: 'not a doi' })).toBeUndefined();
+    expect(referenceLink({ text: 'x', url: 'https://example.org/paper' })).toBe('https://example.org/paper');
+    expect(referenceLink({ text: 'x', url: 'javascript:alert(1)' })).toBeUndefined();
+    expect(referenceLink({ text: 'x' })).toBeUndefined();
   });
 
   it('writes English in the BEAST file whatever the language', () => {
@@ -198,15 +239,23 @@ describe('the built-in translations', () => {
           problems.push(`${locale}: no module "${id}"`);
           continue;
         }
-        const keys = new Set(['label', 'description']);
+        // a guide may be translated whether or not there is one in English; the rest only where the module has the text
+        const keys = new Set(['label', 'description', 'guide']);
         for (const [name, field] of Object.entries(module.options ?? {})) {
           for (const part of ['label', 'help', 'units']) if (part in field) keys.add(`options.${name}.${part}`);
-          if (field.type === 'choice') for (const choice of field.choices) keys.add(`options.${name}.choices.${choice.value}`);
+          keys.add(`options.${name}.guide`);
+          if (field.type === 'choice') {
+            for (const choice of field.choices) {
+              keys.add(`options.${name}.choices.${choice.value}`);
+              if (choice.help !== undefined) keys.add(`options.${name}.choices.${choice.value}.help`);
+            }
+          }
         }
         for (const [key, text] of Object.entries(catalog)) {
           // the messages and parameters of a module, and the names of a trait's values, are made as it runs, so only their form is checked
           if (!keys.has(key) && !/^(messages|parameters|values)\.\S+$/.test(key)) problems.push(`${locale} ${id}: no text "${key}"`);
-          const problem = patternProblem(text);
+          // a guide is markdown and no pattern
+          const problem = /(^|\.)guide$/.test(key) ? null : patternProblem(text);
           if (problem) problems.push(`${locale} ${id} ${key}: ${problem}`);
         }
       }

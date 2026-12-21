@@ -9,12 +9,22 @@ export default defineModule({
   label: 'Free rates',
   description:
     'Rates vary among sites in a number of categories, each with a rate and a proportion of the sites that are estimated, with no distribution assumed for them. The rates average to 1 over the sites.',
-  citation: 'Yang (1995) Genetics 139:993-1005; Soubrier et al. (2012) Mol Biol Evol 29:3345-3358',
+  references: [
+    {
+      text: 'Yang Z (1995) A space-time process model for the evolution of DNA sequences. Genetics 139:993–1005.',
+      doi: '10.1093/genetics/139.2.993',
+    },
+    {
+      text: 'Soubrier J, Steel M, Lee MSY, Der Sarkissian C, Guindon S, Ho SYW, Cooper A (2012) The influence of rate heterogeneity among sites on the time dependence of molecular rates. Mol Biol Evol 29:3345–3358.',
+      doi: '10.1093/molbev/mss140',
+    },
+  ],
   minBeast: '10.7.0',
   options: {
     categories: {
       type: 'integer',
       label: 'Number of rate categories',
+      help: 'Each category has a rate and a proportion of the sites to estimate, and the likelihood takes longer to compute in proportion to their number.',
       default: 4,
       min: 2,
       max: 32,

@@ -197,7 +197,7 @@
   <section class="card"><p>{t('taxonSets.noData')}</p></section>
 {:else}
   <section class="card">
-    <Info corner about={t('taxonSets.about')}>{t('taxonSets.info')}</Info>
+    <Info corner about={t('taxonSets.about')} text={t('taxonSets.info')} />
     {#if sets.length > 0}
       <table class="selectable">
         <thead><tr><th>{t('taxonSets.column.name')}</th><th class="num">{t('taxonSets.column.taxa')}</th><th>{t('taxonSets.column.clade')}</th><th class="action"></th></tr></thead>

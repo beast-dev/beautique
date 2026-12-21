@@ -138,7 +138,7 @@
       </div>
       <div class="field">
         <label for="date-field">{t('dates.field.label')}</label>
-        <Info about={t('dates.field.about')}>{t('dates.field.info')}</Info>
+        <Info about={t('dates.field.about')} text={t('dates.field.info')} />
         <div class="control">
           <select id="date-field" value={dates.field} onchange={(e) => (dates.field = Number(e.currentTarget.value))}>
             <option value={-1}>{t('dates.field.last')}</option>
@@ -152,7 +152,7 @@
     {#if dates.mode === 'column'}
       <div class="field">
         <label for="date-column">{t('dates.dateColumn.label')}</label>
-        <Info about={t('dates.dateColumn.about')}>{t('dates.dateColumn.info')}</Info>
+        <Info about={t('dates.dateColumn.about')} text={t('dates.dateColumn.info')} />
         <div class="control">
           <select
             id="date-column"
@@ -186,7 +186,7 @@
     {#if dates.mode !== 'none' || taxa.length > 0}
       <div class="field">
         <label for="time-scale">{t('dates.scale.label')}</label>
-        <Info about={t('dates.scale.about')}>{t('dates.scale.info', { help: scaleHelp(scale) })}</Info>
+        <Info about={t('dates.scale.about')} text={t('dates.scale.info', { help: scaleHelp(scale) })} />
         <div class="control">
           <select id="time-scale" value={scale} onchange={(e) => app.setTimeScale(e.currentTarget.value as TimeScale)}>
             {#each Object.keys(TIME_SCALES) as TimeScale[] as value (value)}<option {value}>{t(scaleLabel(value))}</option>{/each}
@@ -196,7 +196,7 @@
       {#if scale !== 'age'}
       <div class="field" class:invalid={originProblem !== null}>
         <label for="time-origin">{t('dates.origin.label')}</label>
-        <Info about={t('dates.origin.about')}>{t(dated.length === 0 ? 'dates.origin.info.undated' : 'dates.origin.info')}</Info>
+        <Info about={t('dates.origin.about')} text={t(dated.length === 0 ? 'dates.origin.info.undated' : 'dates.origin.info')} />
         <div class="control">
           <input
             id="time-origin"
@@ -219,6 +219,6 @@
   </section>
 
   <section class="card fill long taxa">
-    <TaxaTable {columns} byDate info={[t('taxa.dates.info'), t('taxa.excluding.info'), t('dates.excluding.info')].join(' ')} />
+    <TaxaTable {columns} byDate info={[t('taxa.dates.info'), t('taxa.excluding.info'), t('dates.excluding.info')].join('\n\n')} />
   </section>
 {/if}

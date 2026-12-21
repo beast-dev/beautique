@@ -186,9 +186,9 @@ export const issueText = (found: Issue): Msg | string => found.text ?? found.mes
 
 /**
  * A module's translations: for each language, the text of its strings by key.
- * The keys follow the definition: `label`, `description`, `options.<name>.label`,
- * `options.<name>.help`, `options.<name>.units`, `options.<name>.choices.<value>`,
- * and `messages.<name>` for the messages it makes with `ctx.msg`.
+ * The keys follow the definition: `label`, `description`, `guide`, `options.<name>.label`,
+ * `options.<name>.help`, `options.<name>.guide`, `options.<name>.units`, `options.<name>.choices.<value>`,
+ * `options.<name>.choices.<value>.help`, and `messages.<name>` for the messages it makes with `ctx.msg`.
  */
 export type ModuleTranslations = Record<string, Catalog>;
 
@@ -284,13 +284,33 @@ export interface ModuleContext {
 
 export type FactValue = number | string | boolean;
 
+/** A paper, book or page that a model is from, for the list of references in the Guide. */
+export interface Reference {
+  /** The citation in full, as it would be in a list of references. */
+  text: string;
+  /** Its DOI (`10.1093/molbev/mss265`, with no `https://doi.org/` before it), which the citation is then a link to. */
+  doi?: string;
+  /** Where it is to be found, when it has no DOI. */
+  url?: string;
+}
+
 export interface ModuleDefinition {
   apiVersion: number;
   /** Unique id, conventionally `<slot>.<name>`. */
   id: string;
   slot: Slot;
   label: string;
+  /** What the model is, in a sentence or two. */
   description?: string;
+  /**
+   * About the model, for the Guide, shown after `description`: what it assumes, what its parameters are and
+   * when to use it. Markdown, which may have mathematics (`$…$`, and `$$…$$` on lines of its own) and links.
+   * See "Guide text" in docs/writing-modules.md.
+   */
+  guide?: string;
+  /** What to cite for the model, listed in the Guide after its text. */
+  references?: Reference[];
+  /** What to cite, in one line. `references` says the same with a link to each paper, and is used when both are given. */
   citation?: string;
   /** Earliest BEAST X version that can run this module's XML. */
   minBeast?: string;

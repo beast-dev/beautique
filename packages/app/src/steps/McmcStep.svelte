@@ -1,5 +1,6 @@
 <script lang="ts">
   import { localisedMcmcSchema, outputFileNames, safeFileStem, type OptionsSchema, type OptionValues } from '@beautique/core';
+  import { literal } from '../lib/guide-entries.svelte';
   import Info from '../lib/Info.svelte';
   import { t } from '../lib/i18n.svelte';
   import SchemaForm from '../lib/SchemaForm.svelte';
@@ -41,7 +42,7 @@
   <h2>{t('mcmc.analysis')}</h2>
   <div class="field">
     <label for="field-file-stem">{t('mcmc.stem.label')}</label>
-    <Info about={t('mcmc.stem.label')}>{t('mcmc.stem.help', { files: outputFileNames(app.doc) })}</Info>
+    <Info about={t('mcmc.stem.label')} text={t('mcmc.stem.help', { files: outputFileNames(app.doc).map(literal) })} />
     <div class="control">
       <input id="field-file-stem" type="text" value={typing ?? app.fileStem} oninput={(e) => typeStem(e.currentTarget.value)} onblur={stemTyped} />
     </div>

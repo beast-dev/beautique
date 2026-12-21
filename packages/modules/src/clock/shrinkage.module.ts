@@ -9,7 +9,12 @@ export default defineModule({
   label: 'Shrinkage local clock',
   description:
     'Rates are inherited along the tree and change between a branch and its parent only where the data call for it: a prior that shrinks most changes towards zero finds the local clocks without their being specified. Always sampled by Hamiltonian Monte Carlo.',
-  citation: 'Fisher, Ji, Nishimura, Baele, Lemey & Suchard (2023) Syst Biol 72:1136-1153',
+  references: [
+    {
+      text: 'Fisher AA, Ji X, Nishimura A, Baele G, Lemey P, Suchard MA (2023) Shrinkage-based random local clocks with scalable inference. Mol Biol Evol 40:msad242.',
+      doi: '10.1093/molbev/msad242',
+    },
+  ],
   supportsHmc: true,
   options: { ...rateOptions },
   // its operators need gradients of the sequence likelihood

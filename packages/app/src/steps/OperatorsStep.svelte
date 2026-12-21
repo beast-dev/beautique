@@ -124,7 +124,7 @@
 
 <!-- the models are a column where there is room for one, and are under their operators where there is not -->
 <section class="card wide fill across" class:long={operators.length * (stacked ? 2 : 1) > LONG_TABLE}>
-  <Info corner about={t('operators.about')}>{t('operators.info')}</Info>
+  <Info corner about={t('operators.about')} text={t('operators.info')} />
   <div class="scroller">
   <table class="selectable stackable operators" class:stacked bind:this={table} use:stacks={(now) => (stacked = now)}>
     <thead>

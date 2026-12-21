@@ -11,7 +11,9 @@
   },
   "dependencies": {
     "@beautique/core": "*",
-    "@beautique/modules": "*"
+    "@beautique/modules": "*",
+    "katex": "^0.19.1",
+    "marked": "^18.4.2"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.0.0",

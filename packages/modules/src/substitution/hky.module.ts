@@ -7,7 +7,12 @@ export default defineModule({
   slot: 'substitution',
   label: 'HKY',
   description: 'Two substitution rates: transitions and transversions, with unequal base frequencies.',
-  citation: 'Hasegawa, Kishino & Yano (1985) J Mol Evol 22:160-174',
+  references: [
+    {
+      text: 'Hasegawa M, Kishino H, Yano T (1985) Dating of the human-ape splitting by a molecular clock of mitochondrial DNA. J Mol Evol 22:160–174.',
+      doi: '10.1007/BF02101694',
+    },
+  ],
   options: { ...frequencyOptions },
   parameters: (ctx) => [
     {

@@ -16,9 +16,10 @@ async function untranslated(page: Page, allowed: RegExp[]): Promise<string[]> {
     const out: string[] = [];
     const plain = /[A-Za-z]{3,}/;
     // the preview is the BEAST file, and .mono marks ids and names of the BEAST file
-    // … and citations are not translated
-    const skipped = (el: Element | null): boolean => !!el?.closest('aside, select.language, .mono, .cite, pre, code, script, style, svg text.tick');
-    for (const root of document.querySelectorAll('header, nav, main')) {
+    // … and in the Guide, mathematics, the references of a model and the DOI of a paper are not translated
+    const skipped = (el: Element | null): boolean =>
+      !!el?.closest('#pane-xml, select.language, .mono, .cite, pre, code, script, style, svg text.tick, .katex, ul.references, a[href^="https://doi.org/"]');
+    for (const root of document.querySelectorAll('header, nav, main, aside')) {
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         const text = (node.textContent ?? '').trim();
@@ -90,24 +91,37 @@ test('nothing is shown that has not been through a catalog', async ({ page }) =>
   await expect(main.locator('.predictors .issues li')).toHaveCount(1);
   await page.locator('#field-trait-trait1-randomEffects').selectOption('hierarchical');
 
+  // the Guide is in front: it has the background of each panel and the explanation behind each of its (i) buttons
+  const guide = page.locator('#pane-guide');
+  await page.getByRole('tab').nth(1).click();
+  await expect(guide.getByRole('heading', { level: 2 })).toHaveText(/^⟦/);
+
   const left: Record<string, string[]> = {};
+  let explained = 0;
+  let drawn = 0;
   for (let i = 0; i < count; i++) {
     await steps.nth(i).click();
     const name = (await steps.nth(i).innerText()).split('\n')[0];
     // the editor of a prior or an operator opens when a row of its table is chosen
     const priors = main.locator('table.selectable button.link.mono');
     if ((await priors.count()) > 0) await priors.first().click();
-    // every explanation behind an (i) button is opened in turn and read
+    // every panel has a background, and an entry for each (i) button (one for those that say the same)
+    await expect(guide.getByRole('heading', { level: 2 })).toHaveText(`⟦${name.replace(/^⟦|⟧$/g, '')}⟧`);
+    await expect(guide.locator('.background p').first()).toBeVisible();
+    const infos = await main.locator('button.info-button').count();
+    const entries = await guide.locator('section').count();
+    expect(entries, name).toBeLessThanOrEqual(infos);
+    expect(entries > 0, name).toBe(infos > 0);
+    explained += entries;
+    // mathematics is drawn before it is read: until then it is there as it was written
+    await expect(guide.locator('code.math-source')).toHaveCount(0);
+    drawn += await guide.locator('.katex').count();
     const texts = await untranslated(page, ALWAYS_ENGLISH);
-    const infos = main.locator('button.info-button');
-    for (let j = 0; j < (await infos.count()); j++) {
-      await infos.nth(j).click();
-      texts.push(...(await untranslated(page, ALWAYS_ENGLISH)));
-      await page.keyboard.press('Escape');
-    }
     if (texts.length > 0) left[name] = [...new Set(texts)];
   }
   expect(left).toEqual({});
+  expect(explained).toBeGreaterThan(40);
+  expect(drawn).toBeGreaterThan(20);
   expect(problems).toEqual([]);
 });
 
@@ -193,7 +207,7 @@ test('the app in French gives the same BEAST file as in English', async ({ page 
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(e.message));
   const steps = page.getByRole('navigation').getByRole('listitem').getByRole('button');
-  const preview = page.locator('aside pre');
+  const preview = page.locator('aside pre.xml');
 
   // French is asked for in the address, which puts it in the menu whether or not it is on offer
   await page.goto('/?lang=fr');
@@ -240,6 +254,24 @@ test('the app in French gives the same BEAST file as in English', async ({ page 
   await expect(main.getByLabel('Taux de l’horloge')).toBeVisible();
   await main.getByLabel('Modèle', { exact: true }).selectOption('clock.uncorrelated');
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/fr-clock.png` });
+
+  // the Guide: its tab, the name of the panel and what the catalogs have are in French; the longer texts, which have
+  // no French yet, are in English, as are the references
+  const guide = page.locator('#pane-guide');
+  await expect(page.getByRole('tab')).toHaveText(['Aperçu XML', 'Guide']);
+  await main.getByTitle(/Uncorrelated relaxed clock$/).click();
+  await expect(guide.getByRole('heading', { level: 2 })).toHaveText('Horloge');
+  await expect(guide.locator('.background')).toContainText('A molecular clock relates time to evolutionary change.');
+  const entry = guide.locator('section.highlighted');
+  await expect(entry.locator('h3')).toHaveText('Uncorrelated relaxed clock');
+  await expect(entry.locator('.kicker')).toHaveText('Horloge moléculaire');
+  await expect(entry).toContainText('Chaque branche a son propre taux, tiré indépendamment d’une loi commune.');
+  await expect(entry).toContainText('Each branch has a rate of its own.');
+  await expect(entry.locator('.references-title')).toHaveText('Références');
+  await expect(entry.locator('ul.references li').first()).toContainText('Drummond AJ, Ho SYW, Phillips MJ, Rambaut A (2006) Relaxed phylogenetics and dating with confidence.');
+  await expect(guide.locator('section.sub > h4')).toContainText(['Loi des taux entre branches', 'Taux de l’horloge']);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/fr-guide.png` });
+  await page.getByRole('tab', { name: 'Aperçu XML' }).click();
   await steps.filter({ hasText: /^Priors/ }).click();
   await expect(main.locator('.mono').filter({ hasText: /^ucld\.mean$/ })).toBeVisible();
   await main.getByRole('row').filter({ hasText: 'ucld.stdev' }).click();

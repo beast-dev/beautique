@@ -81,7 +81,7 @@
 
 <!-- the descriptions are a column where there is room for one, and are under their parameters where there is not -->
 <section class="card wide fill across" class:long={parameters.length * (stacked ? 2 : 1) > LONG_TABLE}>
-  <Info corner about={t('priors.about')}>{t('priors.info')}</Info>
+  <Info corner about={t('priors.about')} text={t('priors.info')} />
   <div class="scroller">
   <table class="selectable stackable priors" class:stacked bind:this={table} use:stacks={(now) => (stacked = now)}>
     <thead>

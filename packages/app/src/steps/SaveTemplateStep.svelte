@@ -86,10 +86,10 @@
 </script>
 
 <section class="card">
-  <Info corner about={t('saveTemplate.about')}>{t('saveTemplate.info')}</Info>
+  <Info corner about={t('saveTemplate.about')} text={t('saveTemplate.info')} />
   <div class="field">
     <label for="template-description">{t('saveTemplate.description')}</label>
-    <Info about={t('saveTemplate.description.about')}>{t('saveTemplate.description.info')}</Info>
+    <Info about={t('saveTemplate.description.about')} text={t('saveTemplate.description.info')} />
     <textarea
       id="template-description"
       rows="3"
@@ -109,7 +109,7 @@
 <section class="card">
   <h2>
     {t('saveTemplate.command')}
-    <Info about={t('saveTemplate.command.about')}>{t('saveTemplate.command.info')}</Info>
+    <Info about={t('saveTemplate.command.about')} text={t('saveTemplate.command.info')} />
   </h2>
   <pre class="command">{command}</pre>
   <div class="control">
@@ -120,7 +120,7 @@
 <section class="card fill" class:long={groups.reduce((rows, [, settings]) => rows + 1 + settings.length, 0) > LONG_TABLE}>
   <h2>
     {t('saveTemplate.ask.title')} <span class="help">{t('saveTemplate.ask.ticked', { n: asked })}</span>
-    <Info about={t('saveTemplate.ask.about')}>{t('saveTemplate.ask.info')}</Info>
+    <Info about={t('saveTemplate.ask.about')} text={t('saveTemplate.ask.info')} />
   </h2>
   <table>
     <thead><tr><th>{t('saveTemplate.ask')}</th><th>{t('saveTemplate.setting')}</th><th>{t('saveTemplate.value')}</th></tr></thead>

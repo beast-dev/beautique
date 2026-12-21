@@ -11,8 +11,10 @@
     owner?: string;
     /** An option that is not asked for here, because it is chosen elsewhere. */
     omit?: string;
+    /** The options are those of a model that has an entry of its own in the Guide: theirs come under it. */
+    sub?: boolean;
   }
-  let { schema, values, prefix = '', owner, omit }: Props = $props();
+  let { schema, values, prefix = '', owner, omit, sub = false }: Props = $props();
 
   const resolved = $derived(resolveOptions(schema, values));
 
@@ -24,6 +26,6 @@
 
 {#each Object.entries(schema) as [key, field] (key)}
   {#if key !== omit && isVisible(field, resolved)}
-    <Field name={prefix + key} {field} value={values[key]} onchange={(v) => set(key, v)} {owner} />
+    <Field name={prefix + key} {field} value={values[key]} onchange={(v) => set(key, v)} {owner} {sub} />
   {/if}
 {/each}

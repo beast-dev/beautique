@@ -5,6 +5,7 @@ export const frequencyOptions: OptionsSchema = {
   frequencies: {
     type: 'choice',
     label: 'Base frequencies',
+    help: 'The frequencies of the four bases in the model. Estimated, they are parameters that sum to 1; otherwise each is fixed at a quarter.',
     default: 'estimated',
     choices: [
       { value: 'estimated', label: 'Estimated' },
