@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { flushSync } from 'svelte';
   import beastIcon from '../../../images/beast-icon.png';
   import beautiIcon from '../../../images/beauti-icon.png';
   import { issueText, PSEUDO_LOCALE } from '@beautique/core';
   import { language, t } from './lib/i18n.svelte';
   import { app, type StepId } from './lib/state.svelte';
   import Guide from './lib/Guide.svelte';
-  import { side, type SideTab } from './lib/side.svelte';
+  import { MAIN_MIN, rem, side, SIDE_MIN, type SideTab } from './lib/side.svelte';
   import T from './lib/T.svelte';
   import XmlListing from './lib/XmlListing.svelte';
   import ErrorMessage from './lib/ErrorMessage.svelte';
@@ -36,6 +37,94 @@
     const next = TABS[(TABS.findIndex((tab) => tab.id === side.tab) + (event.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length];
     side.show(next.id);
     document.getElementById(`tab-${next.id}`)?.focus();
+    event.preventDefault();
+  }
+
+  let aside = $state<HTMLElement>();
+  let dragging = $state(false);
+
+  type Room = { right: number; total: number; min: number; max: number; now: number };
+  /** While the bar is dragged: the room there was when it was taken hold of, which dragging does not change. */
+  let held: Room | null = null;
+  /** Where the pointer was last, when the panel has not yet been drawn at that width; else null. */
+  let pointer: number | null = null;
+  let frame = 0;
+
+  /** The bar between the main window and the panel is dragged: the panel takes what is to the right of the pointer. */
+  function dragStart(event: PointerEvent): void {
+    if (event.button !== 0) return;
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    held = room();
+    dragging = true;
+    event.preventDefault();
+  }
+  /** The room the main window and the panel have between them, and the least and most of it the panel can have. */
+  function room(): Room | null {
+    const main = aside?.previousElementSibling;
+    if (!aside || !main) return null;
+    const box = aside.getBoundingClientRect();
+    const total = box.right - main.getBoundingClientRect().left;
+    const min = SIDE_MIN * rem();
+    return { right: box.right, total, min, max: Math.max(min, total - MAIN_MIN * rem()), now: box.width };
+  }
+  /** Set the width of the panel to what there is room for. */
+  function setWidth(width: number, space: Room | null = room(), keep = true): void {
+    if (space) side.resize(Math.min(space.max, Math.max(space.min, width)), keep);
+  }
+  /** While the panel slides open or shut, the width its contents are held at so that they do not reflow; else null. */
+  let sliding = $state<number | null>(null);
+  let slid: ReturnType<typeof setTimeout> | undefined;
+  /** Show or hide the panel. It slides (see `.shell` in app.css, whose time this follows). */
+  function toggleSide(): void {
+    const space = room();
+    if (space) {
+      sliding = side.open ? space.now : Math.min(side.width, space.max);
+      clearTimeout(slid);
+      slid = setTimeout(() => (sliding = null), 260);
+    }
+    side.open = !side.open;
+  }
+  /**
+   * The pointer may move several times between one drawing of the page and the next: the panel is given
+   * its width once for each drawing, from where the pointer was last, and nothing is measured meanwhile.
+   */
+  function dragMove(event: PointerEvent): void {
+    if (!dragging || !held) return;
+    const waiting = pointer !== null;
+    pointer = event.clientX;
+    if (!waiting) frame = requestAnimationFrame(dragTo);
+  }
+  function dragTo(): void {
+    if (held && pointer !== null) setWidth(held.right - pointer, held, false);
+    pointer = null;
+  }
+  function dragEnd(): void {
+    if (!dragging) return;
+    cancelAnimationFrame(frame);
+    dragTo();
+    // the last of the dragging is drawn as the rest was, at once: were it left to be drawn with the bar let go, it would slide there
+    flushSync();
+    if (aside?.parentElement) void getComputedStyle(aside.parentElement).gridTemplateColumns;
+    dragging = false;
+    held = null;
+    side.resize(side.width);
+  }
+
+  /** While the panel opens or shuts, by whatever opened or shut it (see `.shell.moving` in app.css). */
+  let moving = $state(false);
+  let wasOpen = side.open;
+  let moved: ReturnType<typeof setTimeout> | undefined;
+  $effect.pre(() => {
+    if (side.open === wasOpen) return;
+    wasOpen = side.open;
+    moving = true;
+    clearTimeout(moved);
+    moved = setTimeout(() => (moving = false), 300);
+  });
+  /** The arrow keys move the bar, for those who do not use a pointer. */
+  function resizeKey(event: KeyboardEvent): void {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    setWidth((room()?.now ?? side.width) + (event.key === 'ArrowLeft' ? 16 : -16));
     event.preventDefault();
   }
 
@@ -77,7 +166,7 @@
 
 <svelte:window onbeforeunload={leaving} />
 
-<div class="shell" class:with-preview={side.open}>
+<div class="shell" class:with-preview={side.open} class:resizing={dragging} class:sliding={sliding !== null} class:moving style:--side-sliding={sliding === null ? undefined : `${sliding}px`} style:--side-width={`${side.width}px`}>
   <header>
     <img class="app-icon" src={beautiIcon} alt="" width="32" height="32" />
     <span class="wordmark">BEAUtique</span>
@@ -95,10 +184,13 @@
       <input type="file" accept=".json,.xml,application/json,application/xml,text/xml" onchange={openProject} />
     </label>
     <button onclick={() => app.saveProject()}>{t('app.saveProject')}</button>
-    <!-- each brings its tab of the panel on the right to the front, or hides the panel when its tab is in front -->
-    {#each TABS as tab (tab.id)}
-      <button onclick={() => side.toggle(tab.id)} aria-pressed={side.open && side.tab === tab.id}>{t(tab.label)}</button>
-    {/each}
+    <!-- shows or hides the panel on the right, which comes back on the tab it was left on -->
+    <button class="icon" onclick={toggleSide} aria-pressed={side.open} aria-label={t('app.sidePanel')} title={t('app.sidePanel')}>
+      <svg viewBox="0 0 20 16" width="20" height="16" aria-hidden="true">
+        <rect x="1" y="1" width="18" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5" />
+        <path d="M12 1.5h5a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5h-5z" fill="currentColor" />
+      </svg>
+    </button>
   </header>
 
   <nav aria-label={t('app.steps')}>
@@ -168,36 +260,51 @@
     {/if}
   </main>
 
-  {#if side.open}
-    <aside aria-label={t('app.side')}>
-      <div class="tabs" role="tablist" aria-label={t('app.side')}>
-        {#each TABS as tab (tab.id)}
-          <button
-            type="button"
-            role="tab"
-            id={`tab-${tab.id}`}
-            aria-selected={side.tab === tab.id}
-            aria-controls={`pane-${tab.id}`}
-            tabindex={side.tab === tab.id ? 0 : -1}
-            onkeydown={tabKey}
-            onclick={() => side.show(tab.id)}>{t(tab.label)}</button
-          >
-        {/each}
-      </div>
-      <!-- both panes are kept, the one behind hidden: each is where it was left when its tab comes forward again -->
-      <div class="pane" role="tabpanel" id="pane-xml" aria-labelledby="tab-xml" hidden={side.tab !== 'xml'}>
-        {#if app.preview.file !== undefined}
-          <XmlListing file={app.preview.file} />
-        {:else}
-          <ul class="issues">
-            {#each errors as issue (issue.message)}<li class="error">{t.text(issueText(issue))}</li>{/each}
-          </ul>
-        {/if}
-      </div>
-      <div class="pane" role="tabpanel" id="pane-guide" aria-labelledby="tab-guide" hidden={side.tab !== 'guide'}>
-        <!-- drawn from the first time it is looked at, so that what it needs (KaTeX, for mathematics) is not fetched before -->
-        {#if side.guideUsed}<Guide />{/if}
-      </div>
-    </aside>
-  {/if}
+  <!-- kept when it is hidden, so that it comes back as it was left: the same tab, at the same place -->
+  <aside aria-label={t('app.side')} class:closed={!side.open} inert={!side.open} bind:this={aside}>
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+    <div
+      class="resizer"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={t('app.sidePanel.resize')}
+      aria-valuenow={side.width}
+      title={t('app.sidePanel.resize')}
+      tabindex="0"
+      onpointerdown={dragStart}
+      onpointermove={dragMove}
+      onpointerup={dragEnd}
+      onpointercancel={dragEnd}
+      ondblclick={() => setWidth((room()?.total ?? 0) / 2)}
+      onkeydown={resizeKey}
+    ></div>
+    <div class="tabs" role="tablist" aria-label={t('app.side')}>
+      {#each TABS as tab (tab.id)}
+        <button
+          type="button"
+          role="tab"
+          id={`tab-${tab.id}`}
+          aria-selected={side.tab === tab.id}
+          aria-controls={`pane-${tab.id}`}
+          tabindex={side.tab === tab.id ? 0 : -1}
+          onkeydown={tabKey}
+          onclick={() => side.show(tab.id)}>{t(tab.label)}</button
+        >
+      {/each}
+    </div>
+    <!-- both panes are kept, the one behind hidden: each is where it was left when its tab comes forward again -->
+    <div class="pane" role="tabpanel" id="pane-xml" aria-labelledby="tab-xml" hidden={side.tab !== 'xml'}>
+      {#if app.preview.file !== undefined}
+        <XmlListing file={app.preview.file} />
+      {:else}
+        <ul class="issues">
+          {#each errors as issue (issue.message)}<li class="error">{t.text(issueText(issue))}</li>{/each}
+        </ul>
+      {/if}
+    </div>
+    <div class="pane" role="tabpanel" id="pane-guide" aria-labelledby="tab-guide" hidden={side.tab !== 'guide'}>
+      <!-- drawn from the first time it is looked at, so that what it needs (KaTeX, for mathematics) is not fetched before -->
+      {#if side.guideUsed}<Guide />{/if}
+    </div>
+  </aside>
 </div>

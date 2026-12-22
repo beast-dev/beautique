@@ -62,12 +62,33 @@ body {
 
 .shell {
   display: grid;
-  grid-template: 'header header' auto 'nav main' 1fr / 13rem minmax(0, 1fr);
+  /* the panel on the right has a column when it is shut too, of no width: opening and shutting it is the column growing and shrinking */
+  grid-template: 'header header header' auto 'nav main aside' 1fr / 13rem minmax(29rem, 1fr) minmax(0, 0px);
   height: 100vh;
+  transition: grid-template-columns 0.22s ease;
+}
+.shell.resizing {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .shell {
+    transition: none;
+  }
 }
 
+/*
+ * The panel keeps the width it is set to and the main window takes the rest. When the main window is down
+ * to its least (29rem) the panel gives way instead, down to 18rem: below that (60rem in all) it is hidden.
+ * The widths are in side.svelte.ts too.
+ */
 .shell.with-preview {
-  grid-template: 'header header header' auto 'nav main aside' 1fr / 13rem minmax(0, 1fr) minmax(0, 1fr);
+  grid-template: 'header header header' auto 'nav main aside' 1fr / 13rem minmax(29rem, 1fr) minmax(0, var(--side-width, 50%));
+}
+/* while the bar is dragged nothing is selected, and the pointer is the bar's wherever it is */
+.shell.resizing {
+  cursor: col-resize;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 header {
@@ -204,8 +225,63 @@ aside {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  position: relative;
   border-left: 1px solid var(--border);
   background: var(--surface);
+}
+/* shut: out of sight once it has slid away, and in sight from the start of its sliding back */
+aside.closed {
+  overflow: hidden;
+  border-left-width: 0;
+  visibility: hidden;
+  transition: visibility 0s 0.22s;
+}
+/* while the panel opens or shuts, a table of the main window that is for a moment wider than its room shows no bar to scroll it by */
+.shell.moving main .scroller {
+  overflow-x: hidden;
+}
+/* while it slides its contents keep the width they have when it is open: they are uncovered, not laid out again */
+.shell.sliding aside {
+  overflow: hidden;
+}
+.shell.sliding aside > :is(.tabs, .pane) {
+  flex-shrink: 0;
+  width: var(--side-sliding);
+  min-width: var(--side-sliding);
+}
+/* the bar that is dragged to make the panel wider or narrower: on the line between it and the main window */
+aside .resizer {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  width: 7px;
+  cursor: col-resize;
+  touch-action: none;
+}
+aside .resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  background: transparent;
+  transition: background 0.15s;
+}
+aside .resizer:hover::after,
+aside .resizer:focus-visible::after,
+.shell.resizing aside .resizer::after {
+  background: var(--accent);
+}
+aside .resizer:focus-visible {
+  outline: none;
+}
+header button.icon {
+  display: inline-flex;
+  align-items: center;
+  padding-inline: 0.5rem;
 }
 
 /* the tabs of the panel: the XML preview and the Guide */
@@ -502,7 +578,6 @@ p {
 }
 
 .card {
-  max-width: 52rem;
   margin-bottom: 0.7rem;
   padding: 0.7rem 0.85rem;
   background: var(--surface);
@@ -751,9 +826,12 @@ th {
   color: var(--warning);
 }
 
-@media (max-width: 60rem) {
+/* 60rem of the app's text (14px); a media query counts in the browser's own, so the width is in pixels */
+@media (max-width: 840px) {
+  .shell,
   .shell.with-preview {
     grid-template: 'header header' auto 'nav main' 1fr / 13rem minmax(0, 1fr);
+    transition: none;
   }
 
   aside {
@@ -1664,7 +1742,6 @@ table.operators td.prose {
 
 /* the drop zone on its own, above the cards: as wide as a card, on the same background as one */
 .dropzone.standalone {
-  max-width: 52rem;
   margin-bottom: 0.7rem;
   background: var(--surface);
 }
@@ -1672,9 +1749,6 @@ table.operators td.prose {
 .dropzone.standalone:hover,
 .dropzone.standalone:focus-within {
   background: var(--accent-soft);
-}
-main > .message.dismissable {
-  max-width: 52rem;
 }
 
 /* a long name in a table is cut short with an ellipsis, not wrapped; the whole name is in its tooltip */

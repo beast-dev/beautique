@@ -262,7 +262,7 @@ test('partition, choose models, edit priors and operators, then save and reopen 
       return { height: row.getBoundingClientRect().height, name: text('button.link.mono'), value: text(value), words: text('td.prose'), heading: `${heading.fontSize} ${heading.color}` };
     }, table);
   // with the preview closed there is room: the descriptions are a column, every row is one line, and all of it is in view
-  await page.getByRole('button', { name: 'XML preview' }).click();
+  await page.getByRole('button', { name: 'Side panel', exact: true }).click();
   await expect(priors).not.toContainClass('stacked');
   await expect(main.getByRole('columnheader', { name: 'Description' })).toBeInViewport({ ratio: 1 });
   await expect(stdev).toContainText('Relaxed clock standard deviation: how much rates vary among branches');
@@ -279,7 +279,7 @@ test('partition, choose models, edit priors and operators, then save and reopen 
   expect(await styleOf('operators')).toEqual(priorsStyle);
   await expect(main.getByRole('row').filter({ hasText: 'scale(CP3.kappa)' })).toContainText('HKY (CP3)');
   // beside the preview the models are under their operators, and the whole table is in view: nothing is cut short
-  await page.getByRole('button', { name: 'XML preview' }).click();
+  await page.getByRole('button', { name: 'Side panel', exact: true }).click();
   await expect(operators).toContainClass('stacked');
   await expect(main.getByRole('columnheader', { name: 'Model' })).toHaveCount(0);
   for (const heading of ['Use', 'Operator', 'Weight', 'Adaptation']) await expect(main.getByRole('columnheader', { name: heading, exact: true })).toBeInViewport({ ratio: 1 });

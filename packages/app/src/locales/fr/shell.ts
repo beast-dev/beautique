@@ -15,6 +15,8 @@ export const shell: Partial<Record<keyof typeof en, string>> = {
   'app.xmlPreview.hide.of': 'Masquer les {count} autres éléments {element}',
   'app.guide': 'Guide',
   'app.side': 'Aperçu et guide',
+  'app.sidePanel': 'Panneau latéral',
+  'app.sidePanel.resize': 'Faire glisser pour redimensionner le panneau latéral',
   'guide.references': '{n, plural, one {Référence} other {Références}}',
   'app.language': 'Langue',
   'app.steps': 'Étapes',

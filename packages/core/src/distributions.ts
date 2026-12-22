@@ -210,9 +210,17 @@ function gamma(shape: number, scale: number, offset: number): Distribution {
     quantile: (p) => {
       if (p <= 0) return offset;
       if (p >= 1) return Infinity;
-      let hi = offset + shape * scale;
-      while (cdf(hi) < p) hi = offset + (hi - offset) * 2;
-      return solve(cdf, p, offset, hi);
+      // With a small shape most of the probability is very close to zero, and the quantiles are many
+      // orders of magnitude apart: the search is in the logarithm of the distance from the offset (in scales),
+      // which finds a quantile of 1e-200 as exactly as one of 1. One that is smaller than the
+      // smallest number there is, is the offset itself.
+      const at = (logX: number): number => gammaP(shape, Math.exp(logX));
+      // (a little above the smallest, whose logarithm does not come back as it exactly)
+      const least = Math.log(Number.MIN_VALUE) + 1;
+      if (at(least) >= p) return offset;
+      let hi = shape;
+      while (gammaP(shape, hi) < p) hi *= 2;
+      return offset + scale * Math.exp(solve(at, p, least, Math.log(hi)));
     },
     mean: offset + shape * scale,
   };

@@ -66,21 +66,70 @@ test('the panel beside the main window has a tab for the XML preview and a tab f
   await expect(tabs.nth(1)).toBeFocused();
   await expect(guide).toBeVisible();
 
-  // a button of the header brings its tab to the front, or closes the panel if its tab is in front already
+  // the one button of the header closes the panel, and opens it on the tab it was closed on
   const header = page.locator('header');
-  const guideButton = header.getByRole('button', { name: 'Guide', exact: true });
-  const xmlButton = header.getByRole('button', { name: 'XML preview', exact: true });
-  await expect(guideButton).toHaveAttribute('aria-pressed', 'true');
-  await expect(xmlButton).toHaveAttribute('aria-pressed', 'false');
-  await guideButton.click();
-  await expect(page.locator('aside')).toHaveCount(0);
-  await expect(guideButton).toHaveAttribute('aria-pressed', 'false');
-  await xmlButton.click();
-  await expect(xml).toBeVisible();
-  await expect(xmlButton).toHaveAttribute('aria-pressed', 'true');
-  await guideButton.click();
+  await expect(header.getByRole('button', { name: 'Guide', exact: true })).toHaveCount(0);
+  await expect(header.getByRole('button', { name: 'XML preview', exact: true })).toHaveCount(0);
+  const sideButton = header.getByRole('button', { name: 'Side panel', exact: true });
+  await expect(sideButton).toHaveAttribute('aria-pressed', 'true');
+  await sideButton.click();
+  await expect(page.locator('aside')).toBeHidden();
+  await expect(sideButton).toHaveAttribute('aria-pressed', 'false');
+  await sideButton.click();
   await expect(guide).toBeVisible();
-  await expect(xmlButton).toHaveAttribute('aria-pressed', 'false');
+  await expect(xml).toBeHidden();
+  await tabs.nth(0).click();
+  await sideButton.click();
+  await sideButton.click();
+  await expect(xml).toBeVisible();
+  await tabs.nth(1).click();
+
+  // the bar between the main window and the panel is dragged to make the panel wider or narrower
+  const aside = page.locator('aside');
+  const bar = page.getByRole('separator', { name: 'Drag to resize the side panel' });
+  // (once the panel has finished sliding open)
+  await expect(page.locator('.shell')).not.toContainClass('sliding');
+  const before = (await aside.boundingBox())!;
+  const grip = (await bar.boundingBox())!;
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(before.x + 150, grip.y + 220, { steps: 5 });
+  await page.mouse.up();
+  const after = (await aside.boundingBox())!;
+  expect(Math.abs(after.x - (before.x + 150))).toBeLessThan(6);
+  expect(Math.abs(after.x + after.width - (before.x + before.width))).toBeLessThan(1);
+  // … the width is kept when the panel is closed and opened, and a double click puts it back
+  await sideButton.click();
+  await expect(aside).toBeHidden();
+  await sideButton.click();
+  await expect.poll(async () => Math.abs((await aside.boundingBox())!.x - after.x)).toBeLessThan(1);
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'side-resized.png') });
+  // the panel keeps its width as the window changes, and the main window takes what is left …
+  const mainBox = async () => (await page.getByRole('main').boundingBox())!;
+  const REM = 14; // the size of the app's text, in which its widths are given
+  const wide = await mainBox();
+  await page.setViewportSize({ width: 1500, height: 720 });
+  expect(Math.abs((await aside.boundingBox())!.width - after.width)).toBeLessThan(1);
+  expect(Math.abs((await mainBox()).width - (wide.width + 220))).toBeLessThan(1);
+  // … until the main window is at its least (29rem): then the panel gives way …
+  await page.setViewportSize({ width: 950, height: 720 });
+  expect(Math.abs((await mainBox()).width - 29 * REM)).toBeLessThan(1);
+  expect(Math.abs((await aside.boundingBox())!.width - (950 - 42 * REM))).toBeLessThan(1);
+  // … and is hidden when it would be less than its own least (18rem)
+  await page.setViewportSize({ width: 830, height: 720 });
+  await expect(aside).toBeHidden();
+  expect(Math.abs((await mainBox()).width - (830 - 13 * REM))).toBeLessThan(1);
+  // it comes back at the width it was set to
+  await page.setViewportSize({ width: 1280, height: 720 });
+  expect(Math.abs((await aside.boundingBox())!.width - after.width)).toBeLessThan(1);
+  // the bar cannot squeeze the main window below its least
+  await bar.hover();
+  await page.mouse.down();
+  await page.mouse.move(300, 300, { steps: 5 });
+  await page.mouse.up();
+  expect(Math.abs((await mainBox()).width - 29 * REM)).toBeLessThan(1);
+  await bar.dblclick();
+  await expect.poll(async () => Math.abs((await aside.boundingBox())!.x - before.x)).toBeLessThan(1);
 
   // the Guide follows the panel; a link of it to another panel goes there
   await go(page, 'Clock');
@@ -134,8 +183,8 @@ test('an (i) button brings the Guide to the front with its entry marked and in v
   await expect(guide).toBeVisible();
   await expect(marked.locator('h3')).toHaveText('The time scale');
   // … and so it does when the panel has been closed
-  await page.locator('header').getByRole('button', { name: 'Guide', exact: true }).click();
-  await expect(page.locator('aside')).toHaveCount(0);
+  await page.locator('header').getByRole('button', { name: 'Side panel', exact: true }).click();
+  await expect(page.locator('aside')).toBeHidden();
   await info.click();
   await expect(guide).toBeVisible();
   await expect(marked.locator('h3')).toHaveText('The time scale');

@@ -17,6 +17,16 @@
   }
   let { summary, label }: Props = $props();
 
+  /**
+   * A median or quantile. Of a distribution that starts at zero, one that is smaller than 1e-100, or too
+   * small to be a number at all (which comes as zero), is said to be only that: it is not zero, and its
+   * figures would say nothing more.
+   */
+  const SMALL = 1e-100;
+  function formatQuantile(x: number): string {
+    return summary.distribution.lower === 0 && x >= 0 && x < SMALL ? '< 1e−100' : formatNumber(x);
+  }
+
   // The height is fixed and the width is that of the room beside the list. Everything is drawn in
   // pixels and nothing is scaled, so the text is always the same size.
   const HEIGHT = 190;
@@ -141,11 +151,11 @@
     <dt><span class="key mean"></span>{t('priors.stat.mean')}</dt>
     <dd>{formatNumber(summary.mean)}</dd>
     <dt><span class="key median"></span>{t('priors.stat.median')}</dt>
-    <dd>{formatNumber(summary.median)}</dd>
+    <dd>{formatQuantile(summary.median)}</dd>
     {#each summary.quantiles as quantile (quantile.p)}
       {#if quantile.p !== 0.5}
         <dt>{t('priors.stat.quantile', { percent: percent(quantile.p) })}</dt>
-        <dd>{formatNumber(quantile.value)}</dd>
+        <dd>{formatQuantile(quantile.value)}</dd>
       {/if}
     {/each}
   </dl>

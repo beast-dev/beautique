@@ -13,6 +13,8 @@ export const shell = {
   'app.xmlPreview.hide.of': 'Hide the other {count} {element} elements',
   'app.guide': 'Guide',
   'app.side': 'Preview and guide',
+  'app.sidePanel': 'Side panel',
+  'app.sidePanel.resize': 'Drag to resize the side panel',
   'guide.references': '{n, plural, one {Reference} other {References}}',
   'app.language': 'Language',
   'app.steps': 'Steps',
