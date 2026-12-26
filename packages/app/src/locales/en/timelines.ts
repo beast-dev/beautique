@@ -5,6 +5,9 @@ export const timelineSteps = {
   'timelines.info':
     'A timeline divides time into epochs. Models that change through time, such as local clocks in epochs and birth-death-sampling in epochs, each use one. Several models can share a timeline.',
   'timelines.name': 'Name',
+  'timelines.name.about': 'the name of the timeline',
+  'timelines.name.info':
+    'The name tells the timelines apart, and is what a model that changes through time lists them by. It cannot have spaces in it.',
   'timelines.epochs': 'Epochs',
   'timelines.noName': '(no name)',
   'timelines.notComplete': 'not complete',
@@ -22,6 +25,9 @@ export const timelineSteps = {
 
   // ---- Timelines: the timeline being edited
   'timelines.kind': 'Epochs are given as',
+  'timelines.kind.about': 'how the epochs are given',
+  'timelines.kind.info':
+    'A timeline is set out in one of two ways. As **epochs of equal duration**, it is a number of epochs and the length of each, counted back from the present. As **transitions**, it is the time of each change from one epoch to the next, so the epochs can be of any length. Transitions are dates or times before the present, whichever the time scale of the Tip dates step is; where there is no date for the present, they are times before it.',
   'timelines.kind.regular': 'Epochs of equal duration',
   'timelines.kind.dates': 'Transitions at dates',
   'timelines.kind.dates.calendar': 'Transitions at calendar dates',
@@ -45,6 +51,9 @@ export const timelineSteps = {
   'timelines.date.add': 'Add a date',
   'timelines.heights': 'Transition times, in years before the most recent sample',
   'timelines.heights.undated': 'Transition times, in years before the present',
+  'timelines.heights.about': 'transition times',
+  'timelines.heights.info':
+    'A time is a number of years before {before, select, present {the present} other {the most recent sample}}, and must be greater than zero. The times can be given in any order, and no two can be the same.',
   'timelines.height.of': 'Transition time {n}',
   'timelines.height.remove': 'Remove transition time {n}',
   'timelines.height.add': 'Add a time',
@@ -78,6 +87,9 @@ export const timelineSteps = {
   'traits.info':
     'A trait is a value for each taxon, such as the place it was sampled, that is analysed along with the sequences. A discrete trait is one of a set of states, such as a country; a continuous trait is one or more numbers, such as a latitude and a longitude. The values come from the taxon labels or from a metadata table loaded in the Data step.',
   'traits.name': 'Name',
+  'traits.name.about': 'the name of the trait',
+  'traits.name.info':
+    "The name tells the traits apart. It begins the names of the trait's parameters in the BEAST file and in the log, and names the trait in the trees that BEAST writes. It cannot have spaces in it, or be the name of a taxon set.",
   'traits.type': 'Type',
   'traits.model': 'Model',
   'traits.noName': '(no name)',
@@ -87,6 +99,9 @@ export const timelineSteps = {
 
   // ---- Traits: the trait being edited
   'traits.values': 'Values',
+  'traits.values.about': 'the values of the trait',
+  'traits.values.info':
+    'Where the value of each taxon is read from: a column of a metadata table loaded in the Data step, or a field of the taxon labels, divided at `|`, `_` or `/`. Each choice gives an example of what it holds. {type, select, discrete {Each different value is a state of the trait.} other {The values must be numbers; a trait of several numbers, such as a latitude and a longitude, has a source for each.}} A taxon with no value is kept in the analysis, with its value unknown.',
   'traits.value.nth': 'Value {n}',
   'traits.source.column': '{column} ({table}; e.g. {example})',
   'traits.source.labelField': 'Label field {n}, split on {delimiter} (e.g. {example})',

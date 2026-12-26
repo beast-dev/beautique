@@ -2161,3 +2161,27 @@ pre.command {
 .trait-plot .point:hover {
   fill: var(--highlight);
 }
+
+/*
+ * A box to tick in a list of them, with its explanation after it on the same line. The boxes of a list
+ * that does not apply are dimmed; the explanations beside them are not, as they can still be opened.
+ */
+fieldset.checks .check-line {
+  margin: 0.15rem 0;
+}
+fieldset.checks .check-line label.check {
+  display: inline;
+  margin: 0;
+}
+.partition-options fieldset.checks.off label.check {
+  opacity: 0.55;
+}
+/* in a row of a detail card, a box to tick and its explanation stay together, level with each other */
+.card.detail .row .check-info {
+  display: inline-flex;
+  align-items: center;
+}
+/* the heading of a column keeps its explanation beside it, on the same line */
+th:has(> .info) {
+  white-space: nowrap;
+}

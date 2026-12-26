@@ -88,12 +88,14 @@
   />
   <div class="field">
     <label for="project-authors">{t('start.project.authors')}</label>
+    <Info about={t('start.project.authors.about')} text={t('start.project.authors.info')} />
     <div class="control">
       <input id="project-authors" type="text" value={app.doc.authors ?? ''} oninput={(e) => (app.doc.authors = typed(e))} />
     </div>
   </div>
   <div class="field">
     <label for="project-description">{t('start.project.description')}</label>
+    <Info about={t('start.project.description.about')} text={t('start.project.description.info')} />
     <div class="control">
       <textarea id="project-description" rows="3" value={app.doc.description ?? ''} oninput={(e) => (app.doc.description = typed(e))}></textarea>
     </div>
@@ -130,7 +132,10 @@
 {#if app.templated}
   <!-- a template that was opened from a file: what it is, and the way back to a design of one's own -->
   <section class="card">
-    <h2>{t('start.template')}</h2>
+    <h2>
+      {t('start.template')}
+      <Info about={t('start.template.about')} text={t('start.template.info')} />
+    </h2>
     <p>{app.template.description ?? t('start.template.inUse')}</p>
     <div class="control">
       <button onclick={() => app.useTemplate(builtinTemplates[0].make(), null, false)}>{t('start.template.remove')}</button>

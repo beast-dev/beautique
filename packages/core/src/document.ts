@@ -177,6 +177,7 @@ export const mcmcSchema: OptionsSchema = {
   logEvery: {
     type: 'integer',
     label: 'Log parameters and trees every',
+    help: 'How often, in states of the chain, the parameters are written to the log file and the tree to the trees file. States that are close together are nearly the same, so logging more often adds little: an interval that gives about 10,000 samples over the chain is a common choice.',
     default: 1000,
     min: 1,
     units: 'states',
@@ -185,6 +186,7 @@ export const mcmcSchema: OptionsSchema = {
   screenLogEvery: {
     type: 'integer',
     label: 'Echo to screen every',
+    help: 'How often, in states of the chain, BEAST writes a line to the screen as it runs: the joint probability, the prior, the likelihood and some of the parameters, with how fast the chain is running. It is for watching the run, and makes no difference to the files.',
     default: 1000,
     min: 1,
     units: 'states',
@@ -211,6 +213,7 @@ export const mcmcSchema: OptionsSchema = {
   checkpointEvery: {
     type: 'integer',
     label: 'Save a checkpoint every',
+    help: 'How often, in states of the chain, the checkpoint is saved. It is the most of a run that is lost when the chain is stopped.',
     default: 1_000_000,
     min: 1,
     units: 'states',

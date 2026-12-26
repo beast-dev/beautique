@@ -186,10 +186,13 @@
   <section class="card detail">
     <h2><span class="mono">{o.label}</span><span class="qualifier">{t.text(o.ownerText)}</span></h2>
     <div class="row">
-      <label class="check">
-        <input type="checkbox" checked={!o.disabled} onchange={(e) => use(o, e.currentTarget.checked)} />
-        {t('operators.use.this')}
-      </label>
+      <span class="check-info">
+        <label class="check">
+          <input type="checkbox" checked={!o.disabled} onchange={(e) => use(o, e.currentTarget.checked)} />
+          {t('operators.use.this')}
+        </label>
+        <Info about={t('operators.use.this')} title={t('operators.use.this')} text={t('operators.use.info')} />
+      </span>
     </div>
     {#each problemsOf(o) as issue (issue.message)}<p class="message">{t.text(issueText(issue))}</p>{/each}
   </section>
@@ -199,6 +202,7 @@
     <div class="row">
       <div class="field">
         <label for="operator-weight">{t('operators.weight')}</label>
+        <Info about={t('operators.weight.about')} text={t('operators.weight.info')} />
         <div class="control">
           <NumberInput
             id="operator-weight"
@@ -210,10 +214,17 @@
         </div>
       </div>
       {#if o.dimension}
-        <label class="check">
-          <input type="checkbox" checked={o.perDimension} onchange={(e) => setPerDimension(o, e.currentTarget.checked)} />
-          {t('operators.weight.perDimension', { dimension: dimensionText(o) })}
-        </label>
+        <span class="check-info">
+          <label class="check">
+            <input type="checkbox" checked={o.perDimension} onchange={(e) => setPerDimension(o, e.currentTarget.checked)} />
+            {t('operators.weight.perDimension', { dimension: dimensionText(o) })}
+          </label>
+          <Info
+            about={t('operators.weight.perDimension', { dimension: dimensionText(o) })}
+            title={t('operators.weight.perDimension', { dimension: dimensionText(o) })}
+            text={t('operators.weight.perDimension.info')}
+          />
+        </span>
       {/if}
     </div>
     {#if o.weight > 0 && !o.disabled}
@@ -231,6 +242,7 @@
       <div class="row">
         <div class="field">
           <label for="operator-tuning">{t('operators.tuning.start', { tuning: tuning.name })}</label>
+          <Info about={t('operators.tuning.about')} text={t('operators.tuning.info', { tuning: tuning.name })} />
           <div class="control">
             <NumberInput
               id="operator-tuning"
@@ -241,13 +253,17 @@
             />
           </div>
         </div>
-        <label class="check">
-          <input type="checkbox" checked={o.adapt} onchange={(e) => setAdapt(o, e.currentTarget.checked)} />
-          {t('operators.adapt', { tuning: tuning.name })}
-        </label>
+        <span class="check-info">
+          <label class="check">
+            <input type="checkbox" checked={o.adapt} onchange={(e) => setAdapt(o, e.currentTarget.checked)} />
+            {t('operators.adapt', { tuning: tuning.name })}
+          </label>
+          <Info about={t('operators.adapt', { tuning: tuning.name })} title={t('operators.adapt', { tuning: tuning.name })} text={t('operators.adapt.info', { tuning: tuning.name })} />
+        </span>
         {#if o.adapt}
           <div class="field">
             <label for="operator-target">{t('operators.target')}</label>
+            <Info about={t('operators.target.about')} text={t('operators.target.info', { fixed: tuning.target ? 'no' : 'yes' })} />
             <div class="control">
               {#if tuning.target}
                 <NumberInput

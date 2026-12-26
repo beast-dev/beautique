@@ -19,10 +19,16 @@ export const dataSteps: Partial<Record<keyof typeof en, string>> = {
   'data.sequences.delimiter': 'Délimiteur d’étiquette',
   'data.sequences.delimiter.for': 'Délimiteur d’étiquette pour {name}',
   'data.sequences.delimiter.none': 'aucun',
+  'data.sequences.delimiter.about': 'le délimiteur d’étiquette',
+  'data.sequences.delimiter.info':
+    'Le caractère qui divise les étiquettes du fichier en champs, comme le `|` de `KY785455|Brazil|2016-03-01`. L’un des champs peut alors être choisi comme clé de taxon, et chaque champ peut être affiché comme colonne de la table des taxons. Sans délimiteur, les étiquettes ne sont pas divisées. Un fichier dont toutes les étiquettes contiennent un `|` a d’abord celui-ci pour délimiteur.',
   'data.sequences.key': 'Clé de taxon',
   'data.sequences.key.for': 'Clé de taxon pour {name}',
   'data.sequences.key.label': 'Étiquette entière',
   'data.sequences.key.field': 'Champ {n} (p. ex. {example})',
+  'data.sequences.key.about': 'la clé de taxon',
+  'data.sequences.key.info':
+    'Ce qui nomme un taxon dans tous les fichiers : son étiquette entière, ou l’un de ses champs. Des séquences de fichiers différents qui ont la même clé sont du même taxon, et une ligne d’une table de métadonnées appartient au taxon qui a cette clé. Deux séquences d’un même fichier ne peuvent pas avoir la même clé.',
 
   'data.metadata.title': 'Métadonnées',
   'data.metadata.about': 'les métadonnées',
@@ -37,6 +43,9 @@ export const dataSteps: Partial<Record<keyof typeof en, string>> = {
   'data.metadata.other.of': 'Lignes de {name} pour des taxons sans séquence',
   'data.metadata.other.add': 'Ajouter comme taxons',
   'data.metadata.other.ignore': 'Ignorer',
+  'data.metadata.other.about': 'les lignes pour des taxons sans séquence',
+  'data.metadata.other.info':
+    'Ce qui est fait des lignes de la table qui ne correspondent à aucun taxon des fichiers de séquences. **Ajouter comme taxons** fait de chacune un taxon de l’analyse, sans séquence. **Ignorer** les écarte.',
 
   'data.taxa.title': 'Taxons',
   // the space before the full stop when there is one file only is as it has always been shown
@@ -45,6 +54,9 @@ export const dataSteps: Partial<Record<keyof typeof en, string>> = {
   'data.taxa.idStyle': 'Noms des taxons dans le fichier BEAST',
   'data.taxa.idStyle.label': 'Étiquette complète',
   'data.taxa.idStyle.key': 'Clé de taxon seule',
+  'data.taxa.idStyle.about': 'les noms des taxons dans le fichier BEAST',
+  'data.taxa.idStyle.info':
+    'Le nom de chaque taxon dans le fichier BEAST, et donc dans les arbres qu’écrit BEAST : son étiquette complète, ou sa clé de taxon seule. Une étiquette complète est celle du fichier de séquences, ou une étiquette composée de la clé de taxon et de colonnes de métadonnées lorsqu’il y a des métadonnées à ajouter.',
   'data.taxa.label': 'Étiquette',
   'data.taxa.label.about': 'l’étiquette',
   'data.taxa.label.info':
@@ -85,8 +97,14 @@ export const dataSteps: Partial<Record<keyof typeof en, string>> = {
   'dates.mode.none': 'Non datées',
   'dates.mode.labelField': 'Lues dans l’étiquette de taxon',
   'dates.mode.column': 'Lues dans une colonne de métadonnées',
+  'dates.mode.about': 'la provenance des dates',
+  'dates.mode.info':
+    'D’où est lue la date d’échantillonnage de chaque taxon : un champ de son étiquette, ou une colonne d’une table de métadonnées chargée à l’étape Données. Avec « Non datées », tous les tips sont considérés comme étant du même moment.\n\n**Détecter** cherche les dates. Il essaie `|`, `_` et `/` comme délimiteur des étiquettes, à la recherche d’un champ qui soit une date dans chacune d’elles, en commençant par le dernier champ ; à défaut, il prend la première colonne de métadonnées dont les valeurs ressemblent à des dates. Cela est déjà fait une fois, au chargement des séquences.',
   'dates.detect': 'Détecter',
   'dates.delimiter.label': 'Délimiteur d’étiquette',
+  'dates.delimiter.about': 'le délimiteur d’étiquette',
+  'dates.delimiter.info':
+    'Le caractère qui divise une étiquette de taxon en champs, comme le `|` de `KY785455|Brazil|2016-03-01`. La date est l’un des champs, choisi ci-dessous. Sans délimiteur, l’étiquette entière est lue comme date. Ce délimiteur ne sert qu’à lire les dates : celui qui donne la clé de taxon se règle pour chaque fichier de séquences à l’étape Données.',
   'dates.field.label': 'Champ de date',
   'dates.field.about': 'le champ de date',
   'dates.field.info': 'Les dates peuvent être de la forme yyyy-MM-dd, yyyy-MM, yyyy ou une année décimale.',

@@ -73,8 +73,12 @@ export const fr: CoreCatalog = {
   'mcmc.options.chainLength.help': 'Nombre d’états MCMC à parcourir.',
   'mcmc.options.chainLength.units': 'états',
   'mcmc.options.logEvery.label': 'Enregistrer les paramètres et les arbres tous les',
+  'mcmc.options.logEvery.help':
+    'La fréquence, en états de la chaîne, à laquelle les paramètres sont écrits dans le fichier journal et l’arbre dans le fichier d’arbres. Des états proches sont presque identiques, si bien qu’enregistrer plus souvent n’apporte guère : un intervalle qui donne environ 10 000 échantillons sur la chaîne est un choix courant.',
   'mcmc.options.logEvery.units': 'états',
   'mcmc.options.screenLogEvery.label': 'Afficher à l’écran tous les',
+  'mcmc.options.screenLogEvery.help':
+    'La fréquence, en états de la chaîne, à laquelle BEAST écrit une ligne à l’écran pendant qu’il tourne : la probabilité jointe, le prior, la vraisemblance et quelques paramètres, avec la vitesse de la chaîne. Cela sert à suivre l’exécution, et ne change rien aux fichiers.',
   'mcmc.options.screenLogEvery.units': 'états',
   'mcmc.options.operatorAnalysis.label': 'Écrire l’analyse des opérateurs dans un fichier',
   'mcmc.options.operatorAnalysis.help':
@@ -85,6 +89,8 @@ export const fr: CoreCatalog = {
   'mcmc.options.checkpointRegularly.label': 'Enregistrer un point de reprise pendant que la chaîne tourne',
   'mcmc.options.checkpointRegularly.help': 'Chaque point de reprise remplace le précédent : une chaîne arrêtée peut ainsi être reprise à partir du dernier.',
   'mcmc.options.checkpointEvery.label': 'Enregistrer un point de reprise tous les',
+  'mcmc.options.checkpointEvery.help':
+    'La fréquence, en états de la chaîne, à laquelle le point de reprise est enregistré. C’est le plus qu’on puisse perdre d’une exécution lorsque la chaîne est arrêtée.',
   'mcmc.options.checkpointEvery.units': 'états',
   'mcmc.options.operatorStrategy.label': 'Opérateurs',
   'mcmc.options.operatorStrategy.help': 'Les opérateurs fondés sur le gradient (HMC) ne sont utilisés que par les modèles qui les fournissent.',

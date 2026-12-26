@@ -17,10 +17,16 @@ export const dataSteps = {
   'data.sequences.delimiter': 'Label delimiter',
   'data.sequences.delimiter.for': 'Label delimiter for {name}',
   'data.sequences.delimiter.none': 'none',
+  'data.sequences.delimiter.about': 'the label delimiter',
+  'data.sequences.delimiter.info':
+    'The character that divides the labels of the file into fields, such as the `|` of `KY785455|Brazil|2016-03-01`. One of the fields can then be chosen as the taxon key, and each field can be shown as a column of the table of taxa. With none, the labels are not divided. A file whose labels all have a `|` starts with that as its delimiter.',
   'data.sequences.key': 'Taxon key',
   'data.sequences.key.for': 'Taxon key for {name}',
   'data.sequences.key.label': 'Whole label',
   'data.sequences.key.field': 'Field {n} (e.g. {example})',
+  'data.sequences.key.about': 'the taxon key',
+  'data.sequences.key.info':
+    'What names a taxon in every file: the whole of its label, or one field of it. Sequences in different files that have the same key are of the same taxon, and a row of a metadata table belongs to the taxon with that key. No two sequences of a file can have the same key.',
 
   'data.metadata.title': 'Metadata',
   'data.metadata.about': 'metadata',
@@ -35,6 +41,9 @@ export const dataSteps = {
   'data.metadata.other.of': 'Rows of {name} for taxa with no sequence',
   'data.metadata.other.add': 'Add as taxa',
   'data.metadata.other.ignore': 'Ignore',
+  'data.metadata.other.about': 'rows for taxa with no sequence',
+  'data.metadata.other.info':
+    'What is done with the rows of the table that match no taxon of the sequence files. **Add as taxa** makes each of them a taxon of the analysis, one with no sequence. **Ignore** leaves them out.',
 
   'data.taxa.title': 'Taxa',
   // the space before the full stop when there is one file only is as it has always been shown
@@ -43,6 +52,9 @@ export const dataSteps = {
   'data.taxa.idStyle': 'Taxon names in the BEAST file',
   'data.taxa.idStyle.label': 'Full label',
   'data.taxa.idStyle.key': 'Taxon key only',
+  'data.taxa.idStyle.about': 'taxon names in the BEAST file',
+  'data.taxa.idStyle.info':
+    'What each taxon is called in the BEAST file, and so in the trees that BEAST writes: its full label, or its taxon key alone. A full label is the one in the sequence file, or one made of the taxon key and columns of metadata where there is metadata to add.',
   'data.taxa.label': 'Label',
   'data.taxa.label.about': 'the label',
   'data.taxa.label.info':
@@ -84,8 +96,14 @@ export const dataSteps = {
   'dates.mode.none': 'Not dated',
   'dates.mode.labelField': 'Read from the taxon label',
   'dates.mode.column': 'Read from a metadata column',
+  'dates.mode.about': 'where the dates are read from',
+  'dates.mode.info':
+    'Where the sampling date of each taxon is read from: a field of its label, or a column of a metadata table loaded in the Data step. With "Not dated", every tip is taken to be of the same time.\n\n**Detect** looks for the dates. It tries `|`, `_` and `/` as the delimiter of the labels, for a field that is a date in every one of them, the last field first; failing that, it takes the first metadata column whose values look like dates. This is done once already, when the sequences are loaded.',
   'dates.detect': 'Detect',
   'dates.delimiter.label': 'Label delimiter',
+  'dates.delimiter.about': 'the label delimiter',
+  'dates.delimiter.info':
+    'The character that divides a taxon label into fields, such as the `|` of `KY785455|Brazil|2016-03-01`. The date is one of the fields, chosen below. With no delimiter, the whole label is read as the date. This delimiter is for reading dates only: the one that gives the taxon key is set for each sequence file in the Data step.',
   'dates.field.label': 'Date field',
   'dates.field.about': 'the date field',
   'dates.field.info': 'Dates may be yyyy-MM-dd, yyyy-MM, yyyy or a decimal year.',

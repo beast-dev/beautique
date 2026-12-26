@@ -3,6 +3,7 @@
   import { tick } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { app } from '../lib/state.svelte';
+  import { literal } from '../lib/guide-entries.svelte';
   import Info from '../lib/Info.svelte';
   import { t } from '../lib/i18n.svelte';
   import T from '../lib/T.svelte';
@@ -223,6 +224,7 @@
       <!--><h3>{selected.name}</h3><-->
       <div class="field" class:invalid={problem !== null}>
         <label for="set-name">{t('taxonSets.name')}</label>
+        <Info about={t('taxonSets.name.about')} text={t('taxonSets.name.info', { named: selected.name ? 'yes' : 'no', name: literal(selected.name) })} />
         <div class="control">
           <input id="set-name" type="text" bind:value={selected.name} aria-invalid={problem !== null} />
         </div>
@@ -237,6 +239,7 @@
           />
           {t('taxonSets.monophyletic')}
         </label>
+        <Info about={t('taxonSets.monophyletic')} title={t('taxonSets.monophyletic')} text={t('taxonSets.monophyletic.info')} />
       </div>
       <div class="picker" bind:this={picker}>
         <div>
@@ -301,6 +304,7 @@
               oninput={() => pickMatching('inside')}
               placeholder={t('taxonSets.select.placeholder')}
             />
+            <Info about={t('taxonSets.picker.about')} text={t('taxonSets.picker.info')} />
           </div>
           <ul class="inside" aria-label={t('taxonSets.inside')}>
             {#each inside as taxon (taxon.key)}

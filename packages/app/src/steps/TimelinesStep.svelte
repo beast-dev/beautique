@@ -149,6 +149,7 @@
     <!--><h2>Edit “{selected.name}”</h2><-->
     <div class="field" class:invalid={problem !== null}>
       <label for="timeline-name">{t('timelines.name')}</label>
+      <Info about={t('timelines.name.about')} text={t('timelines.name.info')} />
       <div class="control">
         <input id="timeline-name" type="text" bind:value={selected.name} aria-invalid={problem !== null} />
       </div>
@@ -156,6 +157,7 @@
     </div>
     <div class="field">
       <label for="timeline-kind">{t('timelines.kind')}</label>
+      <Info about={t('timelines.kind.about')} text={t('timelines.kind.info')} />
       <div class="control">
         <select id="timeline-kind" bind:value={selected.kind}>
           {#each kinds as kind (kind.value)}<option value={kind.value}>{kind.label}</option>{/each}
@@ -202,7 +204,10 @@
       </fieldset>
     {:else}
       <fieldset class="checks">
-        <legend>{t(undated ? 'timelines.heights.undated' : 'timelines.heights')}</legend>
+        <legend>
+          {t(undated ? 'timelines.heights.undated' : 'timelines.heights')}
+          <Info about={t('timelines.heights.about')} text={t('timelines.heights.info', { before: undated ? 'present' : 'sample' })} />
+        </legend>
         {#each selected.heights ?? [] as _, i (i)}
           <div class="control">
             <NumberInput

@@ -183,6 +183,7 @@
         instanceId={lead.siteHeterogeneity}
         qualifier={selected.id}
         optional
+        none={t('partitions.heterogeneity.none.info')}
         onmodule={(moduleId) => setRowSiteHeterogeneity(app.doc, selected.id, moduleId)}
       />
       <div class="nested">
@@ -205,16 +206,21 @@
             <p class="help">{t('partitions.codon.shared')}</p>
           {/if}
         </div>
-        <fieldset class="checks" disabled={selected.scheme === 'none'}>
+        <!-- with no codon positions the boxes are off; their explanations can still be opened -->
+        <fieldset class="checks" class:off={selected.scheme === 'none'}>
           {#each UNLINKS as unlink (unlink)}
-            <label class="check">
-              <input
-                type="checkbox"
-                checked={selected.scheme !== 'none' && !selected.links[unlink]}
-                onchange={(e) => setCodonLinks(app.doc, selected.id, { [unlink]: !e.currentTarget.checked })}
-              />
-              {t(`partitions.unlink.${unlink}`)}
-            </label>
+            <div class="check-line">
+              <label class="check">
+                <input
+                  type="checkbox"
+                  disabled={selected.scheme === 'none'}
+                  checked={selected.scheme !== 'none' && !selected.links[unlink]}
+                  onchange={(e) => setCodonLinks(app.doc, selected.id, { [unlink]: !e.currentTarget.checked })}
+                />
+                {t(`partitions.unlink.${unlink}`)}
+              </label>
+              <Info about={t(`partitions.unlink.${unlink}`)} title={t(`partitions.unlink.${unlink}`)} text={t(`partitions.unlink.${unlink}.info`)} />
+            </div>
           {/each}
         </fieldset>
       </div>

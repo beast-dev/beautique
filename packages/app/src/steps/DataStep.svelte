@@ -180,7 +180,7 @@
     <div class="table-scroll">
       <table>
         <thead>
-          <tr><th>{t('data.sequences.name')}</th><th class="num">{t('data.sequences.sequences')}</th><th class="num">{t('data.sequences.sites')}</th><th>{t('data.sequences.delimiter')}</th><th>{t('data.sequences.key')}</th><th></th></tr>
+          <tr><th>{t('data.sequences.name')}</th><th class="num">{t('data.sequences.sequences')}</th><th class="num">{t('data.sequences.sites')}</th><th>{t('data.sequences.delimiter')}<Info about={t('data.sequences.delimiter.about')} text={t('data.sequences.delimiter.info')} /></th><th>{t('data.sequences.key')}<Info about={t('data.sequences.key.about')} text={t('data.sequences.key.info')} /></th><th></th></tr>
         </thead>
         <tbody>
           {#each app.alignments as alignment (alignment.id)}
@@ -229,7 +229,7 @@
     <div class="table-scroll">
       <table>
         <thead>
-          <tr><th>{t('data.metadata.name')}</th><th class="num">{t('data.metadata.rows')}</th><th class="num">{t('data.metadata.matches')}</th><th>{t('data.metadata.key')}</th><th>{t('data.metadata.other')}</th><th></th></tr>
+          <tr><th>{t('data.metadata.name')}</th><th class="num">{t('data.metadata.rows')}</th><th class="num">{t('data.metadata.matches')}</th><th>{t('data.metadata.key')}</th><th>{t('data.metadata.other')}<Info about={t('data.metadata.other.about')} text={t('data.metadata.other.info')} /></th><th></th></tr>
         </thead>
         <tbody>
           {#each app.tables as table (table.id)}
@@ -280,6 +280,7 @@
     </p>
     <div class="field">
       <label for="taxon-id-style">{t('data.taxa.idStyle')}</label>
+      <Info about={t('data.taxa.idStyle.about')} text={t('data.taxa.idStyle.info')} />
       <div class="control">
         <select id="taxon-id-style" bind:value={app.doc.data.taxonIdStyle}>
           <option value="label">{t('data.taxa.idStyle.label')}</option>

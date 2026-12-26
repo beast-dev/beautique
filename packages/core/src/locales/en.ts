@@ -79,8 +79,12 @@ export const en = {
   'mcmc.options.chainLength.help': 'Number of MCMC states to run.',
   'mcmc.options.chainLength.units': 'states',
   'mcmc.options.logEvery.label': 'Log parameters and trees every',
+  'mcmc.options.logEvery.help':
+    'How often, in states of the chain, the parameters are written to the log file and the tree to the trees file. States that are close together are nearly the same, so logging more often adds little: an interval that gives about 10,000 samples over the chain is a common choice.',
   'mcmc.options.logEvery.units': 'states',
   'mcmc.options.screenLogEvery.label': 'Echo to screen every',
+  'mcmc.options.screenLogEvery.help':
+    'How often, in states of the chain, BEAST writes a line to the screen as it runs: the joint probability, the prior, the likelihood and some of the parameters, with how fast the chain is running. It is for watching the run, and makes no difference to the files.',
   'mcmc.options.screenLogEvery.units': 'states',
   'mcmc.options.operatorAnalysis.label': 'Write the operator analysis to a file',
   'mcmc.options.operatorAnalysis.help': 'A table of how often each operator was tried and accepted, and of how it was tuned. BEAST writes it when the chain ends.',
@@ -90,6 +94,7 @@ export const en = {
   'mcmc.options.checkpointRegularly.label': 'Save a checkpoint as the chain runs',
   'mcmc.options.checkpointRegularly.help': 'Each checkpoint replaces the one before it, so a chain that is stopped can be resumed from the last one.',
   'mcmc.options.checkpointEvery.label': 'Save a checkpoint every',
+  'mcmc.options.checkpointEvery.help': 'How often, in states of the chain, the checkpoint is saved. It is the most of a run that is lost when the chain is stopped.',
   'mcmc.options.checkpointEvery.units': 'states',
   'mcmc.options.operatorStrategy.label': 'Operators',
   'mcmc.options.operatorStrategy.help': 'Gradient-based (HMC) operators are used only by models that provide them.',

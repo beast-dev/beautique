@@ -120,6 +120,7 @@
   <section class="card">
     <div class="field">
       <label for="date-mode">{t('dates.mode.label')}</label>
+      <Info about={t('dates.mode.about')} text={t('dates.mode.info')} />
       <div class="control">
         <select id="date-mode" bind:value={dates.mode}>
           <option value="none">{t('dates.mode.none')}</option>
@@ -132,6 +133,7 @@
     {#if dates.mode === 'labelField'}
       <div class="field">
         <label for="date-delimiter">{t('dates.delimiter.label')}</label>
+        <Info about={t('dates.delimiter.about')} text={t('dates.delimiter.info')} />
         <div class="control">
           <input id="date-delimiter" class="short" type="text" maxlength="1" bind:value={dates.delimiter} />
         </div>

@@ -7,6 +7,9 @@ export const timelineSteps: Partial<Record<keyof typeof en, string>> = {
   'timelines.info':
     'Une timeline divise le temps en époques. Les modèles qui changent au cours du temps, tels que Local clocks in epochs et Birth-death-sampling in epochs, en utilisent chacun une. Plusieurs modèles peuvent partager une même timeline.',
   'timelines.name': 'Nom',
+  'timelines.name.about': 'le nom de la timeline',
+  'timelines.name.info':
+    'Le nom distingue les timelines entre elles, et c’est sous ce nom qu’un modèle qui change au cours du temps les propose. Il ne peut pas contenir d’espaces.',
   'timelines.epochs': 'Époques',
   'timelines.noName': '(sans nom)',
   'timelines.notComplete': 'incomplète',
@@ -24,6 +27,9 @@ export const timelineSteps: Partial<Record<keyof typeof en, string>> = {
 
   // ---- Timelines: the timeline being edited
   'timelines.kind': 'Définition des époques',
+  'timelines.kind.about': 'la définition des époques',
+  'timelines.kind.info':
+    'Une timeline se définit de l’une de deux façons. En **époques de durée égale**, elle est un nombre d’époques et la durée de chacune, comptées en remontant depuis le présent. Par ses **transitions**, elle est le moment de chaque passage d’une époque à la suivante, et les époques peuvent alors être de n’importe quelle durée. Les transitions sont des dates ou des temps avant le présent, selon l’échelle de temps de l’étape Dates des tips ; lorsque le présent n’a pas de date, ce sont des temps avant le présent.',
   'timelines.kind.regular': 'Époques de durée égale',
   'timelines.kind.dates': 'Transitions à des dates',
   'timelines.kind.dates.calendar': 'Transitions à des dates calendaires',
@@ -47,6 +53,9 @@ export const timelineSteps: Partial<Record<keyof typeof en, string>> = {
   'timelines.date.add': 'Ajouter une date',
   'timelines.heights': 'Temps des transitions, en années avant l’échantillon le plus récent',
   'timelines.heights.undated': 'Temps des transitions, en années avant le présent',
+  'timelines.heights.about': 'les temps des transitions',
+  'timelines.heights.info':
+    'Un temps est un nombre d’années avant {before, select, present {le présent} other {l’échantillon le plus récent}}, et doit être supérieur à zéro. Les temps peuvent être donnés dans n’importe quel ordre, et deux d’entre eux ne peuvent pas être identiques.',
   'timelines.height.of': 'Temps de la transition {n}',
   'timelines.height.remove': 'Supprimer le temps de la transition {n}',
   'timelines.height.add': 'Ajouter un temps',
@@ -77,6 +86,9 @@ export const timelineSteps: Partial<Record<keyof typeof en, string>> = {
   'traits.info':
     'Un trait est une valeur attribuée à chaque taxon, par exemple le lieu où il a été échantillonné, qui est analysée avec les séquences. Un trait discret est un état parmi un ensemble d’états, par exemple un pays ; un trait continu est un ou plusieurs nombres, par exemple une latitude et une longitude. Les valeurs proviennent des étiquettes de taxons ou d’une table de métadonnées chargée à l’étape Données.',
   'traits.name': 'Nom',
+  'traits.name.about': 'le nom du trait',
+  'traits.name.info':
+    'Le nom distingue les traits entre eux. Il figure au début des noms des paramètres du trait dans le fichier BEAST et dans le journal, et désigne le trait dans les arbres qu’écrit BEAST. Il ne peut pas contenir d’espaces, ni être le nom d’un taxon set.',
   'traits.type': 'Type',
   'traits.model': 'Modèle',
   'traits.noName': '(sans nom)',
@@ -86,6 +98,9 @@ export const timelineSteps: Partial<Record<keyof typeof en, string>> = {
 
   // ---- Traits: the trait being edited
   'traits.values': 'Valeurs',
+  'traits.values.about': 'les valeurs du trait',
+  'traits.values.info':
+    'D’où est lue la valeur de chaque taxon : une colonne d’une table de métadonnées chargée à l’étape Données, ou un champ des étiquettes de taxons, divisées par `|`, `_` ou `/`. Chaque choix donne un exemple de ce qu’il contient. {type, select, discrete {Chaque valeur différente est un état du trait.} other {Les valeurs doivent être des nombres ; un trait de plusieurs nombres, par exemple une latitude et une longitude, a une source pour chacun.}} Un taxon sans valeur est conservé dans l’analyse, avec une valeur inconnue.',
   'traits.value.nth': 'Valeur {n}',
   'traits.source.column': '{column} ({table} ; p. ex. {example})',
   'traits.source.labelField': 'Champ {n} de l’étiquette, séparée par {delimiter} (p. ex. {example})',

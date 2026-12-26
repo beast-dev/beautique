@@ -50,7 +50,7 @@ test('the panel beside the main window has a tab for the XML preview and a tab f
   await expect(guide).toBeVisible();
   await expect(guide.getByRole('heading', { level: 2 })).toHaveText('Data');
   await expect(guide.locator('.background')).toContainText('Metadata files are tables in CSV or TSV format');
-  await expect(titles(guide)).toHaveText(['The files that can be loaded', 'Excluding taxa']);
+  await expect(titles(guide)).toHaveText(['The files that can be loaded', 'The label delimiter', 'The taxon key', 'Taxon names in the BEAST file', 'Excluding taxa']);
   // the XML is still there behind it, and is found by the name of its tab
   await expect(xml).toBeHidden();
   await expect(page.getByLabel('XML preview').locator('pre')).toContainText('<taxa id="taxa">');
@@ -193,7 +193,7 @@ test('an (i) button brings the Guide to the front with its entry marked and in v
   await go(page, 'MCMC');
   await expect(marked).toHaveCount(0);
   await main.locator('button.info-button').last().click();
-  await expect(marked.locator('h3')).toHaveText('Save a checkpoint as the chain runs');
+  await expect(marked.locator('h3')).toHaveText('Save a checkpoint every');
   await expect(marked).toBeInViewport();
   await expect(guide.getByRole('heading', { level: 2 })).not.toBeInViewport();
   await go(page, 'Operators');
@@ -250,9 +250,11 @@ test('the entries of the Guide come, go and change with the controls', async ({ 
 
   // the same model chosen for two partitions is one entry; a model for one of them alone is an entry of its own
   await go(page, 'Partitions');
-  await expect(titles(guide)).toHaveText(['Partitions', 'HKY', 'Base frequencies', 'Gamma', 'Number of rate categories', 'Partitioning into codon positions']);
+  // the boxes that unlink have entries though they are off: their explanations can be read before the positions are split
+  const unlinks = ['Unlink substitution rate parameters across codon positions', 'Unlink rate heterogeneity model across codon positions', 'Unlink base frequencies across codon positions'];
+  await expect(titles(guide)).toHaveText(['Partitions', 'HKY', 'Base frequencies', 'Gamma', 'Number of rate categories', 'Partitioning into codon positions', ...unlinks]);
   await page.locator('select[id^="module-substitution"]').selectOption('substitution.gtr');
-  await expect(titles(guide)).toHaveText(['Partitions', 'GTR', 'Base frequencies', 'Gamma', 'Number of rate categories', 'Partitioning into codon positions']);
+  await expect(titles(guide)).toHaveText(['Partitions', 'GTR', 'Base frequencies', 'Gamma', 'Number of rate categories', 'Partitioning into codon positions', ...unlinks]);
   expect(problems).toEqual([]);
 });
 

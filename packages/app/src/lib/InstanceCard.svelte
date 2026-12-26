@@ -15,6 +15,8 @@
     qualifier?: string;
     /** Optional slots offer "None". */
     optional?: boolean;
+    /** What having no model means, for an optional slot: the explanation while "None" is chosen. */
+    none?: string;
     onmodule: (moduleId: string | null) => void;
     /** Offer only the modules for this type of trait. */
     traitType?: 'discrete' | 'continuous';
@@ -35,6 +37,7 @@
     instanceId,
     qualifier = '',
     optional = false,
+    none,
     onmodule,
     traitType,
     titled = true,
@@ -90,6 +93,8 @@
         guide={local.guide}
         {references}
       />
+    {:else if !instance && none}
+      <Info about={t(slotLabel(kind))} title={t(slotLabel(kind))} text={none} />
     {/if}
     <div class="control">
       <select id={selectId} value={chosen} onchange={(e) => choose(e.currentTarget.value)}>

@@ -158,6 +158,7 @@
     {#if selected}
       <div class="field" class:invalid={problem !== null}>
         <label for="trait-name">{t('traits.name')}</label>
+        <Info about={t('traits.name.about')} text={t('traits.name.info')} />
         <div class="control">
           <input id="trait-name" type="text" bind:value={selected.name} aria-invalid={problem !== null} />
         </div>
@@ -174,6 +175,8 @@
         {@const last = i >= selected.sources.length - 1}
         <div class="field">
           <label for={`trait-source-${i}`}>{selected.type === 'discrete' ? t('traits.values') : valueLabel(i)}</label>
+          <!-- the same for each value of a trait of several, so they are one entry of the Guide -->
+          <Info about={t('traits.values.about')} text={t('traits.values.info', { type: selected.type })} />
           <div class="control">
             <select
               id={`trait-source-${i}`}

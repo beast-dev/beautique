@@ -40,12 +40,19 @@ export const partitionSteps = {
   'partitions.unlink.substitution': 'Unlink substitution rate parameters across codon positions',
   'partitions.unlink.heterogeneity': 'Unlink rate heterogeneity model across codon positions',
   'partitions.unlink.frequencies': 'Unlink base frequencies across codon positions',
+  'partitions.unlink.substitution.info':
+    'Each group of codon positions has rate parameters of its own for the substitution model, such as the kappa of HKY, in place of one set estimated from all of them. Unticked, the groups share them.',
+  'partitions.unlink.heterogeneity.info':
+    'Each group of codon positions has parameters of its own for the model of rate heterogeneity among sites, such as the shape of the gamma distribution. Unticked, the groups share them.',
+  'partitions.unlink.frequencies.info':
+    'Each group of codon positions has base frequencies of its own. Unticked, the groups share one set of frequencies.',
+  'partitions.heterogeneity.none.info': 'With no model of rate heterogeneity, every site of the partition evolves at the same rate.',
 
   // ---- Taxon sets
   'taxonSets.noData': 'Load sequence data first.',
   'taxonSets.about': 'taxon sets',
   'taxonSets.info':
-    'A taxon set is a named group of taxa. Each set has the time of its most recent common ancestor logged, and can be given its own clock rate in the Clock step.',
+    'A taxon set is a named group of taxa. Each set has the time of its most recent common ancestor logged, and can be given its own clock rate in the Clock step. Select a set in the table to change its name and its taxa below; the Clade column marks the sets that are constrained to be clades.',
   'taxonSets.column.name': 'Name',
   'taxonSets.column.taxa': 'Taxa',
   'taxonSets.column.clade': 'Clade',
@@ -54,7 +61,15 @@ export const partitionSteps = {
   'taxonSets.remove': 'Remove {name}',
   'taxonSets.add': 'Add taxon set',
   'taxonSets.name': 'Name',
+  'taxonSets.name.about': 'the name of the taxon set',
+  'taxonSets.name.info':
+    'The name tells the sets apart, and is what a model lists a set by. It is in the names of what is logged for the set, such as tmrca({named, select, yes {{name}} other {name}}), and cannot have spaces in it.',
   'taxonSets.monophyletic': 'Constrain to be a clade (monophyletic)',
+  'taxonSets.monophyletic.info':
+    'Keeps the taxa of the set together in every tree: they have an ancestor that is the ancestor of them alone. Without it, the most recent common ancestor of the set may have other descendants as well. A set needs at least two taxa to be constrained, and two sets that are constrained must be one inside the other or have no taxa in common.',
+  'taxonSets.picker.about': 'choosing the taxa of a set',
+  'taxonSets.picker.info':
+    'The list on the left is of the taxa that are not in the set, and the list on the right of those that are. Select taxa in either list and move them to the other with the button between the lists. Click to select a taxon, drag or shift-click for a run and ctrl- or cmd-click for several; double-click moves a taxon straight across. Typing in a Select box selects the taxa of its list that have that text in their label. Taxa that are excluded from the analysis are in neither list.',
   'taxonSets.select': 'Select:',
   'taxonSets.select.placeholder': 'part of a label',
   'taxonSets.select.outside': 'Select taxa not in the set containing',
