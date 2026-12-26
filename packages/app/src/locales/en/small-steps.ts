@@ -37,15 +37,30 @@ export const smallSteps = {
   'operators.select': 'Select an operator to change its weight, its adaptation and its other options.',
   'operators.reset': 'Reset to the default',
   'operators.use.this': 'Use this operator',
+  'operators.use.info':
+    'An operator that is not used makes no moves. A parameter with all of its operators turned off stays at its initial value for the whole of the chain.',
+  'operators.weight.about': 'the weight',
+  'operators.weight.info':
+    'How often the operator is chosen, relative to the others: one with twice the weight of another makes twice as many of the moves of the chain. Emptying the box puts the default back.',
+  'operators.weight.perDimension.info':
+    'The weight is multiplied by the number of things the operator moves among, such as the tips of the tree or the values of a parameter, so that each of them is moved as often however many there are. The product is the weight that is written to the BEAST file.',
   'operators.dimension.of': '{n} {of}',
   'operators.dimension.values': '{n, plural, one {# value} other {# values}}',
   'operators.weight.perDimension': 'Multiply by the dimension ({dimension})',
   'operators.weight.share': 'The weight in the BEAST file is {weight}: about {percent}% of the moves of the chain.',
   'operators.tuning.fixed': 'fixed',
   'operators.tuning.start': 'Starting {tuning}',
+  'operators.tuning.about': 'the size of the moves',
+  'operators.tuning.info':
+    'What sets the size of the moves of the operator: `{tuning}`, an attribute of the operator in the BEAST file. With adaptation it is the size the chain starts with, which BEAST then adjusts; without, it is the size of every move.',
   'operators.adaptation.none': 'This operator does not adapt.',
   'operators.adapt': 'Adapt {tuning} as the chain runs',
+  'operators.adapt.info':
+    'BEAST adjusts `{tuning}` as the chain runs, so that the share of the moves of the operator that are accepted comes to the target rate. Unticked, the size of the moves stays as it is given here.',
   'operators.target': 'Target acceptance rate',
+  'operators.target.about': 'the target acceptance rate',
+  'operators.target.info':
+    'The share of the moves of the operator that adaptation aims to have accepted, between 0 and 1. {fixed, select, yes {For this operator it is the rate that BEAST uses of its own accord, which the BEAST file cannot change.} other {The default is the rate that suits this kind of operator.}}',
   'operators.target.of': 'Target acceptance rate of {operator}',
   'operators.target.fixed': 'fixed',
   'operators.options': 'Other options',
@@ -54,7 +69,13 @@ export const smallSteps = {
   'priors.info': 'Each model sets a default prior for its parameters. Changes made here are kept if the model is repartitioned.',
   'priors.parameter': 'Parameter',
   'priors.prior': 'Prior',
+  'priors.prior.about': 'the kind of prior',
+  'priors.prior.info':
+    'The distribution that the prior is. Those offered are the ones that suit the parameter: a distribution with no density between the bounds of the parameter is left out. The one marked as the default is what the model gives the parameter. Another kind starts with options of its own, to be set below.',
   'priors.initial': 'Initial value',
+  'priors.initial.about': 'the initial value',
+  'priors.initial.info':
+    'The value of the parameter at the start of the chain. It has to be a value that the prior and the bounds of the parameter allow. Where the chain starts makes no difference to what is estimated, once the chain has run for long enough.',
   'priors.prior.of': 'Prior for {parameter}',
   'priors.parameter.of': '{name} of the prior for {parameter}',
   'priors.initial.of': 'Initial value of {parameter}',
@@ -64,6 +85,23 @@ export const smallSteps = {
   'priors.reset': 'Reset to the default',
   'priors.options': 'Options of the {prior} prior',
   'priors.options.none': 'This prior has no options.',
+  'priors.options.about': 'the options of the prior',
+  'priors.options.info.logNormal':
+    'The logarithm of the value is normal, with mean `mu` and standard deviation `sigma`: the median of the prior is the exponential of `mu`. With an `offset`, the whole distribution is moved up by that much: it starts at the offset in place of zero.',
+  'priors.options.info.normal': '`mean` and `stdev` are the mean and the standard deviation of the distribution.',
+  'priors.options.info.gamma':
+    '`shape` and `scale` give a distribution whose mean is their product. With an `offset`, the whole distribution is moved up by that much: it starts at the offset in place of zero.',
+  'priors.options.info.exponential':
+    '`mean` is the mean of the distribution, the reciprocal of its rate. With an `offset`, the whole distribution is moved up by that much: it starts at the offset in place of zero.',
+  'priors.options.info.laplace':
+    '`mean` is where the distribution is centred, and `scale` is how widely it spreads to either side: its variance is twice the square of `scale`.',
+  'priors.options.info.uniform': 'Every value from `lower` to `upper` is as probable as any other, and no value outside them is possible.',
+  'priors.options.info.dirichlet':
+    'A prior on a set of values together, which add up to `sumsTo`. `alpha` is the same for every value: at 1 every set of values is as probable as any other, and above 1 the values are drawn towards being equal.',
+  'priors.options.info.ctmcScale':
+    'This prior has no options. It is a reference prior for a rate that depends on the length of the tree: the longer the tree, the lower the rates it favours.',
+  'priors.options.info.oneOnX':
+    'This prior has no options. Its density is in proportion to 1/x, which gives the same weight to every order of magnitude. It is not a proper distribution, and suits only a parameter that the data say a good deal about.',
   'priors.density': 'Density',
   'priors.density.together': 'A Dirichlet prior is on all {n} values together. This is the distribution of each value alone.',
   'priors.density.each': 'This prior applies to each of the {n} values of {parameter}.',
@@ -134,11 +172,20 @@ export const smallSteps = {
   'start.import.dismiss': 'Dismiss this report',
   'start.project': 'Project',
   'start.project.authors': 'Authors',
+  'start.project.authors.about': 'the authors',
+  'start.project.authors.info':
+    'Who made the analysis. This is optional: it is kept with the project, and written in a comment at the top of the BEAST file.',
   'start.project.description': 'Description',
+  'start.project.description.about': 'the description',
+  'start.project.description.info':
+    'What the analysis is and what it is for, in as many lines as it takes. This is optional: it is kept with the project, and written in a comment at the top of the BEAST file.',
   'start.project.optional': 'These are optional, and are kept with the project.',
   'start.template': 'Template',
   'start.template.inUse': 'This analysis was started from a template.',
   'start.template.remove': 'Remove template',
+  'start.template.about': 'the template',
+  'start.template.info':
+    'A template is a design that was saved without its data. It decides most of the analysis, and asks for the few settings of the Settings step. **Remove template** puts the default design in its place, with every step shown; the data that are loaded are kept.',
   'start.modules': 'Extra modules',
   'start.modules.about': 'extra modules',
   'start.modules.info':

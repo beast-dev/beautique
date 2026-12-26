@@ -9,7 +9,12 @@ export default defineModule({
   label: 'Birth-death with serial sampling',
   description:
     'A birth-death tree prior with constant rates of birth, death and sampling through time. Suited to trees of an epidemic sampled over its course.',
-  citation: 'Stadler (2010) J Theor Biol 267:396-404',
+  references: [
+    {
+      text: 'Stadler T (2010) Sampling-through-time in birth–death trees. J Theor Biol 267:396–404.',
+      doi: '10.1016/j.jtbi.2010.09.010',
+    },
+  ],
   facts: originFacts,
   parameters: (ctx) => [
     {

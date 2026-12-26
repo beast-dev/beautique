@@ -8,31 +8,33 @@
  * so that nothing is cut short and the table need not be scrolled sideways.
  *
  * The room that the columns need is measured by laying the table out, for a moment that is never
- * painted, as its columns and as narrow as they go (`.measuring`). It is measured again whenever what
- * is in the table changes, and whenever the width that the table has to fit in does.
+ * painted, as its columns and as narrow as they go (`.measuring`). It is measured when what is in the
+ * table changes, and kept: when the width that the table has to fit in changes, as it does again and
+ * again while the window or the panel beside it is resized, the two widths are only compared. That is
+ * done at once, so that the table is never drawn at a width that it has not been fitted to.
  */
 export function stacks(table: HTMLTableElement, report: (stacked: boolean) => void): { destroy(): void } {
   const scroller = (table.closest('.scroller') ?? table.parentElement) as HTMLElement;
+  let needed = 0;
+  let stacked: boolean | undefined;
 
+  const compare = (room: number): void => {
+    const now = needed > room;
+    if (now !== stacked) report((stacked = now));
+  };
   const fit = (): void => {
     // the table is shorter and narrower while it is measured, and what scrolls it would be left wherever
     // that put it: it is put back where it was
     const { scrollTop, scrollLeft } = scroller;
     table.classList.add('measuring');
-    const needed = table.offsetWidth;
+    needed = table.offsetWidth;
     table.classList.remove('measuring');
     scroller.scrollTop = scrollTop;
     scroller.scrollLeft = scrollLeft;
-    report(needed > scroller.clientWidth);
+    compare(scroller.clientWidth);
   };
 
-  // a change made while sizes are being reported could not be laid out in the same frame: wait for the next
-  let waiting = 0;
-  const later = (): void => {
-    cancelAnimationFrame(waiting);
-    waiting = requestAnimationFrame(fit);
-  };
-  const resized = new ResizeObserver(later);
+  const resized = new ResizeObserver(() => compare(scroller.clientWidth));
   resized.observe(scroller);
   const changed = new MutationObserver(fit);
   changed.observe(table, { childList: true, subtree: true, characterData: true });
@@ -40,7 +42,6 @@ export function stacks(table: HTMLTableElement, report: (stacked: boolean) => vo
 
   return {
     destroy(): void {
-      cancelAnimationFrame(waiting);
       resized.disconnect();
       changed.disconnect();
     },

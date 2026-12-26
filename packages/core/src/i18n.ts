@@ -258,7 +258,8 @@ const ACCENTED: Record<string, string> = {
   N: 'Ñ', O: 'Ö', P: 'Þ', Q: 'Ǫ', R: 'Ŕ', S: 'Š', T: 'Ţ', U: 'Û', V: 'Ṽ', W: 'Ŵ', X: 'Ẋ', Y: 'Ý', Z: 'Ž',
 }; // prettier-ignore
 
-const accent = (text: string): string => text.replace(/[A-Za-z]/g, (c) => ACCENTED[c] ?? c);
+/** Text as the pseudo-language shows it: each letter accented. For text that is shown without passing through a translator. */
+export const accent = (text: string): string => text.replace(/[A-Za-z]/g, (c) => ACCENTED[c] ?? c);
 
 // ---------------------------------------------------------------------------
 // Translators
@@ -274,6 +275,12 @@ export interface Translator<K extends string = string> {
   text(value: Msg | string): string;
   /** Whether there is text for a key, in this language or in English. */
   has(key: string): boolean;
+  /**
+   * The text of a key exactly as it is written, in this language or in English, or `fallback` when there is
+   * none. For text that is not a pattern: the markdown of a guide, whose braces and angle brackets are its
+   * own. The pseudo-language gives the English, for whoever draws it to accent what is prose in it.
+   */
+  raw(key: string, fallback?: string): string | undefined;
 }
 
 const pluralRules = new Map<string, Intl.PluralRules>();
@@ -389,6 +396,7 @@ export function createTranslator<K extends string = string>(locale: string, ...s
   t.parts = partsOf;
   t.text = (v) => (v instanceof Msg ? t(v) : v);
   t.has = (key) => pattern(key, undefined) !== undefined;
+  t.raw = (key, fallback) => pattern(key, fallback);
   return t;
 }
 

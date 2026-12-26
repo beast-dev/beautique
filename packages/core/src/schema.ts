@@ -23,7 +23,13 @@ export interface Condition {
 
 interface FieldBase {
   label: string;
+  /** What the option is, in a sentence or two. Shown in the Guide when the (i) beside the option is clicked. */
   help?: string;
+  /**
+   * More about the option, for the Guide, shown after `help`: markdown, which may have mathematics
+   * (`$…$`, and `$$…$$` on lines of its own) and links. See "Guide text" in docs/writing-modules.md.
+   */
+  guide?: string;
   /** The field is shown (and validated) only when this holds; with several conditions, when all of them do. */
   visibleWhen?: Condition | Condition[];
 }
@@ -78,6 +84,7 @@ export interface BooleanField extends FieldBase {
 export interface Choice {
   value: string;
   label: string;
+  /** What the choice means, in a sentence. Listed in the Guide under the option. */
   help?: string;
 }
 

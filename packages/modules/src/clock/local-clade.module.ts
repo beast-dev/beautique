@@ -11,7 +11,12 @@ export default defineModule({
   label: 'Local clocks on clades',
   description:
     'A background rate for the tree, with a different rate on the branches of each chosen clade. Clades are taxon sets; the rate applies below the most recent common ancestor of the set.',
-  citation: 'Yoder & Yang (2000) Mol Biol Evol 17:1081-1090',
+  references: [
+    {
+      text: 'Yoder AD, Yang Z (2000) Estimation of primate speciation dates using local molecular clocks. Mol Biol Evol 17:1081–1090.',
+      doi: '10.1093/oxfordjournals.molbev.a026389',
+    },
+  ],
   options: {
     clades: {
       type: 'taxonSetRef',
@@ -23,6 +28,7 @@ export default defineModule({
     includeStem: {
       type: 'boolean',
       label: 'The clade rate also applies to the branch leading to the clade',
+      help: 'The branch leading to a clade is the one above the most recent common ancestor of its taxa. Without this it has the rate of whatever is above it.',
       default: true,
     },
     relative: {

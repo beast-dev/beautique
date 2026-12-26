@@ -7,7 +7,11 @@ export default defineModule({
   slot: 'substitution',
   label: 'GTR',
   description: 'The general time-reversible model: a separate rate for each of the six pairs of bases.',
-  citation: 'Tavaré (1986) Lect Math Life Sci 17:57-86',
+  references: [
+    {
+      text: 'Tavaré S (1986) Some probabilistic and statistical problems in the analysis of DNA sequences. Lectures on Mathematics in the Life Sciences 17:57–86.',
+    },
+  ],
   options: { ...frequencyOptions },
   parameters: (ctx) => [
     {

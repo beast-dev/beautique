@@ -20,6 +20,7 @@
   } from '@beautique/core';
   import InstanceCard from '../lib/InstanceCard.svelte';
   import { app, registry } from '../lib/state.svelte';
+  import { literal } from '../lib/guide-entries.svelte';
   import Info from '../lib/Info.svelte';
   import { t } from '../lib/i18n.svelte';
 
@@ -106,7 +107,7 @@
   <section class="card"><p>{t('partitions.noData')}</p></section>
 {:else}
   <section class="card wide">
-    <Info corner about={t('partitions.about')}>{t('partitions.info')}</Info>
+    <Info corner about={t('partitions.about')} text={t('partitions.info')} />
     <div class="table-scroll">
       <table class="selectable">
         <thead>
@@ -152,9 +153,7 @@
         <!-- with more than one partition, each has a name to tell it by, which can be changed -->
         <div class="field" class:invalid={problem !== null}>
           <label for="partition-name">{t('partitions.name')}</label>
-          <Info about={t('partitions.name.about')}>
-            {t('partitions.name.info', { named: selected.name ? 'yes' : 'no', name: selected.name })}
-          </Info>
+          <Info about={t('partitions.name.about')} text={t('partitions.name.info', { named: selected.name ? 'yes' : 'no', name: literal(selected.name) })} />
           <div class="control">
             <input
               id="partition-name"
@@ -184,12 +183,13 @@
         instanceId={lead.siteHeterogeneity}
         qualifier={selected.id}
         optional
+        none={t('partitions.heterogeneity.none.info')}
         onmodule={(moduleId) => setRowSiteHeterogeneity(app.doc, selected.id, moduleId)}
       />
       <div class="nested">
         <div class="field">
           <label for="codon-scheme">{t('partitions.codon')}</label>
-          <Info about={t('partitions.codon.about')}>{t('partitions.codon.info')}</Info>
+          <Info about={t('partitions.codon.about')} text={t('partitions.codon.info')} />
           <div class="control">
             <select
               id="codon-scheme"
@@ -206,16 +206,21 @@
             <p class="help">{t('partitions.codon.shared')}</p>
           {/if}
         </div>
-        <fieldset class="checks" disabled={selected.scheme === 'none'}>
+        <!-- with no codon positions the boxes are off; their explanations can still be opened -->
+        <fieldset class="checks" class:off={selected.scheme === 'none'}>
           {#each UNLINKS as unlink (unlink)}
-            <label class="check">
-              <input
-                type="checkbox"
-                checked={selected.scheme !== 'none' && !selected.links[unlink]}
-                onchange={(e) => setCodonLinks(app.doc, selected.id, { [unlink]: !e.currentTarget.checked })}
-              />
-              {t(`partitions.unlink.${unlink}`)}
-            </label>
+            <div class="check-line">
+              <label class="check">
+                <input
+                  type="checkbox"
+                  disabled={selected.scheme === 'none'}
+                  checked={selected.scheme !== 'none' && !selected.links[unlink]}
+                  onchange={(e) => setCodonLinks(app.doc, selected.id, { [unlink]: !e.currentTarget.checked })}
+                />
+                {t(`partitions.unlink.${unlink}`)}
+              </label>
+              <Info about={t(`partitions.unlink.${unlink}`)} title={t(`partitions.unlink.${unlink}`)} text={t(`partitions.unlink.${unlink}.info`)} />
+            </div>
           {/each}
         </fieldset>
       </div>

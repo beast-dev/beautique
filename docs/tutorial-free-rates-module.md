@@ -99,12 +99,22 @@ export default defineModule({
   label: 'Free rates',
   description:
     'Rates vary among sites in a number of categories, each with a rate and a proportion of the sites that are estimated, with no distribution assumed for them. The rates average to 1 over the sites.',
-  citation: 'Yang (1995) Genetics 139:993-1005; Soubrier et al. (2012) Mol Biol Evol 29:3345-3358',
+  references: [
+    {
+      text: 'Yang Z (1995) A space-time process model for the evolution of DNA sequences. Genetics 139:993–1005.',
+      doi: '10.1093/genetics/139.2.993',
+    },
+    {
+      text: 'Soubrier J, Steel M, Lee MSY, Der Sarkissian C, Guindon S, Ho SYW, Cooper A (2012) The influence of rate heterogeneity among sites on the time dependence of molecular rates. Mol Biol Evol 29:3345–3358.',
+      doi: '10.1093/molbev/mss140',
+    },
+  ],
   minBeast: '10.7.0',
   options: {
     categories: {
       type: 'integer',
       label: 'Number of rate categories',
+      help: 'Each category has a rate and a proportion of the sites to estimate, and the likelihood takes longer to compute in proportion to their number.',
       default: 4,
       min: 2,
       max: 32,
@@ -115,7 +125,8 @@ export default defineModule({
 ```
 
 - `id` is `<slot>.<name>`. It is what a saved analysis and `--set` refer to.
-- `label` is the entry in the "Among-site rate heterogeneity model" menu of the Partitions panel. `description` and `citation` are behind the (i) button beside it.
+- `label` is the entry in the "Among-site rate heterogeneity model" menu of the Partitions panel. `description` and `references` are the model's entry in the Guide, the tab beside the XML preview, which the (i) button beside the menu goes to. The longer text of the entry, with its mathematics, is in a file of its own beside the module, `freerates.guide.md`; see "Guide text" in [writing-modules.md](writing-modules.md#guide-text).
+- The `help` of the option is its entry in the Guide, under the model's.
 - `options` is the one setting. The app shows it as a number field under the menu, and it is `models.siteHeterogeneity.categories` on the command line. In the module its value is `ctx.options.categories`; every function of the module is given `ctx`.
 - `minBeast` records the first BEAST version that can run the XML.
 
@@ -308,7 +319,8 @@ npm run e2e
 ## Checklist
 
 - [ ] The file is `packages/modules/src/<slot>/<name>.module.ts`; nothing is registered anywhere else.
-- [ ] `id` is `<slot>.<name>`; label, description and citation are filled in.
+- [ ] `id` is `<slot>.<name>`; label, description and references are filled in, and there is a `<name>.guide.md` beside the module.
+- [ ] `node scripts/check-references.mjs` finds every DOI to be of the paper it is given for.
 - [ ] Each setting that changes the XML is an option.
 - [ ] Each parameter has the right number of values, its bounds, and a default prior.
 - [ ] Starting values satisfy the model's constraints for every value of the options.
@@ -332,12 +344,22 @@ export default defineModule({
   label: 'Free rates',
   description:
     'Rates vary among sites in a number of categories, each with a rate and a proportion of the sites that are estimated, with no distribution assumed for them. The rates average to 1 over the sites.',
-  citation: 'Yang (1995) Genetics 139:993-1005; Soubrier et al. (2012) Mol Biol Evol 29:3345-3358',
+  references: [
+    {
+      text: 'Yang Z (1995) A space-time process model for the evolution of DNA sequences. Genetics 139:993–1005.',
+      doi: '10.1093/genetics/139.2.993',
+    },
+    {
+      text: 'Soubrier J, Steel M, Lee MSY, Der Sarkissian C, Guindon S, Ho SYW, Cooper A (2012) The influence of rate heterogeneity among sites on the time dependence of molecular rates. Mol Biol Evol 29:3345–3358.',
+      doi: '10.1093/molbev/mss140',
+    },
+  ],
   minBeast: '10.7.0',
   options: {
     categories: {
       type: 'integer',
       label: 'Number of rate categories',
+      help: 'Each category has a rate and a proportion of the sites to estimate, and the likelihood takes longer to compute in proportion to their number.',
       default: 4,
       min: 2,
       max: 32,

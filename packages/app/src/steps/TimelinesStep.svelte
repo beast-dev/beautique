@@ -117,7 +117,7 @@
 </script>
 
 <section class="card">
-  <Info corner about={t('timelines.about')}>{t('timelines.info')}</Info>
+  <Info corner about={t('timelines.about')} text={t('timelines.info')} />
   {#if timelines.length > 0}
     <table class="selectable">
       <thead><tr><th>{t('timelines.name')}</th><th>{t('timelines.epochs')}</th><th class="action"></th></tr></thead>
@@ -149,6 +149,7 @@
     <!--><h2>Edit “{selected.name}”</h2><-->
     <div class="field" class:invalid={problem !== null}>
       <label for="timeline-name">{t('timelines.name')}</label>
+      <Info about={t('timelines.name.about')} text={t('timelines.name.info')} />
       <div class="control">
         <input id="timeline-name" type="text" bind:value={selected.name} aria-invalid={problem !== null} />
       </div>
@@ -156,6 +157,7 @@
     </div>
     <div class="field">
       <label for="timeline-kind">{t('timelines.kind')}</label>
+      <Info about={t('timelines.kind.about')} text={t('timelines.kind.info')} />
       <div class="control">
         <select id="timeline-kind" bind:value={selected.kind}>
           {#each kinds as kind (kind.value)}<option value={kind.value}>{kind.label}</option>{/each}
@@ -166,14 +168,14 @@
     {#if selected.kind === 'regular'}
       <div class="field">
         <label for="timeline-count">{t('timelines.count')}</label>
-        <Info about={t('timelines.count.about')}>{t('timelines.count.info')}</Info>
+        <Info about={t('timelines.count.about')} text={t('timelines.count.info')} />
         <div class="control">
           <NumberInput id="timeline-count" spinner min="2" value={selected.epochCount} onchange={(v) => (selected.epochCount = (v ?? null) as number)} />
         </div>
       </div>
       <div class="field">
         <label for="timeline-duration">{t('timelines.duration')}</label>
-        <Info about={t('timelines.duration.about')}>{t('timelines.duration.info')}</Info>
+        <Info about={t('timelines.duration.about')} text={t('timelines.duration.info')} />
         <div class="control">
           <NumberInput id="timeline-duration" value={selected.duration} onchange={(v) => (selected.duration = (v ?? null) as number)} />
           <select aria-label={t('timelines.duration.units')} bind:value={selected.units}>
@@ -185,7 +187,7 @@
       <fieldset class="checks">
         <legend>
           {t('timelines.dates')}
-          <Info about={t('timelines.dates.about')}>{t('timelines.dates.info', { scale, before: undated ? 'origin' : 'sample' })}</Info>
+          <Info about={t('timelines.dates.about')} text={t('timelines.dates.info', { scale, before: undated ? 'origin' : 'sample' })} />
         </legend>
         {#each selected.dates ?? [] as _, i (i)}
           <div class="control">
@@ -202,7 +204,10 @@
       </fieldset>
     {:else}
       <fieldset class="checks">
-        <legend>{t(undated ? 'timelines.heights.undated' : 'timelines.heights')}</legend>
+        <legend>
+          {t(undated ? 'timelines.heights.undated' : 'timelines.heights')}
+          <Info about={t('timelines.heights.about')} text={t('timelines.heights.info', { before: undated ? 'present' : 'sample' })} />
+        </legend>
         {#each selected.heights ?? [] as _, i (i)}
           <div class="control">
             <NumberInput

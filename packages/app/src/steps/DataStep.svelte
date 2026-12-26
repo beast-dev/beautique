@@ -174,13 +174,13 @@
 <section class="card">
   <h2>
     {t('data.sequences.title')}
-    <Info about={t('data.sequences.about')}>{t('data.sequences.info')}</Info>
+    <Info about={t('data.sequences.about')} text={t('data.sequences.info')} />
   </h2>
 
     <div class="table-scroll">
       <table>
         <thead>
-          <tr><th>{t('data.sequences.name')}</th><th class="num">{t('data.sequences.sequences')}</th><th class="num">{t('data.sequences.sites')}</th><th>{t('data.sequences.delimiter')}</th><th>{t('data.sequences.key')}</th><th></th></tr>
+          <tr><th>{t('data.sequences.name')}</th><th class="num">{t('data.sequences.sequences')}</th><th class="num">{t('data.sequences.sites')}</th><th>{t('data.sequences.delimiter')}<Info about={t('data.sequences.delimiter.about')} text={t('data.sequences.delimiter.info')} /></th><th>{t('data.sequences.key')}<Info about={t('data.sequences.key.about')} text={t('data.sequences.key.info')} /></th><th></th></tr>
         </thead>
         <tbody>
           {#each app.alignments as alignment (alignment.id)}
@@ -224,12 +224,12 @@
   <section class="card">
     <h2>
       {t('data.metadata.title')}
-      <Info about={t('data.metadata.about')}>{t('data.metadata.info')}</Info>
+      <Info about={t('data.metadata.about')} text={t('data.metadata.info')} />
     </h2>
     <div class="table-scroll">
       <table>
         <thead>
-          <tr><th>{t('data.metadata.name')}</th><th class="num">{t('data.metadata.rows')}</th><th class="num">{t('data.metadata.matches')}</th><th>{t('data.metadata.key')}</th><th>{t('data.metadata.other')}</th><th></th></tr>
+          <tr><th>{t('data.metadata.name')}</th><th class="num">{t('data.metadata.rows')}</th><th class="num">{t('data.metadata.matches')}</th><th>{t('data.metadata.key')}</th><th>{t('data.metadata.other')}<Info about={t('data.metadata.other.about')} text={t('data.metadata.other.info')} /></th><th></th></tr>
         </thead>
         <tbody>
           {#each app.tables as table (table.id)}
@@ -280,6 +280,7 @@
     </p>
     <div class="field">
       <label for="taxon-id-style">{t('data.taxa.idStyle')}</label>
+      <Info about={t('data.taxa.idStyle.about')} text={t('data.taxa.idStyle.info')} />
       <div class="control">
         <select id="taxon-id-style" bind:value={app.doc.data.taxonIdStyle}>
           <option value="label">{t('data.taxa.idStyle.label')}</option>
@@ -290,7 +291,7 @@
     {#if app.doc.data.taxonIdStyle === 'label' && (app.tables.length > 0 || labelFields.length > 0)}
       <div class="field">
         <span class="label" id="label-fields">{t('data.taxa.label')}</span>
-        <Info about={t('data.taxa.label.about')}>{t('data.taxa.label.info')}</Info>
+        <Info about={t('data.taxa.label.about')} text={t('data.taxa.label.info')} />
         <div class="control label-builder" role="group" aria-labelledby="label-fields">
           <span class="chip fixed">{t('data.taxa.label.key')}</span>
           {#each labelFields as field (field.table + '\n' + field.column)}
@@ -337,7 +338,7 @@
         </p>
       </div>
     {/if}
-    <TaxaTable {columns} fields={available} info={t('taxa.excluding.info') + ' ' + t('data.taxa.columns.info')} total={false}>
+    <TaxaTable {columns} fields={available} info={[t('taxa.excluding.info'), t('data.taxa.columns.info')].join('\n\n')} total={false}>
       {#snippet tools()}
         <ColumnMenu options={available} chosen={shown} onchange={(chosen) => (app.taxaColumns = chosen)} />
       {/snippet}

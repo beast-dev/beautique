@@ -38,15 +38,30 @@ export const smallSteps: Partial<Record<keyof typeof en, string>> = {
   'operators.select': 'Sélectionnez un opérateur pour modifier son poids, son adaptation et ses autres options.',
   'operators.reset': 'Rétablir la valeur par défaut',
   'operators.use.this': 'Utiliser cet opérateur',
+  'operators.use.info':
+    'Un opérateur qui n’est pas utilisé ne fait aucun mouvement. Un paramètre dont tous les opérateurs sont désactivés garde sa valeur initiale pendant toute la chaîne.',
+  'operators.weight.about': 'le poids',
+  'operators.weight.info':
+    'La fréquence à laquelle l’opérateur est choisi, par rapport aux autres : un opérateur dont le poids est le double de celui d’un autre fait deux fois plus de mouvements de la chaîne. Vider la zone rétablit la valeur par défaut.',
+  'operators.weight.perDimension.info':
+    'Le poids est multiplié par le nombre d’éléments sur lesquels porte l’opérateur, par exemple les tips de l’arbre ou les valeurs d’un paramètre, de sorte que chacun d’eux soit déplacé aussi souvent quel que soit leur nombre. Le produit est le poids écrit dans le fichier BEAST.',
   'operators.dimension.of': '{n} {of}',
   'operators.dimension.values': '{n, plural, one {# valeur} other {# valeurs}}',
   'operators.weight.perDimension': 'Multiplier par la dimension ({dimension})',
   'operators.weight.share': 'Le poids dans le fichier BEAST est {weight} : environ {percent} % des mouvements de la chaîne.',
   'operators.tuning.fixed': 'fixe',
   'operators.tuning.start': '{tuning} de départ',
+  'operators.tuning.about': 'l’ampleur des mouvements',
+  'operators.tuning.info':
+    'Ce qui fixe l’ampleur des mouvements de l’opérateur : `{tuning}`, un attribut de l’opérateur dans le fichier BEAST. Avec l’adaptation, c’est l’ampleur avec laquelle la chaîne commence, que BEAST ajuste ensuite ; sans elle, c’est l’ampleur de chaque mouvement.',
   'operators.adaptation.none': 'Cet opérateur ne s’adapte pas.',
   'operators.adapt': 'Adapter {tuning} pendant l’exécution de la chaîne',
+  'operators.adapt.info':
+    'BEAST ajuste `{tuning}` pendant l’exécution de la chaîne, de sorte que la part des mouvements de l’opérateur qui sont acceptés atteigne le taux visé. Si la case est décochée, l’ampleur des mouvements reste celle qui est donnée ici.',
   'operators.target': 'Taux d’acceptation visé',
+  'operators.target.about': 'le taux d’acceptation visé',
+  'operators.target.info':
+    'La part des mouvements de l’opérateur que l’adaptation cherche à faire accepter, entre 0 et 1. {fixed, select, yes {Pour cet opérateur, c’est le taux que BEAST emploie de lui-même, et que le fichier BEAST ne peut pas changer.} other {La valeur par défaut est le taux qui convient à ce type d’opérateur.}}',
   'operators.target.of': 'Taux d’acceptation visé de {operator}',
   'operators.target.fixed': 'fixe',
   'operators.options': 'Autres options',
@@ -54,7 +69,13 @@ export const smallSteps: Partial<Record<keyof typeof en, string>> = {
   'priors.about': 'les priors',
   'priors.info': 'Chaque modèle fixe un prior par défaut pour ses paramètres. Les modifications faites ici sont conservées si le modèle est repartitionné.',
   'priors.parameter': 'Paramètre',
+  'priors.prior.about': 'le type de prior',
+  'priors.prior.info':
+    'La distribution qu’est le prior. Celles qui sont proposées sont celles qui conviennent au paramètre : une distribution sans densité entre les bornes du paramètre est écartée. Celle qui est marquée par défaut est celle que le modèle donne au paramètre. Un autre type commence avec ses propres options, à régler ci-dessous.',
   'priors.initial': 'Valeur initiale',
+  'priors.initial.about': 'la valeur initiale',
+  'priors.initial.info':
+    'La valeur du paramètre au début de la chaîne. Ce doit être une valeur que le prior et les bornes du paramètre permettent. Le point de départ de la chaîne ne change rien à ce qui est estimé, une fois que la chaîne a tourné assez longtemps.',
   'priors.prior.of': 'Prior de {parameter}',
   'priors.parameter.of': '{name} du prior de {parameter}',
   'priors.initial.of': 'Valeur initiale de {parameter}',
@@ -64,6 +85,23 @@ export const smallSteps: Partial<Record<keyof typeof en, string>> = {
   'priors.reset': 'Rétablir la valeur par défaut',
   'priors.options': 'Options du prior {prior}',
   'priors.options.none': 'Ce prior n’a pas d’options.',
+  'priors.options.about': 'les options du prior',
+  'priors.options.info.logNormal':
+    'Le logarithme de la valeur suit une loi normale, de moyenne `mu` et d’écart type `sigma` : la médiane du prior est l’exponentielle de `mu`. Avec un `offset`, toute la distribution est décalée d’autant vers le haut : elle commence à l’offset au lieu de zéro.',
+  'priors.options.info.normal': '`mean` et `stdev` sont la moyenne et l’écart type de la distribution.',
+  'priors.options.info.gamma':
+    '`shape` et `scale` donnent une distribution dont la moyenne est leur produit. Avec un `offset`, toute la distribution est décalée d’autant vers le haut : elle commence à l’offset au lieu de zéro.',
+  'priors.options.info.exponential':
+    '`mean` est la moyenne de la distribution, l’inverse de son taux. Avec un `offset`, toute la distribution est décalée d’autant vers le haut : elle commence à l’offset au lieu de zéro.',
+  'priors.options.info.laplace':
+    '`mean` est le centre de la distribution, et `scale` son étalement de part et d’autre : sa variance est le double du carré de `scale`.',
+  'priors.options.info.uniform': 'Toute valeur de `lower` à `upper` est aussi probable qu’une autre, et aucune valeur en dehors n’est possible.',
+  'priors.options.info.dirichlet':
+    'Un prior sur un ensemble de valeurs prises ensemble, dont la somme est `sumsTo`. `alpha` est le même pour chaque valeur : à 1, tous les ensembles de valeurs sont également probables, et au-dessus de 1 les valeurs sont attirées vers l’égalité.',
+  'priors.options.info.ctmcScale':
+    'Ce prior n’a pas d’options. C’est un prior de référence pour un taux, qui dépend de la longueur de l’arbre : plus l’arbre est long, plus les taux qu’il favorise sont faibles.',
+  'priors.options.info.oneOnX':
+    'Ce prior n’a pas d’options. Sa densité est proportionnelle à 1/x, ce qui donne le même poids à chaque ordre de grandeur. Ce n’est pas une distribution propre, et il ne convient qu’à un paramètre sur lequel les données en disent beaucoup.',
   'priors.density': 'Densité',
   'priors.density.together': 'Un prior Dirichlet porte sur les {n} valeurs ensemble. Voici la distribution de chaque valeur prise seule.',
   'priors.density.each': 'Ce prior s’applique à chacune des {n} valeurs de {parameter}.',
@@ -134,11 +172,20 @@ export const smallSteps: Partial<Record<keyof typeof en, string>> = {
   'start.import.dismiss': 'Fermer ce rapport',
   'start.project': 'Projet',
   'start.project.authors': 'Auteurs',
+  'start.project.authors.about': 'les auteurs',
+  'start.project.authors.info':
+    'Qui a fait l’analyse. Cette information est facultative : elle est conservée avec le projet, et écrite dans un commentaire en tête du fichier BEAST.',
   'start.project.description': 'Description',
+  'start.project.description.about': 'la description',
+  'start.project.description.info':
+    'Ce qu’est l’analyse et à quoi elle sert, en autant de lignes qu’il faut. Cette information est facultative : elle est conservée avec le projet, et écrite dans un commentaire en tête du fichier BEAST.',
   'start.project.optional': 'Ces informations sont facultatives et sont conservées avec le projet.',
   'start.template': 'Template',
   'start.template.inUse': 'Cette analyse a été commencée à partir d’un template.',
   'start.template.remove': 'Retirer le template',
+  'start.template.about': 'le template',
+  'start.template.info':
+    'Un template est un plan enregistré sans ses données. Il décide de l’essentiel de l’analyse, et demande les quelques réglages de l’étape Réglages. **Retirer le template** met le plan par défaut à sa place, avec toutes les étapes affichées ; les données chargées sont conservées.',
   'start.modules': 'Modules supplémentaires',
   'start.modules.about': 'les modules supplémentaires',
   'start.modules.info':

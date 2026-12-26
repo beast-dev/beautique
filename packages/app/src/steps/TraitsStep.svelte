@@ -126,7 +126,7 @@
   <section class="card"><p>{t('traits.noData')}</p></section>
 {:else}
   <section class="card">
-    <Info corner about={t('traits.about')}>{t('traits.info')}</Info>
+    <Info corner about={t('traits.about')} text={t('traits.info')} />
     {#if traits.length > 0}
       <table class="selectable">
         <thead><tr><th>{t('traits.name')}</th><th>{t('traits.type')}</th><th>{t('traits.model')}</th><th class="action"></th></tr></thead>
@@ -158,6 +158,7 @@
     {#if selected}
       <div class="field" class:invalid={problem !== null}>
         <label for="trait-name">{t('traits.name')}</label>
+        <Info about={t('traits.name.about')} text={t('traits.name.info')} />
         <div class="control">
           <input id="trait-name" type="text" bind:value={selected.name} aria-invalid={problem !== null} />
         </div>
@@ -174,6 +175,8 @@
         {@const last = i >= selected.sources.length - 1}
         <div class="field">
           <label for={`trait-source-${i}`}>{selected.type === 'discrete' ? t('traits.values') : valueLabel(i)}</label>
+          <!-- the same for each value of a trait of several, so they are one entry of the Guide -->
+          <Info about={t('traits.values.about')} text={t('traits.values.info', { type: selected.type })} />
           <div class="control">
             <select
               id={`trait-source-${i}`}

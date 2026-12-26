@@ -63,8 +63,16 @@ export default defineModule({
   label: 'Coalescent: Bayesian skygrid',
   description:
     'A non-parametric coalescent prior: the effective population size changes at the transitions of a timeline, from one epoch to the next, smoothed by a Gaussian Markov random field. Further back than the last transition, the size is that of the last epoch.',
-  citation:
-    'Gill, Lemey, Faria, Rambaut, Shapiro & Suchard (2013) Mol Biol Evol 30:713-724; with HMC: Baele, Gill, Lemey & Suchard (2020) Wellcome Open Res 5:53',
+  references: [
+    {
+      text: 'Gill MS, Lemey P, Faria NR, Rambaut A, Shapiro B, Suchard MA (2013) Improving Bayesian population dynamics inference: a coalescent-based model for multiple loci. Mol Biol Evol 30:713–724.',
+      doi: '10.1093/molbev/mss265',
+    },
+    {
+      text: 'Baele G, Gill MS, Lemey P, Suchard MA (2020) Hamiltonian Monte Carlo sampling to estimate past population dynamics using the skygrid coalescent model in a Bayesian phylogenetics framework. Wellcome Open Res 5:53.',
+      doi: '10.12688/wellcomeopenres.15770.1',
+    },
+  ],
   supportsHmc: true,
   options: {
     timeline: {

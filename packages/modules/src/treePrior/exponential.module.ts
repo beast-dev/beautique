@@ -8,7 +8,12 @@ export default defineModule({
   order: 2,
   label: 'Coalescent: exponential growth',
   description: 'A coalescent tree prior with a population that grows (or declines) exponentially.',
-  citation: 'Griffiths & Tavaré (1994) Phil Trans R Soc B 344:403-410',
+  references: [
+    {
+      text: 'Griffiths RC, Tavaré S (1994) Sampling theory for neutral alleles in a varying environment. Phil Trans R Soc Lond B 344:403–410.',
+      doi: '10.1098/rstb.1994.0079',
+    },
+  ],
   options: { ...doublingTimeOptions },
   parameters: () => [
     {

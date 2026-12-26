@@ -38,7 +38,16 @@ describe('the distributions of priors', () => {
     expect(quantile({ type: 'gamma', shape: 1, scale: 2 }, 0.5)).toBeCloseTo(2 * Math.LN2, 10);
     // chi-squared with 4 degrees of freedom
     expect(quantile({ type: 'gamma', shape: 2, scale: 2 }, 0.95)).toBeCloseTo(9.487729036781154, 8);
-    expect(quantile({ type: 'gamma', shape: 0.001, scale: 1000 }, 0.975)).toBeGreaterThan(0);
+    // a very small shape: the quantiles are (p Γ(shape + 1))^(1/shape) × scale to a very good approximation,
+    // hundreds of orders of magnitude apart, and those too small to be a number at all are zero
+    const tiny = (p: number): number => quantile({ type: 'gamma', shape: 0.001, scale: 1000 }, p);
+    const expected = (p: number): number => Math.exp(1000 * (Math.log(p) + logGamma(1.001)) + Math.log(1000));
+    for (const p of [0.5, 0.75, 0.95, 0.975]) expect(tiny(p) / expected(p)).toBeCloseTo(1, 6);
+    expect(tiny(0.5)).toBeLessThan(1e-290);
+    expect(tiny(0.75)).toBeGreaterThan(1e-125);
+    expect(tiny(0.75)).toBeLessThan(1e-120);
+    expect(tiny(0.25)).toBe(0);
+    expect(tiny(0.025)).toBe(0);
     expect(quantile({ type: 'laplace', mean: 1, scale: 2 }, 0.75)).toBeCloseTo(1 + 2 * Math.LN2, 12);
     expect(quantile({ type: 'uniform', lower: 2, upper: 6 }, 0.25)).toBe(3);
     // each of four values under a flat Dirichlet is Beta(1, 3)

@@ -262,7 +262,7 @@ test('partition, choose models, edit priors and operators, then save and reopen 
       return { height: row.getBoundingClientRect().height, name: text('button.link.mono'), value: text(value), words: text('td.prose'), heading: `${heading.fontSize} ${heading.color}` };
     }, table);
   // with the preview closed there is room: the descriptions are a column, every row is one line, and all of it is in view
-  await page.getByRole('button', { name: 'XML preview' }).click();
+  await page.getByRole('button', { name: 'Side panel', exact: true }).click();
   await expect(priors).not.toContainClass('stacked');
   await expect(main.getByRole('columnheader', { name: 'Description' })).toBeInViewport({ ratio: 1 });
   await expect(stdev).toContainText('Relaxed clock standard deviation: how much rates vary among branches');
@@ -279,7 +279,7 @@ test('partition, choose models, edit priors and operators, then save and reopen 
   expect(await styleOf('operators')).toEqual(priorsStyle);
   await expect(main.getByRole('row').filter({ hasText: 'scale(CP3.kappa)' })).toContainText('HKY (CP3)');
   // beside the preview the models are under their operators, and the whole table is in view: nothing is cut short
-  await page.getByRole('button', { name: 'XML preview' }).click();
+  await page.getByRole('button', { name: 'Side panel', exact: true }).click();
   await expect(operators).toContainClass('stacked');
   await expect(main.getByRole('columnheader', { name: 'Model' })).toHaveCount(0);
   for (const heading of ['Use', 'Operator', 'Weight', 'Adaptation']) await expect(main.getByRole('columnheader', { name: heading, exact: true })).toBeInViewport({ ratio: 1 });
@@ -616,14 +616,15 @@ test('design taxon sets and a timeline, and use them in a local clock and a birt
   await expect(main.getByRole('row')).toHaveCount(2 + 4);
   await expect(page.getByLabel('Name')).toHaveValue('eras');
 
-  // the time scale is chosen in the Tip dates step; explanations open from the (i) buttons
+  // the time scale is chosen in the Tip dates step; explanations are in the Guide, which an (i) button brings to the front
   await expect(main.getByText('Times are given as calendar dates')).toBeVisible();
   await main.getByRole('button', { name: 'Tip dates' }).click();
   await main.getByTitle('About the time scale').click();
-  await expect(main.getByRole('note')).toContainText('how the sampling dates of the taxa are written');
-  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'page-dates.png') });
-  await page.keyboard.press('Escape');
+  await expect(page.locator('#pane-guide section.highlighted')).toContainText('how the sampling dates of the taxa are written');
   await expect(main.getByRole('note')).toHaveCount(0);
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'page-dates.png') });
+  await page.getByRole('tab', { name: 'XML preview' }).click();
+  await expect(page.locator('#pane-guide')).toBeHidden();
 
   // changing the time scale gives the transitions of the timelines in the new one
   await page.getByLabel('Dates specified as').selectOption('age');
@@ -779,11 +780,11 @@ test('choose whether BEAST writes the operator analysis, and when it saves check
   const atEnd = page.getByLabel('Save a checkpoint at the end of the chain');
   const asItRuns = page.getByLabel('Save a checkpoint as the chain runs');
   const every = page.getByLabel('Save a checkpoint every');
-  /** The files that the explanation of the stem says BEAST will write. */
+  /** The files that the explanation of the stem, in the Guide, says BEAST will write. */
   const files = async (): Promise<string> => {
-    await main.getByTitle('About Output filename stem').click();
-    const text = await main.getByRole('note').innerText();
-    await page.keyboard.press('Escape');
+    const info = main.getByTitle('About Output filename stem');
+    if ((await info.getAttribute('aria-expanded')) !== 'true') await info.click();
+    const text = await page.locator('#pane-guide section.highlighted p').first().innerText();
     return text.split('. ')[0];
   };
 

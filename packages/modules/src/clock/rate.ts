@@ -5,6 +5,7 @@ export const rateOptions: OptionsSchema = {
   rateMode: {
     type: 'choice',
     label: 'Clock rate',
+    help: 'The overall rate of evolution, in substitutions per site per year. It can be estimated when the tips are dated. Fixed, it is held at a value given here.',
     // estimated when the tips are dated, which is what tells the rate; fixed (at 1, unless set) when they are not
     default: 'estimate',
     undatedDefault: 'fixed',
@@ -16,6 +17,7 @@ export const rateOptions: OptionsSchema = {
   fixedRate: {
     type: 'real',
     label: 'Fixed rate',
+    help: 'With a rate of 1 the branches of the tree are in substitutions per site. With a rate known from elsewhere they are in years.',
     default: 1,
     min: 0,
     exclusiveMin: true,

@@ -6,11 +6,17 @@ export default defineModule({
   slot: 'siteHeterogeneity',
   label: 'Gamma',
   description: 'Rates vary among sites following a discretised gamma distribution.',
-  citation: 'Yang (1994) J Mol Evol 39:306-314',
+  references: [
+    {
+      text: 'Yang Z (1994) Maximum likelihood phylogenetic estimation from DNA sequences with variable rates over sites: approximate methods. J Mol Evol 39:306–314.',
+      doi: '10.1007/BF00160154',
+    },
+  ],
   options: {
     categories: {
       type: 'integer',
       label: 'Number of rate categories',
+      help: 'How many categories the gamma distribution is approximated by. More follow the distribution more closely, and the likelihood takes longer to compute in proportion.',
       default: 4,
       min: 2,
       max: 32,

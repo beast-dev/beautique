@@ -130,13 +130,22 @@ export default defineModule({
   label: 'Uncorrelated relaxed clock',
   description:
     'Each branch has its own rate, drawn independently from a shared distribution. With gradient-based operators (MCMC step), the lognormal clock is sampled by Hamiltonian Monte Carlo.',
-  citation:
-    'Drummond, Ho, Phillips & Rambaut (2006) PLoS Biol 4:e88; with HMC: Ji, Zhang, Holbrook, Nishimura, Baele, Rambaut, Lemey & Suchard (2020) Mol Biol Evol 37:3047-3060',
+  references: [
+    {
+      text: 'Drummond AJ, Ho SYW, Phillips MJ, Rambaut A (2006) Relaxed phylogenetics and dating with confidence. PLoS Biol 4:e88.',
+      doi: '10.1371/journal.pbio.0040088',
+    },
+    {
+      text: 'Ji X, Zhang Z, Holbrook A, Nishimura A, Baele G, Rambaut A, Lemey P, Suchard MA (2020) Gradients do grow on trees: a linear-time O(N)-dimensional gradient for statistical phylogenetics. Mol Biol Evol 37:3047–3060.',
+      doi: '10.1093/molbev/msaa130',
+    },
+  ],
   supportsHmc: true,
   options: {
     distribution: {
       type: 'choice',
       label: 'Distribution of rates among branches',
+      help: 'The distribution that the rate of each branch is drawn from. The lognormal is the usual choice, and the one that can be sampled by Hamiltonian Monte Carlo.',
       default: 'lognormal',
       choices: [
         { value: 'lognormal', label: 'Lognormal' },

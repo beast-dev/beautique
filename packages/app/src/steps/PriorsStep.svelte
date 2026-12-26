@@ -81,7 +81,7 @@
 
 <!-- the descriptions are a column where there is room for one, and are under their parameters where there is not -->
 <section class="card wide fill across" class:long={parameters.length * (stacked ? 2 : 1) > LONG_TABLE}>
-  <Info corner about={t('priors.about')}>{t('priors.info')}</Info>
+  <Info corner about={t('priors.about')} text={t('priors.info')} />
   <div class="scroller">
   <table class="selectable stackable priors" class:stacked bind:this={table} use:stacks={(now) => (stacked = now)}>
     <thead>
@@ -144,6 +144,7 @@
     <div class="row">
       <div class="field">
         <label for="prior-type">{t('priors.prior')}</label>
+        <Info about={t('priors.prior.about')} text={t('priors.prior.info')} />
         <div class="control">
           <select id="prior-type" aria-label={t('priors.prior.of', { parameter: p.id })} value={prior.type} onchange={(e) => setType(p, e.currentTarget.value as PriorType)}>
             {#each suitablePriors(p.decl, prior.type) as type (type)}
@@ -155,6 +156,7 @@
       {#if typeof p.value === 'number'}
         <div class="field">
           <label for="prior-initial">{t('priors.initial')}</label>
+          <Info about={t('priors.initial.about')} text={t('priors.initial.info')} />
           <div class="control">
             <NumberInput
               id="prior-initial"
@@ -173,7 +175,10 @@
   </section>
 
   <section class="card detail">
-    <h3>{t('priors.options', { prior: t(priorLabel(prior.type)) })}</h3>
+    <h3>
+      {t('priors.options', { prior: t(priorLabel(prior.type)) })}
+      <Info about={t('priors.options.about')} title={t('priors.options', { prior: t(priorLabel(prior.type)) })} text={t(`priors.options.info.${prior.type}`)} />
+    </h3>
     {#if PRIOR_TYPES[prior.type].params.length === 0}
       <p class="help">{t('priors.options.none')}</p>
     {:else}

@@ -14,7 +14,22 @@ export default {
   slot: 'substitution',
   label: 'TN93',
   description: 'Separate rates for the two kinds of transition (A-G and C-T) relative to transversions.',
-  citation: 'Tamura & Nei (1993) Mol Biol Evol 10:512-526',
+  // More about the model, for the Guide: markdown, with mathematics as TeX between dollar signs.
+  // String.raw keeps the backslashes of the TeX as they are written.
+  guide: String.raw`TN93 gives each of the two kinds of transition a rate of its own, relative to the transversions: $\kappa_1$ for changes between A and G, and $\kappa_2$ for changes between C and T. The rate of change from base $i$ to base $j$ is
+
+$$
+q_{ij} \propto \begin{cases} \kappa_1\,\pi_j & \text{between A and G} \\ \kappa_2\,\pi_j & \text{between C and T} \\ \pi_j & \text{for a transversion} \end{cases}
+$$
+
+where $\pi_j$ is the frequency of base $j$. With $\kappa_1 = \kappa_2$ it is the HKY model.`,
+  // What to cite. The Guide lists the references after the text, each as a link to its DOI.
+  references: [
+    {
+      text: 'Tamura K, Nei M (1993) Estimation of the number of nucleotide substitutions in the control region of mitochondrial DNA in humans and chimpanzees. Mol Biol Evol 10:512–526.',
+      doi: '10.1093/oxfordjournals.molbev.a040023',
+    },
+  ],
 
   // The settings the user can change. The app builds the form from this.
   options: {
@@ -30,6 +45,7 @@ export default {
     linkKappas: {
       type: 'boolean',
       label: 'Start both transition rates at the same value',
+      help: 'The two rates are estimated separately either way. This is only where the chain starts.',
       default: true,
     },
     kappa2: {

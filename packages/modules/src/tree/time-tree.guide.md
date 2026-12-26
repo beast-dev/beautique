@@ -1,0 +1,1 @@
+The tree is rooted and its branches are in units of time. Every node has a height, which is its time before the most recent sample, and each tip is at the height that its date gives it. What is estimated is the shape of the tree and the heights of its internal nodes.

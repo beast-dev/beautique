@@ -62,12 +62,33 @@ body {
 
 .shell {
   display: grid;
-  grid-template: 'header header' auto 'nav main' 1fr / 13rem minmax(0, 1fr);
+  /* the panel on the right has a column when it is shut too, of no width: opening and shutting it is the column growing and shrinking */
+  grid-template: 'header header header' auto 'nav main aside' 1fr / 13rem minmax(29rem, 1fr) minmax(0, 0px);
   height: 100vh;
+  transition: grid-template-columns 0.22s ease;
+}
+.shell.resizing {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .shell {
+    transition: none;
+  }
 }
 
+/*
+ * The panel keeps the width it is set to and the main window takes the rest. When the main window is down
+ * to its least (29rem) the panel gives way instead, down to 18rem: below that (60rem in all) it is hidden.
+ * The widths are in side.svelte.ts too.
+ */
 .shell.with-preview {
-  grid-template: 'header header header' auto 'nav main aside' 1fr / 13rem minmax(0, 1fr) minmax(0, 1fr);
+  grid-template: 'header header header' auto 'nav main aside' 1fr / 13rem minmax(29rem, 1fr) minmax(0, var(--side-width, 50%));
+}
+/* while the bar is dragged nothing is selected, and the pointer is the bar's wherever it is */
+.shell.resizing {
+  cursor: col-resize;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 header {
@@ -204,18 +225,99 @@ aside {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  position: relative;
   border-left: 1px solid var(--border);
   background: var(--surface);
 }
-
-/* the name of the pane */
-aside h2 {
-  margin: 0;
-  padding: 0.45rem 0.9rem;
-  border-bottom: 1px solid var(--border);
+/* shut: out of sight once it has slid away, and in sight from the start of its sliding back */
+aside.closed {
+  overflow: hidden;
+  border-left-width: 0;
+  visibility: hidden;
+  transition: visibility 0s 0.22s;
+}
+/* while the panel opens or shuts, a table of the main window that is for a moment wider than its room shows no bar to scroll it by */
+.shell.moving main .scroller {
+  overflow-x: hidden;
+}
+/* while it slides its contents keep the width they have when it is open: they are uncovered, not laid out again */
+.shell.sliding aside {
+  overflow: hidden;
+}
+.shell.sliding aside > :is(.tabs, .pane) {
+  flex-shrink: 0;
+  width: var(--side-sliding);
+  min-width: var(--side-sliding);
+}
+/* the bar that is dragged to make the panel wider or narrower: on the line between it and the main window */
+aside .resizer {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  width: 7px;
+  cursor: col-resize;
+  touch-action: none;
+}
+aside .resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  background: transparent;
+  transition: background 0.15s;
+}
+aside .resizer:hover::after,
+aside .resizer:focus-visible::after,
+.shell.resizing aside .resizer::after {
+  background: var(--accent);
+}
+aside .resizer:focus-visible {
+  outline: none;
+}
+header button.icon {
+  display: inline-flex;
+  align-items: center;
+  padding-inline: 0.5rem;
 }
 
-aside pre {
+/* the tabs of the panel: the XML preview and the Guide */
+aside .tabs {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.3rem 0.6rem 0;
+  border-bottom: 1px solid var(--border);
+}
+aside .tabs button {
+  margin-bottom: -1px;
+  padding: 0.3rem 0.75rem;
+  border: 1px solid transparent;
+  border-bottom: 2px solid transparent;
+  border-radius: 6px 6px 0 0;
+  background: none;
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+aside .tabs button[aria-selected='true'] {
+  border-bottom-color: var(--accent);
+  color: var(--accent);
+}
+/* the pane in front fills the panel; the one behind is not drawn */
+aside .pane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+aside .pane[hidden] {
+  display: none;
+}
+
+aside pre.xml {
   flex: 1;
   margin: 0;
   padding: 0.75rem 1rem;
@@ -232,14 +334,14 @@ aside pre {
  * the listing, so that what is selected and copied from the listing is the XML alone. The control is
  * no taller than a line of the listing.
  */
-aside pre span.fold {
+aside pre.xml span.fold {
   margin-left: calc(var(--depth) * 2ch);
   user-select: none;
 }
-aside pre span.fold::after {
+aside pre.xml span.fold::after {
   content: '\A';
 }
-aside pre span.fold button {
+aside pre.xml span.fold button {
   padding: 0 0.5rem;
   border: 1px solid var(--border);
   border-radius: 999px;
@@ -249,24 +351,206 @@ aside pre span.fold button {
   vertical-align: 1px;
   cursor: pointer;
 }
-aside pre span.fold button::before {
+aside pre.xml span.fold button::before {
   content: attr(data-label);
 }
-aside pre span.fold button:hover {
+aside pre.xml span.fold button:hover {
   border-color: var(--accent);
   background: var(--accent-soft);
 }
-aside pre span.fold .note {
+aside pre.xml span.fold .note {
   margin-left: 0.5rem;
   color: var(--muted);
   font: 11px/14px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
-aside pre span.fold .note::before {
+aside pre.xml span.fold .note::before {
   content: attr(data-label);
 }
 
 aside .issues {
   padding: 1rem 1rem 1rem 2rem;
+}
+
+/*
+ * The Guide: what the panel in the main window is for, and an entry for each part of it. It is set as
+ * text to read: a measure that is not too wide, and room between the lines.
+ */
+.guide {
+  flex: 1;
+  min-height: 0;
+  padding: 0.8rem 1rem 3rem;
+  overflow-y: auto;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  scroll-behavior: auto;
+}
+.guide > * {
+  max-width: 44rem;
+}
+.guide h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+}
+.guide h3 {
+  margin: 0 0 0.3rem;
+  font-size: 1rem;
+}
+.guide h4 {
+  margin: 0 0 0.25rem;
+  font-size: 0.9rem;
+}
+.guide h5,
+.guide h6 {
+  margin: 0.6rem 0 0.2rem;
+  font-size: 0.85rem;
+}
+.guide .background h3,
+.guide .background h4 {
+  margin-top: 0.9rem;
+}
+.guide p,
+.info-text p {
+  margin: 0 0 0.55rem;
+}
+.guide ul,
+.guide ol,
+.info-text ul,
+.info-text ol {
+  margin: 0 0 0.55rem;
+  padding-left: 1.3rem;
+}
+.guide li > p:last-child,
+.info-text li > p:last-child,
+.guide section > :last-child,
+.info-text > :last-child {
+  margin-bottom: 0;
+}
+.guide a,
+.info-text a {
+  color: var(--accent);
+}
+.guide code,
+.info-text code {
+  padding: 0 0.15rem;
+  border-radius: 3px;
+  background: var(--code-bg);
+  font: 0.85em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.guide pre,
+.info-text pre {
+  margin: 0 0 0.55rem;
+  padding: 0.5rem 0.65rem;
+  overflow-x: auto;
+  border-radius: 6px;
+  background: var(--code-bg);
+  line-height: 1.4;
+}
+.guide pre code,
+.info-text pre code {
+  padding: 0;
+  background: none;
+}
+.guide blockquote,
+.info-text blockquote {
+  margin: 0 0 0.55rem;
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--border);
+  color: var(--muted);
+}
+.guide hr {
+  margin: 0.8rem 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+.guide table,
+.info-text table {
+  margin: 0 0 0.55rem;
+  font-size: inherit;
+}
+/* a piece of mathematics, with the punctuation after it, is not broken across lines */
+.math {
+  white-space: nowrap;
+}
+/* mathematics set out on its own is in the middle of its line, and scrolls if it is wider than the panel */
+.math-block {
+  margin: 0 0 0.55rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  text-align: center;
+}
+.math-block .katex-display {
+  margin: 0.3rem 0;
+}
+.guide .katex,
+.info-text .katex {
+  font-size: 1.08em;
+}
+/* an entry: of one part of the panel */
+.guide section {
+  margin: 0.6rem -0.6rem 0;
+  padding: 0.55rem 0.6rem;
+  border-top: 1px solid var(--border);
+  border-left: 3px solid transparent;
+  scroll-margin-top: 0.4rem;
+  transition:
+    background-color 0.25s,
+    border-color 0.25s;
+}
+/* an option of the model before it is set in under it */
+.guide section.sub {
+  margin-top: 0;
+  margin-left: 0.4rem;
+  border-top-color: transparent;
+}
+/* the entry of the (i) button that was clicked */
+.guide section.highlighted {
+  border-left-color: var(--highlight);
+  border-top-color: transparent;
+  border-radius: 0 6px 6px 0;
+  background: var(--accent-soft);
+}
+.guide section.highlighted + section {
+  border-top-color: transparent;
+}
+/* what the choices of an option mean */
+dl.choices {
+  margin: 0 0 0.55rem;
+}
+dl.choices dt {
+  font-weight: 600;
+}
+dl.choices dd {
+  margin: 0 0 0.3rem 1rem;
+}
+/* what kind of thing an entry's heading names, over the heading */
+.guide .kicker {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.references-title {
+  margin: 0.6rem 0 0.2rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+ul.references {
+  padding-left: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+ul.references li {
+  margin-bottom: 0.3rem;
+  padding-left: 1.2rem;
+  text-indent: -1.2rem;
+}
+ul.references a {
+  overflow-wrap: anywhere;
 }
 
 h1 {
@@ -294,7 +578,6 @@ p {
 }
 
 .card {
-  max-width: 52rem;
   margin-bottom: 0.7rem;
   padding: 0.7rem 0.85rem;
   background: var(--surface);
@@ -543,9 +826,12 @@ th {
   color: var(--warning);
 }
 
-@media (max-width: 60rem) {
+/* 60rem of the app's text (14px); a media query counts in the browser's own, so the width is in pixels */
+@media (max-width: 840px) {
+  .shell,
   .shell.with-preview {
     grid-template: 'header header' auto 'nav main' 1fr / 13rem minmax(0, 1fr);
+    transition: none;
   }
 
   aside {
@@ -890,6 +1176,9 @@ button.info-button[aria-expanded='true'] {
   text-transform: none;
   letter-spacing: normal;
   white-space: normal;
+  /* a long explanation scrolls inside itself */
+  max-height: 70vh;
+  overflow-y: auto;
 }
 
 /* a message under a name that does not wrap may still wrap itself */
@@ -1453,7 +1742,6 @@ table.operators td.prose {
 
 /* the drop zone on its own, above the cards: as wide as a card, on the same background as one */
 .dropzone.standalone {
-  max-width: 52rem;
   margin-bottom: 0.7rem;
   background: var(--surface);
 }
@@ -1461,9 +1749,6 @@ table.operators td.prose {
 .dropzone.standalone:hover,
 .dropzone.standalone:focus-within {
   background: var(--accent-soft);
-}
-main > .message.dismissable {
-  max-width: 52rem;
 }
 
 /* a long name in a table is cut short with an ellipsis, not wrapped; the whole name is in its tooltip */
@@ -1875,4 +2160,28 @@ pre.command {
 }
 .trait-plot .point:hover {
   fill: var(--highlight);
+}
+
+/*
+ * A box to tick in a list of them, with its explanation after it on the same line. The boxes of a list
+ * that does not apply are dimmed; the explanations beside them are not, as they can still be opened.
+ */
+fieldset.checks .check-line {
+  margin: 0.15rem 0;
+}
+fieldset.checks .check-line label.check {
+  display: inline;
+  margin: 0;
+}
+.partition-options fieldset.checks.off label.check {
+  opacity: 0.55;
+}
+/* in a row of a detail card, a box to tick and its explanation stay together, level with each other */
+.card.detail .row .check-info {
+  display: inline-flex;
+  align-items: center;
+}
+/* the heading of a column keeps its explanation beside it, on the same line */
+th:has(> .info) {
+  white-space: nowrap;
 }

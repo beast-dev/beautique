@@ -358,7 +358,7 @@
     <span class="help" aria-live="polite">{t('taxa.select.count', { n: picked.size })}</span>
   </span>
   {/if}
-  <Info about={t('taxa.excluding.about')}>{info}</Info>
+  <Info about={t('taxa.excluding.about')} text={info} />
 </div>
 <div class="control toolbar actions">
   {@render tools?.()}

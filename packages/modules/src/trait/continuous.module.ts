@@ -26,7 +26,12 @@ export default defineModule({
   label: 'Continuous trait model',
   description:
     'The values change along the branches of the tree as a random walk (Brownian diffusion), with a rate of diffusion that can differ between branches. A spatial model is of two values, the coordinates of a place: a latitude and a longitude, for which the rate of diffusion is reported in great-circle distance (km per year), or two coordinates on a plane. This is continuous phylogeography. A multivariate model is of any number of values that change together.',
-  citation: 'Lemey, Rambaut, Welch & Suchard (2010) Mol Biol Evol 27:1877-1885',
+  references: [
+    {
+      text: 'Lemey P, Rambaut A, Welch JJ, Suchard MA (2010) Phylogeography takes a relaxed random walk in continuous space and time. Mol Biol Evol 27:1877–1885.',
+      doi: '10.1093/molbev/msq067',
+    },
+  ],
   supportsHmc: true,
   // what the values are is the model to choose: the model is not named for one use of it
   variants: 'space',
@@ -56,6 +61,7 @@ export default defineModule({
     rates: {
       type: 'choice',
       label: 'Rate of diffusion among branches',
+      help: 'Whether every branch has the same rate of diffusion or, in a relaxed random walk, each has a rate of its own drawn from a distribution.',
       default: 'cauchy',
       choices: [
         { value: 'homogeneous', label: 'The same on every branch (homogeneous Brownian)' },

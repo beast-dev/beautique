@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { localiseModule, modelChoice, modelChoices, schemaForTips, slotLabel, type Slot } from '@beautique/core';
+  import { localiseModule, modelChoice, modelChoices, moduleReferences, schemaForTips, slotLabel, type Slot } from '@beautique/core';
   import type { Snippet } from 'svelte';
   import { app, registry } from './state.svelte';
   import { t } from './i18n.svelte';
@@ -15,6 +15,8 @@
     qualifier?: string;
     /** Optional slots offer "None". */
     optional?: boolean;
+    /** What having no model means, for an optional slot: the explanation while "None" is chosen. */
+    none?: string;
     onmodule: (moduleId: string | null) => void;
     /** Offer only the modules for this type of trait. */
     traitType?: 'discrete' | 'continuous';
@@ -35,6 +37,7 @@
     instanceId,
     qualifier = '',
     optional = false,
+    none,
     onmodule,
     traitType,
     titled = true,
@@ -56,6 +59,9 @@
   /** The models to choose from: the modules, and of a module that has variants, each of them. */
   const choices = $derived(modelChoices(modules, t.translator));
   const chosen = $derived(instance && module ? modelChoice(module, instance.options, t.translator).key : (instance?.module ?? ''));
+  /** The name of the model that is chosen: of the module, or of the variant of it. */
+  const chosenLabel = $derived(choices.find((c) => c.key === chosen)?.label ?? local?.label ?? '');
+  const references = $derived(module ? moduleReferences(module) : []);
 
   /** Takes the model chosen: its module, and for a variant of a module the option that makes it that one. */
   function choose(key: string): void {
@@ -77,11 +83,18 @@
   {@render lead?.()}
   <div class="field">
     <label for={selectId}>{nested ? t(`slot.${kind}.model`) : t('model.model')}</label>
-    {#if module && local && (module.description || module.citation)}
-      <Info about={local.label}>
-        {local.description}
-        {#if module.citation}<span class="cite block">{module.citation}</span>{/if}
-      </Info>
+    <!-- the model's entry in the Guide: what it is, its guide and what to cite; its options have theirs under it -->
+    {#if module && local && (local.description || local.guide || references.length > 0)}
+      <Info
+        about={chosenLabel}
+        title={chosenLabel}
+        kicker={t(slotLabel(kind))}
+        text={local.description}
+        guide={local.guide}
+        {references}
+      />
+    {:else if !instance && none}
+      <Info about={t(slotLabel(kind))} title={t(slotLabel(kind))} text={none} />
     {/if}
     <div class="control">
       <select id={selectId} value={chosen} onchange={(e) => choose(e.currentTarget.value)}>
@@ -95,7 +108,7 @@
   </div>
   {@render inputs?.()}
   {#if instance && local?.options}
-    <SchemaForm schema={schemaForTips(local.options, !undated)} values={instance.options} prefix={`${instance.id}-`} owner={instance.id} omit={module?.variants} />
+    <SchemaForm schema={schemaForTips(local.options, !undated)} values={instance.options} prefix={`${instance.id}-`} owner={instance.id} omit={module?.variants} sub />
   {/if}
   {@render children?.()}
 </section>
